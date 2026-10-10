@@ -27769,7 +27769,7 @@ ${allTablesHtml}
                 if (!groups.has(k)) groups.set(k, { date: s.date, stage: stageOf(s), items: [] });
                 groups.get(k).items.push(s);
             });
-            const blocks = [...groups.values()].sort((x, y) => y.date.localeCompare(x.date) || x.stage.localeCompare(y.stage, 'ar'));
+            const blocks = [...groups.values()].sort((x, y) => x.date.localeCompare(y.date) || x.stage.localeCompare(y.stage, 'ar'));
             const rows = blocks.map(g => {
                 g.items.sort((x, y) => hourRank(x.occasion) - hourRank(y.occasion));
                 return g.items.map((s, i) => `<tr class="${i === 0 ? 'first' : ''}${i === g.items.length - 1 ? ' last' : ''}">
