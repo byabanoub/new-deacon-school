@@ -5909,6 +5909,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     سجل نشاط المدرسين</div>
                 <div class="nav-item" data-perm="admin" onclick="navigate('yearhistory')"><span class="ico">🗂️</span>
                     سجل الأعوام</div>
+                <div class="nav-item" data-perm="admin" onclick="navigate('smart-archive')"><span class="ico">🗂️</span>
+                    الأرشيف الذكي</div>
                 <div class="nav-section">🕊️ إدارة الشمامسة</div>
                 <div class="nav-item" data-perm="deacons" onclick="navigate('deacons')"><span class="ico">🕊️</span>
                     قائمة الشمامسة</div>
@@ -5989,6 +5991,36 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <p>مركز إدارة المدرسة — نظرة شاملة وتحكّم سريع</p>
                         </div>
                         <button class="btn btn-primary allow-ro" onclick="doPrint('dashboard')">📄 تصدير PDF</button>
+                    </div>
+
+                    <!-- 🤖 الرفع الذكي -->
+                    <div class="card" id="sx-card" style="margin-bottom:18px;border:2px solid rgba(124,58,237,.35)">
+                        <div class="card-title">🤖 الرفع الذكي — ارفع أي صورة والموقع يتعرف عليها</div>
+                        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.7">ارفع (أو اسحب، أو الصق بـ Ctrl+V) أي صورة تصلك. الذكاء الاصطناعي يحدد نوعها ويفتح القسم المناسب للمراجعة، أو يحفظها في الأرشيف الذكي لو مش من الأقسام.</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+                            <div class="fg" style="min-width:160px"><label>مزود الذكاء الاصطناعي</label>
+                                <select id="sx-provider" onchange="sxProviderChange()">
+                                    <option value="lovable">Lovable AI (بدون مفتاح)</option>
+                                    <option value="gemini">Google Gemini (مفتاح خاص)</option>
+                                    <option value="claude">Claude (Anthropic)</option>
+                                </select></div>
+                            <div class="fg" id="sx-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
+                                <input type="password" id="sx-key" placeholder="الصق المفتاح هنا (يُحفظ على جهازك)" style="direction:ltr"></div>
+                        </div>
+                        <div class="excel-zone" id="sx-zone" onclick="document.getElementById('sx-file').click()" style="border-color:#7c3aed;background:rgba(124,58,237,.04)">
+                            <div class="excel-icon">📥</div>
+                            <p style="font-weight:700;color:#7c3aed">اضغط لرفع صور (أو اسحبها هنا)</p>
+                            <p style="font-size:11px;color:var(--muted);margin-top:4px">JPG / PNG / WEBP — يمكن اختيار أكثر من صورة</p>
+                            <input type="file" id="sx-file" accept="image/*" multiple style="display:none" onchange="sxFiles(event)">
+                        </div>
+                        <div id="sx-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                            <button class="btn btn-primary" id="sx-analyze" onclick="sxAnalyze()" style="display:none">🔎 تعرّف على الصورة</button>
+                            <button class="btn btn-outline" id="sx-clear" onclick="sxClear()" style="display:none">🧹 مسح</button>
+                            <button class="btn btn-outline" onclick="navigate('smart-archive')">🗂️ الأرشيف الذكي</button>
+                        </div>
+                        <div id="sx-status" style="margin-top:8px;font-size:13px"></div>
+                        <div id="sx-result"></div>
                     </div>
 
                     <!-- ⚡ مركز التحكم السريع -->
@@ -9311,6 +9343,18 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                 <!-- ══════════════════════════════════════════
      DEACONS SERVICES - توزيع الخدمات
      ══════════════════════════════════════════ -->
+                <div id="page-smart-archive" class="page">
+                    <div class="ph">
+                        <div class="ph-left">
+                            <h2>🗂️ الأرشيف الذكي</h2>
+                            <p>الصور والملفات التي حلّلها الذكاء الاصطناعي وحُفظت هنا</p>
+                        </div>
+                        <button class="btn btn-gold" onclick="navigate('dashboard')">📥 رفع صورة جديدة</button>
+                    </div>
+                    <div class="card"><div class="fg"><label>بحث</label><input type="text" id="sx-archive-search" placeholder="ابحث في العناوين والنصوص..." oninput="renderSmartArchive()"></div></div>
+                    <div id="sx-archive-list"></div>
+                </div>
+
                 <div id="page-deacons-services" class="page">
                     <div class="ph">
                         <div class="ph-left">
@@ -12143,7 +12187,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (!pg) { showToast('⚠️ الصفحة غير موجودة'); return; }
             pg.classList.add('active');
             document.querySelectorAll('.nav-item').forEach(n => { if ((n.getAttribute('onclick') || '').includes("'" + page + "'")) n.classList.add('active'); });
-            if (page === 'dashboard') renderDashboard();
+            if (page === 'dashboard') renderDashboard(); if (page === 'smart-archive') { try { renderSmartArchive(); } catch (e) { console.warn(e); } }
             if (page === 'students') { populateSel('filter-stage', true); renderStudents(); }
             if (page === 'subjects') { populateSel('subj-stage-sel'); populateSel('new-teacher-stage'); renderSubjects(); renderSubjPageTeachers(); }
             if (page === 'exams') { populateSel('exam-stage-sel'); renderExamsTable(); }
@@ -31249,6 +31293,250 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
     if (typeof onAIProviderChange === 'function') onAIProviderChange();
     if (typeof onAbsAIProviderChange === 'function') onAbsAIProviderChange();
   }); } catch (e) { }
+</script>
+<script>
+/* ═══════════ الرفع الذكي (لوحة التحكم) + الأرشيف الذكي ═══════════ */
+(function () {
+    'use strict';
+    const ARCHIVE_KEY = 'school_smart_archive_v1';
+    const TYPES = {
+        gospel_services: { label: '🗓️ توزيع الخدمات (قراءة الإنجيل)', hint: 'جدول بأسماء الشمامسة وإنجيل الساعة الثالثة/السادسة/التاسعة والمرحلة والتاريخ' },
+        class_schedule: { label: '📆 جدول الحصص التفصيلي', hint: 'جدول بالمواد (ألحان/قبطي/طقس) لكل مرحلة وتاريخ وحصة' },
+        teacher_assignment: { label: '👩‍🏫 توزيع المدرسين', hint: 'جدول بأسماء المدرسين على المراحل والمواد' },
+        grades: { label: '✏️ كشف درجات', hint: 'كشف بأسماء الطلاب ودرجاتهم' },
+        absence: { label: '📅 كشف غياب', hint: 'كشف حضور وغياب الطلاب' },
+        other: { label: '🗂️ ملف آخر (يُحفظ في الأرشيف)', hint: 'أي ورقة أو إعلان أو قائمة غير ما سبق' }
+    };
+    const sx = { images: [], result: null, busy: false };
+    let archive = null;
+
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const $ = id => document.getElementById(id);
+    const toast = m => { try { showToast(m); } catch (e) { alert(m); } };
+    const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+
+    // ── المزوّد والمفتاح ──
+    function initProvider() {
+        const sel = $('sx-provider'); if (!sel || sel.dataset.ready) return;
+        sel.dataset.ready = '1';
+        if (!ENABLE_LOVABLE_AI) { const o = sel.querySelector('option[value="lovable"]'); if (o) o.remove(); }
+        sel.value = _aiNormProvider(lsGet('bsh_sai_provider'));
+        sxProviderChange();
+    }
+    function sxProviderChange() {
+        const p = $('sx-provider').value;
+        $('sx-key-box').style.display = p === 'lovable' ? 'none' : '';
+        $('sx-key').value = lsGet('bsh_ai_' + p + '_key');
+    }
+
+    // ── اختيار الصور ──
+    async function addFiles(files) {
+        files = Array.from(files || []).filter(f => /^image\//.test(f.type));
+        if (!files.length) { toast('⚠️ اختر ملف صورة'); return; }
+        toast('⏳ جاري تجهيز ' + files.length + ' صورة...');
+        for (const f of files) {
+            try { sx.images.push(await _compressGradeImage(f)); } catch (e) { console.warn('فشل ضغط صورة', e); }
+        }
+        sx.result = null;
+        render();
+    }
+    function sxFiles(e) { addFiles(e.target.files).then(() => { e.target.value = ''; }); }
+    function sxRemove(i) { sx.images.splice(i, 1); sx.result = null; render(); }
+    function sxClear() { sx.images = []; sx.result = null; render(); }
+
+    function render() {
+        const th = $('sx-thumbs'), res = $('sx-result'), btn = $('sx-analyze');
+        if (!th) return;
+        th.innerHTML = sx.images.map((im, i) =>
+            `<div style="position:relative"><img src="${im.dataUrl}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--border)"><button onclick="sxRemove(${i})" title="حذف" style="position:absolute;top:-6px;left:-6px;background:#c0392b;color:#fff;border:none;border-radius:50%;width:22px;height:22px;cursor:pointer;font-weight:900;line-height:1">×</button></div>`).join('');
+        btn.style.display = sx.images.length && !sx.result ? 'inline-flex' : 'none';
+        $('sx-clear').style.display = sx.images.length ? 'inline-flex' : 'none';
+        if (!sx.result) { res.innerHTML = ''; return; }
+        const r = sx.result;
+        const conf = Math.round((Number(r.confidence) || 0) * 100);
+        const opts = Object.keys(TYPES).map(k => `<option value="${k}"${k === r.type ? ' selected' : ''}>${TYPES[k].label}</option>`).join('');
+        const isOther = r.type === 'other';
+        res.innerHTML = `<div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:12px">
+            <div style="font-weight:800;color:var(--navy);margin-bottom:6px">🔎 تعرّفت على الصورة: ${esc(TYPES[r.type].label)} <span style="font-weight:600;font-size:12px;color:${conf >= 70 ? '#15803d' : '#b45309'}">(ثقة ${conf}%)</span></div>
+            ${r.summary ? `<div style="font-size:13px;color:var(--muted);margin-bottom:10px;line-height:1.7">${esc(r.summary)}</div>` : ''}
+            ${conf < 70 ? '<div style="font-size:12px;color:#b45309;margin-bottom:8px">⚠️ الثقة منخفضة — راجع النوع قبل المتابعة.</div>' : ''}
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                <div class="fg" style="min-width:220px;flex:1"><label>النوع (يمكنك تغييره)</label><select id="sx-type" onchange="sxTypeChange()">${opts}</select></div>
+                <div class="fg" style="min-width:200px;flex:1"><label>العنوان في الأرشيف</label><input type="text" id="sx-title" value="${esc(r.title || '')}"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                <button class="btn btn-primary" id="sx-go" onclick="sxGo()">${isOther ? '🗂️ حفظ في الأرشيف' : '➡️ فتح القسم وتحليل الصورة'}</button>
+                <button class="btn btn-outline" onclick="sxSaveArchive()">${isOther ? '💾 حفظ في الأرشيف' : '🗂️ حفظ في الأرشيف بدل ذلك'}</button>
+            </div></div>`;
+    }
+    function sxTypeChange() {
+        sx.result.type = $('sx-type').value;
+        sx.result.title = $('sx-title').value;
+        render();
+    }
+
+    // ── التصنيف بالذكاء الاصطناعي ──
+    function classifyPrompt() {
+        return `أنت تساعد في موقع إدارة مدرسة كنسية (مدرسة الألحان والطقس والقبطي). انظر إلى الصورة (قد تكون ورقة مكتوبة بخط اليد) وحدّد نوعها بدقة.
+الأنواع الممكنة (type):
+- gospel_services: توزيع خدمات الشمامسة على قراءة الإنجيل: أسماء شمامسة، "إنجيل الساعة الثالثة/السادسة/التاسعة"، مرحلة، تاريخ.
+- class_schedule: جدول حصص تفصيلي: المواد (ألحان/قبطي/طقس) لكل مرحلة وتاريخ وحصة.
+- teacher_assignment: توزيع المدرسين على المراحل والمواد وعدد الحصص.
+- grades: كشف درجات طلاب (أسماء + درجات مواد).
+- absence: كشف حضور/غياب طلاب بالتواريخ.
+- other: أي شيء غير ما سبق (إعلان، رسالة، قائمة جديدة، صورة عادية...).
+أعد JSON فقط بهذا الشكل:
+{"type":"...","confidence":0.0-1.0,"title":"عنوان قصير بالعربية للصورة","summary":"جملة أو جملتان بالعربية تصفان المحتوى","text":"","table":[]}
+- إذا كان type = other: اكتب في text كل النص المقروء في الصورة كما هو، وإذا كان فيها جدول ضعه في table كمصفوفة صفوف (كل صف مصفوفة نصوص، والصف الأول العناوين).
+- إذا كان النوع غير other اترك text فارغًا وtable مصفوفة فارغة.
+لا تخمّن: إن لم تكن متأكدًا فاخفض confidence.`;
+    }
+    async function sxAnalyze() {
+        if (sx.busy || !sx.images.length) return;
+        const provider = $('sx-provider').value, key = $('sx-key').value.trim();
+        if (provider !== 'lovable' && !key) { toast('⚠️ أدخل مفتاح الـ API أولاً'); return; }
+        lsSet('bsh_sai_provider', provider); if (key) lsSet('bsh_ai_' + provider + '_key', key);
+        sx.busy = true;
+        const st = $('sx-status'), btn = $('sx-analyze');
+        btn.disabled = true; st.innerHTML = '⏳ جاري التعرف على الصورة...';
+        try {
+            // الصورة الأولى فقط تكفي للتصنيف، وباقي الصور تتبعها في نفس النوع
+            const txt = await _callVision(provider, key, classifyPrompt(), [sx.images[0]]);
+            const j = _saiParseJSON(txt) || {};
+            if (!TYPES[j.type]) j.type = 'other';
+            j.table = Array.isArray(j.table) ? j.table : [];
+            sx.result = j; st.innerHTML = '';
+        } catch (e) {
+            st.innerHTML = `<div style="background:#fee;border:1px solid #fcc;border-radius:10px;padding:10px;color:#c00">❌ ${esc(e.message || e)}</div>`;
+        }
+        sx.busy = false; btn.disabled = false; render();
+    }
+
+    // ── التسليم للقسم المناسب ──
+    function sxGo() {
+        const r = sx.result; if (!r) return;
+        r.type = $('sx-type').value; r.title = $('sx-title').value.trim();
+        const imgs = sx.images.slice();
+        if (r.type === 'other') { sxSaveArchive(); return; }
+        if (!(typeof IS_EDIT_MODE === 'undefined' || IS_EDIT_MODE)) { toast('⚠️ وضع عرض فقط'); return; }
+        try {
+            if (r.type === 'gospel_services') {
+                openGospelAIModal(); _gai.images = imgs; _gaiRenderThumbs(); gaiAnalyze();
+            } else if (r.type === 'teacher_assignment') {
+                openAssignAIModal(); _aai.images = imgs; _aaiRenderThumbs(); aaiAnalyze();
+            } else if (r.type === 'class_schedule') {
+                openSchedAIModal(); saiSetMode('schedule');
+                const rd = document.querySelector('input[name="sai-mode"][value="schedule"]'); if (rd) rd.checked = true;
+                _sai.images = imgs; _saiRenderThumbs(); saiAnalyze();
+            } else if (r.type === 'grades') {
+                openGradesExcelImport(); switchGradeTab('image');
+                window._gradeImagesB64 = imgs; _renderGradeThumbs();
+                toast('✏️ اختر المرحلة والمادة ثم اضغط تحليل');
+            } else if (r.type === 'absence') {
+                openAbsenceImport(); window._absImagesB64 = imgs; _renderAbsenceThumbs();
+                toast('📅 اختر المرحلة والشهر ثم اضغط تحليل');
+            }
+            sx.images = []; sx.result = null; render();
+        } catch (e) { console.error(e); toast('⚠️ تعذّر فتح القسم: ' + (e.message || e)); }
+    }
+
+    // ── الأرشيف ──
+    async function loadArchive() {
+        if (archive) return archive;
+        try { const raw = await storeLoad(ARCHIVE_KEY); archive = raw ? JSON.parse(raw) : []; } catch (e) { archive = []; }
+        if (!Array.isArray(archive)) archive = [];
+        return archive;
+    }
+    async function persist() { await storeSave(ARCHIVE_KEY, JSON.stringify(archive)); }
+
+    async function sxSaveArchive() {
+        const r = sx.result; if (!r) return;
+        if (document.body.classList.contains('readonly')) { toast('⚠️ وضع القراءة فقط'); return; }
+        const t = $('sx-type'), ti = $('sx-title');
+        if (t) r.type = t.value; if (ti) r.title = ti.value.trim();
+        // الصور غير "other": نحتاج النص — نطلب قراءته الآن
+        let text = r.text || '', table = r.table || [];
+        if (r.type !== 'other' && !text && !table.length) {
+            const st = $('sx-status'); st.innerHTML = '⏳ جاري قراءة محتوى الصورة للأرشيف...';
+            try {
+                const p = $('sx-provider').value, k = $('sx-key').value.trim();
+                const txt = await _callVision(p, k, `اقرأ كل النص الموجود في الصورة كما هو. أعد JSON فقط: {"text":"النص كاملًا","table":[["عنوان","عنوان"],["قيمة","قيمة"]]} (ضع الجدول في table إن وجد وإلا مصفوفة فارغة).`, sx.images.slice(0, 1));
+                const j = _saiParseJSON(txt) || {}; text = j.text || ''; table = Array.isArray(j.table) ? j.table : [];
+            } catch (e) { console.warn(e); }
+            st.innerHTML = '';
+        }
+        await loadArchive();
+        archive.unshift({
+            id: 'A' + Date.now(), date: new Date().toISOString(), type: r.type,
+            title: r.title || TYPES[r.type].label, summary: r.summary || '', text, table,
+            images: sx.images.map(im => im.dataUrl)
+        });
+        await persist();
+        toast('✅ تم الحفظ في الأرشيف');
+        sx.images = []; sx.result = null; render();
+        navigate('smart-archive');
+    }
+
+    function fmtDate(iso) { try { return new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } }
+    function tableHTML(tb, style) {
+        if (!tb || !tb.length) return '';
+        return `<table style="${style || 'width:100%;border-collapse:collapse;font-size:12px'}">` + tb.map((row, i) =>
+            '<tr>' + (row || []).map(c => `<${i ? 'td' : 'th'} style="border:1px solid #d4c08a;padding:5px 8px;text-align:center${i ? '' : ';background:#0d2645;color:#fff'}">${esc(c)}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table>';
+    }
+
+    async function renderSmartArchive() {
+        const wrap = $('sx-archive-list'); if (!wrap) return;
+        await loadArchive();
+        const q = ($('sx-archive-search') || { value: '' }).value.trim().toLowerCase();
+        const list = archive.filter(a => !q || (a.title + ' ' + a.summary + ' ' + a.text).toLowerCase().includes(q));
+        if (!list.length) { wrap.innerHTML = '<div class="empty-state"><span class="icon">🗂️</span><p>لا توجد ملفات في الأرشيف</p></div>'; return; }
+        wrap.innerHTML = list.map(a => `<div class="card" style="margin-bottom:14px">
+            <div style="display:flex;gap:14px;flex-wrap:wrap">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-content:flex-start;max-width:230px">${a.images.map((u, i) => `<img src="${u}" onclick="sxViewImg('${a.id}',${i})" style="width:100px;height:100px;object-fit:cover;border-radius:8px;border:2px solid var(--border);cursor:zoom-in">`).join('')}</div>
+                <div style="flex:1;min-width:240px">
+                    <div style="font-weight:800;color:var(--navy);font-size:15px">${esc(a.title)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin:3px 0 8px">${esc((TYPES[a.type] || TYPES.other).label)} • ${esc(fmtDate(a.date))}</div>
+                    ${a.summary ? `<div style="font-size:13px;line-height:1.7;margin-bottom:8px">${esc(a.summary)}</div>` : ''}
+                    ${a.table && a.table.length ? `<div style="overflow-x:auto;margin-bottom:8px">${tableHTML(a.table)}</div>` : ''}
+                    ${a.text ? `<details><summary style="cursor:pointer;font-weight:700;font-size:12px;color:var(--navy)">📄 النص المستخرج (قابل للتعديل)</summary><textarea id="sx-txt-${a.id}" style="width:100%;min-height:120px;margin-top:6px;font-family:inherit;font-size:13px;direction:rtl">${esc(a.text)}</textarea><button class="btn btn-outline btn-sm" onclick="sxSaveText('${a.id}')">💾 حفظ النص</button></details>` : ''}
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+                        <button class="btn btn-outline btn-sm allow-ro" onclick="sxPrint('${a.id}')">🖨️ طباعة</button>
+                        ${a.table && a.table.length && typeof XLSX !== 'undefined' ? `<button class="btn btn-outline btn-sm allow-ro" onclick="sxExcel('${a.id}')">📊 Excel</button>` : ''}
+                        <button class="btn btn-outline btn-sm" onclick="sxRename('${a.id}')">✏️ إعادة تسمية</button>
+                        <button class="btn btn-danger btn-sm" onclick="sxDelete('${a.id}')">🗑️ حذف</button>
+                    </div>
+                </div></div></div>`).join('');
+    }
+    const find = id => archive.find(a => a.id === id);
+    function guardEdit() { if (document.body.classList.contains('readonly')) { toast('⚠️ وضع القراءة فقط'); return false; } return true; }
+    async function sxDelete(id) { if (!guardEdit() || !confirm('حذف هذا الملف من الأرشيف؟')) return; archive = archive.filter(a => a.id !== id); await persist(); renderSmartArchive(); toast('🗑️ تم الحذف'); }
+    async function sxRename(id) { if (!guardEdit()) return; const a = find(id); const t = prompt('العنوان الجديد:', a.title); if (t && t.trim()) { a.title = t.trim(); await persist(); renderSmartArchive(); } }
+    async function sxSaveText(id) { if (!guardEdit()) return; find(id).text = $('sx-txt-' + id).value; await persist(); toast('✅ تم حفظ النص'); }
+    function sxViewImg(id, i) { const a = find(id); const w = window.open('', '_blank'); if (!w) return; w.document.write(`<body style="margin:0;background:#111;text-align:center"><img src="${a.images[i]}" style="max-width:100%;max-height:100vh"></body>`); w.document.close(); }
+    function sxPrint(id) {
+        const a = find(id); const w = window.open('', '_blank'); if (!w) { toast('⚠️ اسمح بالنوافذ المنبثقة'); return; }
+        w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${esc(a.title)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet"><style>body{font-family:'Cairo',sans-serif;padding:20px;direction:rtl}h1{font-size:18px;color:#0d2645;text-align:center;margin-bottom:12px}img{max-width:100%;display:block;margin:0 auto 14px;page-break-inside:avoid}pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.8}</style></head><body><h1>${esc(a.title)}</h1>${a.table && a.table.length ? tableHTML(a.table, 'width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px') : ''}${a.text ? `<pre>${esc(a.text)}</pre>` : ''}${a.images.map(u => `<img src="${u}">`).join('')}<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+        w.document.close();
+    }
+    function sxExcel(id) { const a = find(id); const ws = XLSX.utils.aoa_to_sheet(a.table); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1'); XLSX.writeFile(wb, (a.title || 'file').replace(/[\\/:*?"<>|]/g, '_') + '.xlsx'); }
+
+    // ── ربط الأحداث ──
+    document.addEventListener('paste', e => {
+        const dash = $('page-dashboard'); if (!dash || !dash.classList.contains('active')) return;
+        const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+        if (files.length) { e.preventDefault(); addFiles(files); }
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+        initProvider(); render();
+        const z = $('sx-zone'); if (!z) return;
+        z.addEventListener('dragover', e => { e.preventDefault(); z.style.background = 'rgba(124,58,237,.12)'; });
+        z.addEventListener('dragleave', () => { z.style.background = ''; });
+        z.addEventListener('drop', e => { e.preventDefault(); z.style.background = ''; addFiles(e.dataTransfer.files); });
+    });
+    Object.assign(window, { sxProviderChange, sxFiles, sxRemove, sxClear, sxAnalyze, sxTypeChange, sxGo, sxSaveArchive, renderSmartArchive, sxDelete, sxRename, sxSaveText, sxViewImg, sxPrint, sxExcel });
+})();
+
 </script>
 </body>
 </html>
