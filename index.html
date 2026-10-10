@@ -38,7 +38,7 @@
     //   'on'  : يُفعَّل دائماً (يستخدم خادم مشروع Lovable للتحليل بدون مفتاح من أي استضافة)
     //   'off' : يُلغى تماماً — يختفي خيار "Lovable AI" ويعمل الموقع مستقلاً باستخدام Gemini/Claude بمفتاحك
     // ═══════════════════════════════════════════════════════════════
-    const LOVABLE_AI_MODE = 'auto';
+    const LOVABLE_AI_MODE = 'on';
     const LOVABLE_HOST_RE = /(^|\.)(lovable\.app|lovable\.dev|lovableproject\.com)$/;
     const ENABLE_LOVABLE_AI = LOVABLE_AI_MODE === 'on' || (LOVABLE_AI_MODE === 'auto' && LOVABLE_HOST_RE.test(location.hostname));
     function _aiDefaultProvider() { return ENABLE_LOVABLE_AI ? 'lovable' : 'gemini'; }
@@ -13532,7 +13532,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         function _removeGradeImg(i) { (window._gradeImagesB64 || []).splice(i, 1); _renderGradeThumbs(); document.getElementById('grade-ai-result').innerHTML = ''; }
 
         // ── Lovable AI (بدون مفتاح): يمر عبر خادم المشروع ──
-        const LOVABLE_AI_BASE = 'https://project--302cdddc-4e95-4469-9ed3-ffad335ba7ca-dev.lovable.app';
+        const LOVABLE_AI_BASE = 'https://bright-joy-shelf.lovable.app';
         const LOVABLE_AI_ENDPOINT = ((LOVABLE_HOST_RE.test(location.hostname) && !location.hostname.startsWith('id-preview--')) ? location.origin : LOVABLE_AI_BASE) + '/api/public/vision';
         async function _callLovableVision(prompt, images) {
             if (!ENABLE_LOVABLE_AI) throw new Error('خيار Lovable AI غير مفعّل في هذه النسخة — اختر Google Gemini أو Claude وأدخل مفتاحك.');
