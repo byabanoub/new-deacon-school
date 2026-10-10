@@ -27753,16 +27753,47 @@ ${allTablesHtml}
         }
 
         function printDeaconsServices() {
-            const wrap = document.getElementById('services-table-wrap');
-            if (!wrap) { showToast('⚠️ لا توجد بيانات'); return; }
+            const dFilter = document.getElementById('svc-deacon-filter')?.value || '';
+            const typeFilter = document.getElementById('svc-type-filter')?.value || '';
+            let list = [...SERVICES_LIST];
+            if (dFilter) list = list.filter(s => s.deaconId === dFilter);
+            if (typeFilter) list = list.filter(s => s.type === typeFilter);
+            if (!list.length) { showToast('⚠️ لا توجد بيانات'); return; }
+            const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const stageOf = s => (s.notes || '').replace(/^\s*المرحلة\s*[:：]?\s*/, '').trim();
+            const hourRank = o => { const m = ['الثالثة', 'السادسة', 'التاسعة'].findIndex(h => (o || '').includes(h)); return m < 0 ? 9 : m; };
+            // تجميع: كل (تاريخ + مرحلة) في بلوك واحد
+            const groups = new Map();
+            list.forEach(s => {
+                const k = s.date + '|' + stageOf(s);
+                if (!groups.has(k)) groups.set(k, { date: s.date, stage: stageOf(s), items: [] });
+                groups.get(k).items.push(s);
+            });
+            const blocks = [...groups.values()].sort((x, y) => y.date.localeCompare(x.date) || x.stage.localeCompare(y.stage, 'ar'));
+            const rows = blocks.map(g => {
+                g.items.sort((x, y) => hourRank(x.occasion) - hourRank(y.occasion));
+                return g.items.map((s, i) => `<tr class="${i === 0 ? 'first' : ''}${i === g.items.length - 1 ? ' last' : ''}">
+                    <td class="nm">${esc(s.deaconName)}</td>
+                    <td>${esc(s.occasion || s.type)}</td>
+                    ${i === 0 ? `<td rowspan="${g.items.length}" class="mg">${esc(g.stage || '—')}</td><td rowspan="${g.items.length}" class="mg">${esc(g.date)}</td>` : ''}
+                </tr>`).join('');
+            }).join('');
             const w = window.open('', '_blank');
             w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>جدول توزيع الخدمات</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Cairo',sans-serif;padding:20px;direction:rtl}
-    h1{font-size:18px;color:#0d2645;text-align:center;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:11px}
-    th{background:#0d2645;color:#fff;padding:8px;text-align:center}td{padding:6px 8px;border:1px solid #d4c08a;text-align:center}
-    tr:nth-child(even){background:#fdf8ee}button{display:none!important}@media print{body{padding:8px}}</style></head><body>
-    <h1>🗓️ جدول توزيع الخدمات — مدرسة البابا شنودة</h1>${wrap.innerHTML}
+    h1{font-size:18px;color:#0d2645;text-align:center;margin-bottom:16px}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th{background:#0d2645;color:#fff;padding:8px;text-align:center;border:1px solid #0d2645}
+    td{padding:7px 8px;border:1px solid #d4c08a;text-align:center}
+    td.nm{font-weight:700}
+    td.mg{font-weight:700;vertical-align:middle;background:#fdf8ee;border-left:2px solid #0d2645;border-right:2px solid #0d2645}
+    tr.first td{border-top:2.5px solid #0d2645}
+    tr.last td{border-bottom:2.5px solid #0d2645}
+    tr{page-break-inside:avoid}
+    @media print{body{padding:8px}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}td.mg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
+    <h1>🗓️ جدول توزيع الخدمات — مدرسة البابا شنودة</h1>
+    <table><thead><tr><th>الاسم</th><th>الإنجيل</th><th>المرحلة</th><th>التاريخ</th></tr></thead><tbody>${rows}</tbody></table>
     <script>window.onload=()=>window.print()<\/script></body></html>`);
             w.document.close();
         }
