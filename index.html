@@ -7554,8 +7554,6 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <button class="btn btn-sm" onclick="openSchedAIModal()" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;border:none">🤖 تحليل صورة بالذكاء الاصطناعي</button>
                             <button class="btn btn-danger btn-sm" onclick="confirmResetSchedule()">↩️ استعادة
                                 الافتراضي</button>
-                            <button class="btn btn-danger btn-sm" onclick="confirmResetSchedule()">↩️ استعادة
-                                الافتراضي</button>
                         </div>
                     </div>
 
@@ -7978,6 +7976,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <button id="assign-toggle-btn" class="btn btn-outline btn-sm" onclick="toggleAssignMode()">✏️ تعديل الجدول</button>
                             <button class="btn btn-outline btn-sm allow-ro" onclick="printAssignSchedule()">🖨️ طباعة</button>
                             <button class="btn btn-outline btn-sm allow-ro" onclick="exportAssignScheduleExcel()">📊 Excel</button>
+                            <button class="btn btn-outline btn-sm" onclick="openAssignAIModal()">🤖 استيراد من صورة</button>
                             <button class="btn btn-outline btn-sm" onclick="resetAssignSchedule()" style="color:var(--red);border-color:var(--red)">↩️ إعادة تعيين</button>
                         </div>
                     </div>
@@ -9556,6 +9555,59 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     <div style="display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--card,#fff);padding-top:8px">
                         <button class="btn btn-success" style="flex:1" onclick="gaiApply()">✅ حفظ في توزيع الخدمات</button>
                         <button class="btn btn-outline" onclick="gaiBackToInput()">↩️ رجوع</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: استيراد جدول أسماء المدرسين بالذكاء الاصطناعي -->
+    <div id="modal-assign-ai" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-assign-ai')">
+        <div class="modal" style="max-width:960px;width:96vw;padding:0;overflow:hidden;border-radius:18px;max-height:92vh;display:flex;flex-direction:column">
+            <div style="background:linear-gradient(135deg,#0d2645,#1a3d6e);padding:16px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+                <div>
+                    <div style="font-size:15px;font-weight:900;color:#fff">📋 استيراد جدول أسماء المدرسين من صورة</div>
+                    <div style="font-size:11px;color:rgba(255,255,255,.75);margin-top:3px">المرحلة · المادة (الحان/قبطي/طقس) · اسم الخادم · عدد الحصص ← يُحفظ في جدول أسماء المدرسين</div>
+                </div>
+                <button onclick="closeModal('modal-assign-ai')" class="close-btn" style="color:rgba(255,255,255,.8)">✕</button>
+            </div>
+            <div style="padding:18px 22px;overflow-y:auto;flex:1">
+                <div id="aai-step-input">
+                    <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px">
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                            <div class="fg" style="min-width:170px"><label>مزود الذكاء الاصطناعي</label>
+                                <select id="aai-provider" onchange="aaiProviderChange()">
+                                    <option value="lovable">Lovable AI (بدون مفتاح)</option>
+                                    <option value="gemini">Google Gemini (مفتاح خاص)</option>
+                                    <option value="claude">Claude (Anthropic)</option>
+                                </select>
+                            </div>
+                            <div class="fg" id="aai-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
+                                <input type="password" id="aai-key" placeholder="الصق المفتاح هنا..." style="direction:ltr">
+                            </div>
+                        </div>
+                        <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12px;cursor:pointer">
+                            <input type="checkbox" id="aai-double" checked>
+                            <span>قراءة مزدوجة للتحقق (قراءتان بطريقتين مختلفتين، وأي اختلاف في الأسماء يُظلَّل لتراجعه)</span>
+                        </label>
+                    </div>
+                    <div style="border:2px dashed #93c5fd;border-radius:14px;padding:16px;text-align:center;background:#eff6ff">
+                        <input type="file" id="aai-files" accept="image/*" multiple style="display:none" onchange="aaiAddFiles(event)">
+                        <button class="btn btn-outline" onclick="document.getElementById('aai-files').click()">📷 اختر صور أو التقط صورة</button>
+                        <div style="font-size:11px;color:var(--muted);margin-top:6px">ارفع كل صفحات الجدول معاً (مثلاً صفحة الابتدائي وصفحة الإعدادي والثانوي) — صوّر الصفحة كاملة وواضحة بإضاءة جيدة</div>
+                        <div id="aai-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px"></div>
+                    </div>
+                    <div id="aai-status" style="font-size:12px;margin-top:12px;line-height:1.8"></div>
+                    <div style="display:flex;gap:10px;margin-top:14px">
+                        <button id="aai-analyze-btn" class="btn btn-success" style="flex:1;display:none" onclick="aaiAnalyze()">✨ تحليل الصور</button>
+                        <button class="btn btn-outline" onclick="closeModal('modal-assign-ai')">إلغاء</button>
+                    </div>
+                </div>
+                <div id="aai-step-review" style="display:none">
+                    <div id="aai-review"></div>
+                    <div style="display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--card,#fff);padding-top:8px">
+                        <button class="btn btn-success" style="flex:1" onclick="aaiApply()">✅ حفظ في جدول المدرسين</button>
+                        <button class="btn btn-outline" onclick="aaiBackToInput()">↩️ رجوع</button>
                     </div>
                 </div>
             </div>
@@ -27986,6 +28038,278 @@ ${allTablesHtml}
             if (vw)  vw.style.display = 'block';
             if (ed)  ed.style.display = 'none';
             if (btn) btn.textContent  = '✏️ تعديل الجدول';
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // 🤖 استيراد جدول أسماء المدرسين من صور الدفتر بالذكاء الاصطناعي
+        //   الصفحة: المرحلة | المواد بأسماء الخدام (الحان ← اسم / قبطي ← اسم / طقس ← اسم) | عدد الحصص
+        //   يعيد استخدام _callVision / _compressGradeImage / _normName / _saiParseJSON / _saiMatchTeacher
+        // ══════════════════════════════════════════════════════════
+        const AAI_STAGES = ['حضانه', 'اولى ب', 'تانيه ب', 'تالته ب', 'رابعه ب', 'خامسه', 'سادسه', 'اولى ع', 'تانيه ع', 'تالته ع', 'اولى ث', 'تانيه ث', 'تالته ث'];
+        const AAI_SUBJECTS = ['الحان', 'قبطي', 'طقس', 'أخرى'];
+        let _aai = { images: [], rows: [], termName: '', termRange: '', dupSkipped: 0 };
+
+        // "اولى ب" / "أولى ابتدائي" / "تالتة اعدادي" / "سادسة" ← الصيغة المستخدمة في الجدول
+        function _aaiNormStage(raw) {
+            const original = String(raw || '').trim();
+            if (!original) return '';
+            let n = _normName(original).replace(/[()\-_.:]/g, ' ').replace(/\s+/g, ' ').trim();
+            if (/حضان/.test(n)) return 'حضانه';
+            let level = '';
+            if (/ابتداي|ابتدائ/.test(n)) { level = 'ب'; n = n.replace(/ابتداي\S*|ابتدائ\S*/g, ' '); }
+            else if (/اعداد/.test(n)) { level = 'ع'; n = n.replace(/اعداد\S*/g, ' '); }
+            else if (/ثانو/.test(n)) { level = 'ث'; n = n.replace(/ثانو\S*/g, ' '); }
+            n = n.replace(/\s+/g, ' ').trim();
+            if (!level) {
+                const m = n.match(/(?:^|\s)([بعث])$/);
+                if (m) { level = m[1]; n = n.replace(/\s*[بعث]$/, '').trim(); }
+            }
+            let ord = 0;
+            if (/اول/.test(n)) ord = 1;
+            else if (/تان|ثان/.test(n)) ord = 2;
+            else if (/تالت|ثالث/.test(n)) ord = 3;
+            else if (/رابع/.test(n)) ord = 4;
+            else if (/خامس/.test(n)) ord = 5;
+            else if (/ساد|سات/.test(n)) ord = 6;
+            if (!ord) return original;
+            if (ord === 5) return 'خامسه';
+            if (ord === 6) return 'سادسه';
+            if (ord === 4) return 'رابعه ب';
+            if (!level) return original;
+            return ['', 'اولى', 'تانيه', 'تالته'][ord] + ' ' + level;
+        }
+        function _aaiNormSubject(s) {
+            const n = _normName(s);
+            if (/الحان|لحن/.test(n)) return 'الحان';
+            if (/قبط/.test(n)) return 'قبطي';
+            if (/طقس/.test(n)) return 'طقس';
+            return 'أخرى';
+        }
+        function _aaiSessions(v) {
+            const lat = String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+            const m = lat.match(/\d+/);
+            return m ? m[0].replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : '';
+        }
+        function _aaiTeachers(v) {
+            return String(v == null ? '' : v).split(/\s*[+＋،,]\s*/).map(x => x.trim()).filter(Boolean).map(x => {
+                try { return (typeof _saiMatchTeacher === 'function') ? _saiMatchTeacher(x) : x; } catch (e) { return x; }
+            }).join(' + ');
+        }
+        function _aaiStageIdx(stage) {
+            const i = AAI_STAGES.indexOf(_aaiNormStage(stage));
+            return i < 0 ? 99 : i;
+        }
+        function _aaiSortRows(rows) {
+            return rows.map((r, i) => ({ r, i })).sort((a, b) =>
+                (_aaiStageIdx(a.r.stage) - _aaiStageIdx(b.r.stage)) ||
+                (AAI_SUBJECTS.indexOf(a.r.subject) - AAI_SUBJECTS.indexOf(b.r.subject)) || (a.i - b.i)).map(x => x.r);
+        }
+        function _aaiFmtDate(s) {
+            const m = String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/);
+            return m ? `${+m[1]} – ${+m[2]} – ${m[3]}` : '';
+        }
+
+        function _aaiPrompt(variantB) {
+            return `أنت خبير في قراءة الخط اليدوي العربي. الصورة صفحة من دفتر فيها "جدول توزيع المواد على الخدام (المدرسين)" لمدرسة كنسية (أو جزء منها).
+قواعد القراءة:
+- أعمدة الجدول من اليمين لليسار: "المرحلة" ثم "المواد بأسماء الخدام" ثم "عدد الحصص خلال الترم".
+- كل مرحلة كتلة مفصولة بخطوط حمراء، وبداخلها سطور بالشكل: "الحان ← اسم" و"قبطي ← اسم" و"طقس ← اسم" (قد يوجد سطران فقط: الحان وقبطي). على يسار كل سطر عدد الحصص مثل "٩ حصص".
+- إذا كان في السطر أكثر من خادم (مثل "اسم + اسم") اكتبهم في نفس الحقل مفصولين بـ " + ".
+- اسم المرحلة اكتبه بأحد هذه الأشكال بالضبط: ${AAI_STAGES.join('، ')}. (تُكتب بخط اليد مثل: "اولى ب"، "تانيه ع"، "تالته ث"، "خامسه"). الحرف ب = ابتدائي، ع = إعدادي، ث = ثانوي.
+- المادة: "الحان" أو "قبطي" أو "طقس" فقط.
+- الأرقام غالباً هندية (٠١٢٣٤٥٦٧٨٩) ← اكتب عدد الحصص رقماً لاتينياً فقط (مثل 9).
+- اكتب كل اسم كما هو مكتوب دون تصحيح أو تخمين، وإذا لم يُقرأ بوضوح اكتب "؟". تجاهل أي سطور مشطوبة أو فارغة.
+- إن وُجد في أعلى الصفحة عنوان يذكر الترم وتاريخ البداية والنهاية فاقرأه، وإلا اتركه فارغاً.
+${variantB ? '- اقرأ هذه المرة عمود المراحل كاملاً أولاً، ثم اقرأ كتلة كل مرحلة بترتيبها من الأعلى للأسفل.\n' : ''}أعد JSON فقط بدون أي شرح وبهذا الشكل:
+{"term":"الترم الأول","start":"9/10/2026","end":"18/12/2026","rows":[{"stage":"حضانه","subject":"الحان","teachers":"الاسم","sessions":9},{"stage":"حضانه","subject":"قبطي","teachers":"الاسم + الاسم","sessions":6}]}
+رتّب الصفوف بترتيبها في الصفحة من الأعلى للأسفل.`;
+        }
+
+        // قراءة أو قراءتان ← صفوف للمراجعة (القراءة الثانية تُظهر الاختلاف فقط)
+        function _aaiBuild(reads) {
+            const norm = r => (r.rows || []).map(x => ({
+                stage: _aaiNormStage(x.stage),
+                subject: _aaiNormSubject(x.subject),
+                teachers: _aaiTeachers(x.teachers),
+                sessions: _aaiSessions(x.sessions)
+            })).filter(x => x.stage);
+            const A = norm(reads[0]), B = reads[1] ? norm(reads[1]) : null;
+            const key = x => x.stage + '|' + x.subject;
+            return A.map(a => {
+                const b = B && B.find(x => key(x) === key(a));
+                const altT = (b && _normName(b.teachers) !== _normName(a.teachers)) ? b.teachers : null;
+                const altS = (b && b.sessions !== a.sessions) ? b.sessions : null;
+                return {
+                    include: !!a.teachers && !/^؟+$/.test(a.teachers.trim()),
+                    stage: a.stage, subject: a.subject, teachers: a.teachers, sessions: a.sessions,
+                    alt: (altT || altS) ? ((altT || a.teachers) + (altS ? ' — ' + altS + ' حصة' : '')) : null
+                };
+            });
+        }
+
+        // ── واجهة ──────────────────────────────────────────────
+        function openAssignAIModal() {
+            if (document.body.classList.contains('readonly')) { showToast('⚠️ وضع القراءة فقط'); return; }
+            if (_assignEditMode) { showToast('⚠️ احفظ أو ألغِ وضع التعديل أولاً'); return; }
+            _aai = { images: [], rows: [], termName: '', termRange: '', dupSkipped: 0 };
+            let p = _aiNormProvider(null); try { p = _aiNormProvider(localStorage.getItem('bsh_sai_provider')); } catch (e) { }
+            document.getElementById('aai-provider').value = p;
+            aaiProviderChange();
+            document.getElementById('aai-status').innerHTML = '';
+            _aaiRenderThumbs();
+            aaiBackToInput();
+            openModal('modal-assign-ai');
+        }
+        function aaiBackToInput() {
+            document.getElementById('aai-step-input').style.display = '';
+            document.getElementById('aai-step-review').style.display = 'none';
+        }
+        function aaiProviderChange() {
+            const p = document.getElementById('aai-provider').value;
+            document.getElementById('aai-key-box').style.display = p === 'lovable' ? 'none' : '';
+            let k = ''; try { k = localStorage.getItem('bsh_ai_' + p + '_key') || ''; } catch (e) { }
+            document.getElementById('aai-key').value = k;
+        }
+        async function aaiAddFiles(e) {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            showToast('⏳ جاري تجهيز ' + files.length + ' صورة...');
+            for (const f of files) {
+                try { _aai.images.push(await _compressGradeImage(f)); } catch (err) { console.warn('فشل ضغط صورة', err); }
+            }
+            e.target.value = '';
+            _aaiRenderThumbs();
+        }
+        function aaiRemoveImg(i) { _aai.images.splice(i, 1); _aaiRenderThumbs(); }
+        function _aaiRenderThumbs() {
+            document.getElementById('aai-thumbs').innerHTML = _aai.images.map((im, i) =>
+                `<div style="position:relative"><img src="${im.dataUrl}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:2px solid var(--border)"><button onclick="aaiRemoveImg(${i})" title="حذف" style="position:absolute;top:-6px;left:-6px;width:22px;height:22px;border-radius:50%;border:none;background:#c0392b;color:#fff;cursor:pointer;font-size:12px">✕</button></div>`).join('');
+            document.getElementById('aai-analyze-btn').style.display = _aai.images.length ? 'inline-flex' : 'none';
+        }
+
+        async function aaiAnalyze() {
+            if (!_aai.images.length) return;
+            const provider = document.getElementById('aai-provider').value;
+            const key = document.getElementById('aai-key').value.trim();
+            if (provider !== 'lovable' && !key) { showToast('⚠️ أدخل مفتاح الـ API أولاً'); return; }
+            try { localStorage.setItem('bsh_sai_provider', provider); if (key) localStorage.setItem('bsh_ai_' + provider + '_key', key); } catch (e) { }
+            const double = document.getElementById('aai-double').checked;
+            const btn = document.getElementById('aai-analyze-btn');
+            const status = document.getElementById('aai-status');
+            btn.disabled = true;
+            let rows = [], errors = [], term = '', start = '', end = '', dup = 0;
+            for (let i = 0; i < _aai.images.length; i++) {
+                status.innerHTML = `⏳ جاري تحليل الصورة ${i + 1} من ${_aai.images.length}${double ? ' (قراءتان)' : ''}...`;
+                const calls = [_callVision(provider, key, _aaiPrompt(false), [_aai.images[i]])];
+                if (double) calls.push(_callVision(provider, key, _aaiPrompt(true), [_aai.images[i]]));
+                const settled = await Promise.allSettled(calls);
+                const reads = [];
+                settled.forEach(s => {
+                    if (s.status === 'fulfilled') { try { reads.push(_saiParseJSON(s.value)); } catch (e) { errors.push(`صورة ${i + 1}: ${e.message}`); } }
+                    else errors.push(`صورة ${i + 1}: ${s.reason && s.reason.message || s.reason}`);
+                });
+                if (!reads.length) continue;
+                if (!term && reads[0].term) term = String(reads[0].term).trim();
+                if (!start && reads[0].start) start = _aaiFmtDate(reads[0].start);
+                if (!end && reads[0].end) end = _aaiFmtDate(reads[0].end);
+                _aaiBuild(reads).forEach(r => {
+                    if (rows.some(x => x.stage === r.stage && x.subject === r.subject)) { dup++; return; }
+                    rows.push(r);
+                });
+            }
+            btn.disabled = false;
+            if (!rows.length) {
+                status.innerHTML = `<div style="background:#fee;border:1px solid #fcc;border-radius:10px;padding:10px;color:#c00">❌ لم يتم استخراج بيانات — تأكد من وضوح الصورة وأنها صفحة جدول المدرسين<br><small>${_saiEsc(errors.join(' | '))}</small></div>`;
+                return;
+            }
+            status.innerHTML = errors.length ? `<div style="color:#b45309">⚠️ ${_saiEsc(errors.join(' | '))}</div>` : '';
+            _aai.rows = _aaiSortRows(rows);
+            _aai.dupSkipped = dup;
+            const cur = _loadAssignSched();
+            _aai.termName = term || cur.termName || '';
+            _aai.termRange = (start && end) ? `${start}  ←  ${end}` : '';
+            _aaiRenderReview();
+        }
+
+        function aaiSet(i, field, v) { if (_aai.rows[i]) _aai.rows[i][field] = v; }
+        function aaiDel(i) { _aai.rows.splice(i, 1); _aaiRenderReview(); }
+        function aaiAddRow() {
+            const last = _aai.rows[_aai.rows.length - 1];
+            _aai.rows.push({ include: true, stage: last ? last.stage : 'حضانه', subject: 'الحان', teachers: '', sessions: '', alt: null });
+            _aaiRenderReview();
+        }
+
+        function _aaiRenderReview() {
+            const rows = _aai.rows;
+            const doubts = rows.filter(r => r.alt).length;
+            const unknownStage = rows.filter(r => AAI_STAGES.indexOf(r.stage) < 0).length;
+            const stageOpts = st => {
+                const list = AAI_STAGES.slice(); if (st && list.indexOf(st) < 0) list.unshift(st);
+                return list.map(x => `<option value="${_saiEsc(x)}"${x === st ? ' selected' : ''}>${_saiEsc(x)}</option>`).join('');
+            };
+            const subjOpts = s => AAI_SUBJECTS.map(x => `<option value="${x}"${x === s ? ' selected' : ''}>${x}</option>`).join('');
+            const inp = 'padding:5px 7px;border-radius:7px;border:1.5px solid var(--border);font-family:\'Cairo\',sans-serif;font-size:12px;font-weight:700;width:100%';
+            const body = rows.map((r, i) => `<tr style="${r.alt ? 'background:#fffbeb' : ''}">
+                <td style="padding:3px;text-align:center"><input type="checkbox" ${r.include ? 'checked' : ''} onchange="aaiSet(${i},'include',this.checked)"></td>
+                <td style="padding:3px;min-width:100px"><select onchange="aaiSet(${i},'stage',this.value)" style="${inp}">${stageOpts(r.stage)}</select></td>
+                <td style="padding:3px;min-width:80px"><select onchange="aaiSet(${i},'subject',this.value)" style="${inp}">${subjOpts(r.subject)}</select></td>
+                <td style="padding:3px;min-width:220px"><input type="text" value="${_saiEsc(r.teachers)}" oninput="aaiSet(${i},'teachers',this.value)" style="${inp}">${r.alt ? `<div style="font-size:10px;color:#b45309;margin-top:2px">⚠️ القراءة الثانية: ${_saiEsc(r.alt)}</div>` : ''}</td>
+                <td style="padding:3px;min-width:60px"><input type="text" value="${_saiEsc(r.sessions)}" oninput="aaiSet(${i},'sessions',this.value)" style="${inp};text-align:center"></td>
+                <td style="padding:3px;text-align:center"><button onclick="aaiDel(${i})" title="حذف" style="border:none;background:#fee2e2;color:#c0392b;border-radius:6px;padding:4px 8px;cursor:pointer">🗑️</button></td>
+            </tr>`).join('');
+            document.getElementById('aai-review').innerHTML = `
+                <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:10px;line-height:1.9">
+                    تم استخراج <b>${rows.length}</b> صف${doubts ? ` — <span style="color:#b45309">⚠️ ${doubts} صف فيه اختلاف بين القراءتين (مظلّل بالأصفر)</span>` : ''}${unknownStage ? ` — <span style="color:#c00">❗ ${unknownStage} مرحلة غير معروفة، اخترها من القائمة</span>` : ''}${_aai.dupSkipped ? ` — تم تجاهل ${_aai.dupSkipped} صف مكرر (نفس المرحلة والمادة)` : ''}.
+                    راجع الأسماء مع الدفتر قبل الحفظ.
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+                    <div class="fg" style="margin:0;flex:1;min-width:140px"><label style="font-size:12px;font-weight:700">اسم الترم</label><input type="text" id="aai-term-name" value="${_saiEsc(_aai.termName)}"></div>
+                    <div class="fg" style="margin:0;flex:2;min-width:220px"><label style="font-size:12px;font-weight:700">فترة الترم (اتركها فارغة للإبقاء على الحالية)</label><input type="text" id="aai-term-range" value="${_saiEsc(_aai.termRange)}" placeholder="مثال: 9 – 10 – 2026  ←  18 – 12 – 2026"></div>
+                </div>
+                <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;font-weight:700">
+                    <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="aai-mode" value="replace" checked> استبدال الجدول بالكامل</label>
+                    <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="aai-mode" value="merge"> دمج مع الجدول الحالي (تحديث الصفوف المتطابقة وإضافة الجديدة)</label>
+                </div>
+                <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+                    <table class="assign-tbl" style="font-size:12px"><thead><tr><th style="width:36px">✔</th><th>المرحلة</th><th>المادة</th><th>أسماء المدرسين</th><th>الحصص</th><th></th></tr></thead><tbody>${body}</tbody></table>
+                </div>
+                <button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="aaiAddRow()">➕ إضافة صف</button>`;
+            document.getElementById('aai-step-input').style.display = 'none';
+            document.getElementById('aai-step-review').style.display = '';
+        }
+
+        function aaiApply() {
+            const picked = _aai.rows.filter(r => r.include && String(r.teachers).trim());
+            if (!picked.length) { showToast('⚠️ لا توجد صفوف للحفظ'); return; }
+            const mode = (document.querySelector('input[name="aai-mode"]:checked') || {}).value || 'replace';
+            const data = _loadAssignSched();
+            const stamp = Date.now();
+            const fresh = picked.map((r, i) => ({
+                id: 'as' + stamp + '_' + i,
+                stage: r.stage, subject: r.subject,
+                teachers: String(r.teachers).trim(),
+                sessions: _aaiSessions(r.sessions) || String(r.sessions || '').trim()
+            }));
+            let added = 0, updated = 0;
+            if (mode === 'replace') {
+                data.rows = _aaiSortRows(fresh); added = fresh.length;
+            } else {
+                const rows = data.rows || [];
+                fresh.forEach(f => {
+                    const hit = rows.find(x => _aaiNormStage(x.stage) === _aaiNormStage(f.stage) && x.subject === f.subject);
+                    if (hit) { hit.teachers = f.teachers; if (f.sessions) hit.sessions = f.sessions; updated++; }
+                    else { rows.push(f); added++; }
+                });
+                data.rows = _aaiSortRows(rows);
+            }
+            const tn = (document.getElementById('aai-term-name')?.value || '').trim();
+            const tr = (document.getElementById('aai-term-range')?.value || '').trim();
+            if (tn) data.termName = tn;
+            if (tr) data.termRange = tr;
+            _saveAssignSched();
+            closeModal('modal-assign-ai');
+            renderAssignSchedule();
+            showToast(`✅ تم حفظ جدول المدرسين — ${added} صف جديد${updated ? ' و' + updated + ' محدّث' : ''}`);
         }
 
         function printAssignSchedule() {
