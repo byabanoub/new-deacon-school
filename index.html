@@ -26283,6 +26283,23 @@ self.addEventListener('fetch',e=>{
         //   يعيد استخدام _callVision / _compressGradeImage (قسم الدرجات)
         // ══════════════════════════════════════════════════════════
         const SAI_SUBJECTS = ['ألحان', 'قبطي', 'طقس'];
+        // ملخص نتيجة التحليل بعد انتهاء القراءة: ماذا قُرئ وماذا فشل وما الخطوة التالية
+        function _aiReportHTML(total, errors, lines, next) {
+            const failedImgs = new Set((errors || []).map(e => (String(e).match(/صورة (\d+)/) || [])[1]).filter(Boolean)).size;
+            const okImgs = Math.max(0, total - failedImgs);
+            const allBad = okImgs === 0;
+            const color = allBad ? '#991b1b' : (failedImgs ? '#92400e' : '#065f46');
+            const bg = allBad ? '#fee2e2' : (failedImgs ? '#fffbeb' : '#ecfdf5');
+            const bd = allBad ? '#fca5a5' : (failedImgs ? '#fcd34d' : '#6ee7b7');
+            const esc2 = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            return `<div style="background:${bg};border:1.5px solid ${bd};border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:12.5px;line-height:1.9;color:${color}">
+                <div style="font-weight:900;font-size:13.5px;margin-bottom:4px">${allBad ? '❌ لم تنجح قراءة أي صورة' : (failedImgs ? '⚠️ اكتمل التحليل مع بعض المشاكل' : '✅ اكتمل التحليل بنجاح')}</div>
+                <div>🖼️ الصور: <b>${okImgs}</b> من <b>${total}</b> اتقرت${failedImgs ? ` — <b>${failedImgs}</b> فشلت` : ''}</div>
+                ${(lines || []).map(l => `<div>${l}</div>`).join('')}
+                ${(errors || []).length ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-weight:700">تفاصيل الأخطاء (${errors.length})</summary><div style="font-size:11px;margin-top:4px">${errors.map(e => esc2(e)).join('<br>')}</div></details>` : ''}
+                ${next ? `<div style="margin-top:6px;font-weight:700;color:#1e3a8a">👉 ${next}</div>` : ''}
+            </div>`;
+        }
         let _sai = { mode: 'schedule', images: [], model: null, opts: { addDates: true, skipEmpty: true, replaceTeacher: true } };
 
         function _saiEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -26346,7 +26363,7 @@ count رقم عدد الحصص أو null.`;
             if (document.body.classList.contains('readonly')) { showToast('⚠️ وضع القراءة فقط'); return; }
             const term = getActiveTermState();
             if (!term) { showToast('⚠️ لا يوجد ترم نشط'); return; }
-            _sai.images = []; _sai.model = null;
+            _sai.images = []; _sai.model = null; _sai.report = '';
             let p = _aiNormProvider(null); try { p = _aiNormProvider(localStorage.getItem('bsh_sai_provider')); } catch (e) { }
             document.getElementById('sai-provider').value = p;
             saiProviderChange();
@@ -26428,6 +26445,22 @@ count رقم عدد الحصص أو null.`;
             }
             status.innerHTML = errors.length ? `<div style="color:#b45309">⚠️ ${_saiEsc(errors.join(' | '))}</div>` : '';
             _sai.model = model;
+            try {
+                const lines = [];
+                if (mode === 'schedule') {
+                    let filled = 0, blank = 0, doubt = 0;
+                    model.blocks.forEach(b => b.sessions.forEach(s => s.cells.forEach(c => { if (c.v === '---') blank++; else filled++; if (c.alt !== null) doubt++; })));
+                    lines.push(`📅 التواريخ المقروءة: <b>${model.blocks.length}</b> (${model.blocks.map(b => _saiEsc(b.date)).join('، ')})`);
+                    lines.push(`🔢 الخلايا: <b>${filled}</b> فيها مادة، <b>${blank}</b> فاضية${doubt ? `، <b style="color:#b45309">${doubt}</b> مشكوك فيها (اختلفت القراءتان — لونها برتقالي)` : ''}`);
+                } else {
+                    const n = model.rows.filter(r => Object.keys(r).length).length;
+                    let names = 0, doubt = 0;
+                    model.rows.forEach(r => Object.keys(r).forEach(k => { names++; if (r[k] && r[k].alt !== null && r[k].alt !== undefined) doubt++; }));
+                    lines.push(`👩‍🏫 المراحل المقروءة: <b>${n}</b> من ${model.rows.length} · الخانات: <b>${names}</b>${doubt ? ` · <b style="color:#b45309">${doubt}</b> مشكوك فيها` : ''}`);
+                }
+                _sai.report = _aiReportHTML(_sai.images.length, errors, lines, 'راجع النتيجة بالأسفل وعدّل أي خلية، ثم اضغط «تطبيق» لحفظها في الجدول.');
+                showToast(errors.length ? '⚠️ اكتمل التحليل مع بعض المشاكل — راجع التفاصيل' : '✅ اكتمل التحليل — راجع النتيجة ثم طبّقها');
+            } catch (e) { console.warn('report', e); }
             try { _saiRenderReview(); }
             catch (e) {
                 console.error('saiAnalyze: عرض المراجعة فشل', e);
@@ -26592,7 +26625,7 @@ count رقم عدد الحصص أو null.`;
                     <span style="font-weight:400;color:var(--muted)">يُكتب الاسم في كل حصص نفس المرحلة والمادة بالترم الحالي. للاسمين استخدم " / " بينهما. الأسماء المطابقة لمدرس مسجل تُستبدل باسمه المسجل.</span></div>
                   <div style="margin-bottom:12px;font-size:12px"><label style="cursor:pointer"><input type="checkbox" ${o.replaceTeacher ? 'checked' : ''} onchange="_sai.opts.replaceTeacher=this.checked"> استبدال المدرس الحالي في الحصص (وإلا يُملأ الفارغ فقط)</label></div>`;
             }
-            document.getElementById('sai-review').innerHTML = summary + html;
+            document.getElementById('sai-review').innerHTML = (_sai.report || '') + summary + html;
             document.getElementById('sai-step-input').style.display = 'none';
             document.getElementById('sai-step-review').style.display = '';
         }
@@ -26793,7 +26826,7 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
         // ── واجهة ──────────────────────────────────────────────
         function openGospelAIModal() {
             if (document.body.classList.contains('readonly')) { showToast('⚠️ وضع القراءة فقط'); return; }
-            _gai = { images: [], groups: [] };
+            _gai = { images: [], groups: [], report: '' };
             let p = _aiNormProvider(null); try { p = _aiNormProvider(localStorage.getItem('bsh_sai_provider')); } catch (e) { }
             document.getElementById('gai-provider').value = p;
             gaiProviderChange();
@@ -26862,6 +26895,15 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
             }
             status.innerHTML = errors.length ? `<div style="color:#b45309">⚠️ ${_saiEsc(errors.join(' | '))}</div>` : '';
             _gai.groups = groups;
+            try {
+                let rowsN = 0, doubt = 0, unlinked = 0;
+                groups.forEach(g => g.rows.forEach(r => { rowsN++; if (r.alt) doubt++; if (!r.studentId) unlinked++; }));
+                _gai.report = _aiReportHTML(_gai.images.length, errors, [
+                    `📖 المجموعات (مرحلة + تاريخ): <b>${groups.length}</b> · الأسماء المقروءة: <b>${rowsN}</b>`,
+                    `🔗 مربوطة بشمامسة مسجلين: <b>${rowsN - unlinked}</b>${unlinked ? ` · غير مربوطة: <b style="color:#b45309">${unlinked}</b> (يُحفظ الاسم فقط)` : ''}${doubt ? ` · مشكوك فيها: <b style="color:#b45309">${doubt}</b>` : ''}`
+                ], 'راجع الأسماء بالأسفل ثم احفظ في «توزيع الخدمات».');
+                showToast(errors.length ? '⚠️ اكتمل التحليل مع بعض المشاكل — راجع التفاصيل' : '✅ اكتمل التحليل — راجع النتيجة ثم احفظها');
+            } catch (e) { console.warn('report', e); }
             _gaiRenderReview();
         }
 
@@ -26924,7 +26966,7 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
             const summary = `<div style="background:#eef2ff;border-radius:10px;padding:10px 14px;font-size:12px;font-weight:700;margin-bottom:12px">
                 📊 ${groups.length} مجموعة · <span style="color:#1d4ed8">${willSave} خدمة ستُحفظ</span> · <span style="color:#6b7280">${dups} مسجّلة بالفعل</span> · <span style="color:#b45309">${doubts} اسم مشكوك فيه</span> · <span style="color:#991b1b">${unlinked} غير مربوط بطالب</span>${badDates ? ` · <span style="color:#991b1b">${badDates} تاريخ يحتاج تصحيح</span>` : ''}<br>
                 <span style="font-weight:400;color:var(--muted)">البرتقالي = اختلفت القراءتان · الاسم غير المربوط يُحفظ كنص فقط · عدّل أي شيء قبل الحفظ</span></div>`;
-            document.getElementById('gai-review').innerHTML = summary + html;
+            document.getElementById('gai-review').innerHTML = (_gai.report || '') + summary + html;
             document.getElementById('gai-step-input').style.display = 'none';
             document.getElementById('gai-step-review').style.display = '';
         }
@@ -28447,6 +28489,7 @@ ${variantB ? '- اقرأ هذه المرة عمود المراحل كاملاً 
             status.innerHTML = errors.length ? `<div style="color:#b45309">⚠️ ${_saiEsc(errors.join(' | '))}</div>` : '';
             _aai.rows = _aaiSortRows(rows);
             _aai.dupSkipped = dup;
+            try { showToast(errors.length ? '⚠️ اكتمل التحليل مع بعض المشاكل — راجع التفاصيل' : `✅ اكتمل التحليل — تم استخراج ${rows.length} صف`); } catch (e) { }
             const cur = _loadAssignSched();
             _aai.termName = term || cur.termName || '';
             _aai.termRange = (start && end) ? `${start}  ←  ${end}` : '';
