@@ -10631,7 +10631,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         onmouseover="this.style.background='rgba(13,92,138,.45)'" onmouseout="this.style.background='rgba(13,92,138,.25)'">
         <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#0d5c8a,#1a7abf);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#fff;flex-shrink:0">${r.name[0]}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:900;color:#fff">${r.name}</div>
+          <div style="font-size:13px;font-weight:900;color:#fff">${_visibleTeacherNames(r.name) || r.name}</div>
           <div style="font-size:11px;color:rgba(255,255,255,.45);margin-top:1px">${(r.subjects || []).join('، ') || '—'}${r.stages && r.stages.length ? ' · ' + (r.stages || []).join('، ') : ''}</div>
         </div>
         <span style="color:rgba(255,255,255,.3);font-size:18px">←</span>
@@ -14903,12 +14903,13 @@ ${students.join(' | ')}
                 const safeName = (r.name || '').replace(/"/g, '&quot;');
                 return `<div style="background:${r.disabled ? '#f3f4f6' : '#fff'};border:1.5px solid ${r.disabled ? '#d1d5db' : 'var(--border)'};border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;${r.disabled ? 'opacity:.7' : ''}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div style="font-size:14px;font-weight:900;color:var(--navy);overflow:hidden;text-overflow:ellipsis">👤 ${r.name}${r.disabled ? ' <span style="background:#fee2e2;color:#991b1b;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:800">معطَّل</span>' : ''}</div>
+          <div style="font-size:14px;font-weight:900;color:var(--navy);overflow:hidden;text-overflow:ellipsis">👤 ${_teacherNameChips(r.name)}${r.disabled ? ' <span style="background:#fee2e2;color:#991b1b;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:800">معطَّل</span>' : ''}</div>
           <div style="display:flex;gap:4px;flex-shrink:0">
             <button onclick="toggleTeacherDisabled('${safeName}')" class="btn btn-outline btn-sm" title="${r.disabled ? 'تفعيل المدرس' : 'تعطيل المدرس'}">${r.disabled ? '▶️ تفعيل' : '⏸️ تعطيل'}</button>
             <button onclick="deleteTeacherFromSubjPage('${safeName}')" class="btn btn-danger btn-sm" title="حذف المدرس">🗑️</button>
           </div>
         </div>
+        ${_teacherParts(r.name).length > 1 ? '<div style="font-size:10px;color:#64748b">💡 اضغط على اسم أي مدرس لتعطيله وحده</div>' : ''}
         <div style="font-size:11px;color:var(--muted)"><b style="color:#0d5c8a">المواد:</b> ${subjs}</div>
         <div style="font-size:11px;color:var(--muted)"><b style="color:#1a5c2a">المراحل:</b> ${stages}</div>
       </div>`;
@@ -14973,6 +14974,23 @@ ${students.join(' | ')}
             renderSubjPageTeachers();
             try { if (typeof renderDetailedSchedule === 'function') renderDetailedSchedule(); } catch (e) { }
             showToast(disable ? '⏸️ تم تعطيل المدرس' : '▶️ تم تفعيل المدرس');
+        }
+
+        async function toggleTeacherPartDisabled(part) {
+            if (typeof IS_EDIT_MODE !== 'undefined' && !IS_EDIT_MODE) { showToast('⚠️ وضع عرض فقط'); return; }
+            if (!Array.isArray(DB.disabledTeacherNames)) DB.disabledTeacherNames = [];
+            const n = _normName(part);
+            const idx = DB.disabledTeacherNames.findIndex(x => _normName(x) === n);
+            if (idx >= 0) {
+                DB.disabledTeacherNames.splice(idx, 1);
+            } else {
+                if (!confirm(`تعطيل "${part}" وحدها؟\nهتختفي من الكشوف والجداول والقوائم، وهيفضل باقي اسم السجل زي ما هو. تقدر تفعّلها تاني بالضغط على اسمها.`)) return;
+                DB.disabledTeacherNames.push(part);
+            }
+            await saveDB();
+            renderSubjPageTeachers();
+            try { if (typeof renderDetailedSchedule === 'function') renderDetailedSchedule(); } catch (e) { }
+            showToast(idx >= 0 ? '▶️ تم تفعيل ' + part : '⏸️ تم تعطيل ' + part);
         }
 
         function deleteTeacherFromSubjPage(name) {
@@ -17396,7 +17414,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#111;fon
             try {
                 if (typeof TEACHER_PERMS === 'undefined' || !TEACHER_PERMS || !TEACHER_PERMS.printTeacherName) return '';
             // 1) مدرسون معيَّنون في مواد المرحلة
-            const fromSubjs = [...new Set((DB.subjects[stage] || []).filter(s => s.teacher && !_isTeacherDisabled(s.teacher)).map(s => s.teacher))];
+            const fromSubjs = [...new Set((DB.subjects[stage] || []).map(s => _visibleTeacherNames(s.teacher)).filter(Boolean))];
             if (fromSubjs.length) return fromSubjs.join(' | ');
             // 2) المدرس المسجَّل حالياً (وضع المدرس)
             if (IS_TEACHER_MODE && CURRENT_TEACHER.name) return CURRENT_TEACHER.name;
@@ -17405,7 +17423,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#111;fon
             const regTeachers = _getRegisteredTeachers().filter(t => {
                 if (!t.name) return false;
                 return Array.isArray(t.stages) && t.stages.includes(stage);
-            }).map(t => t.name);
+            }).map(t => _visibleTeacherNames(t.name)).filter(Boolean);
             if (regTeachers.length) return regTeachers.join(' | ');
             return '';
             } catch (e) { console.warn('_getTeacherStrForPrint', e); return ''; }
@@ -22458,6 +22476,7 @@ ${_fcFrame()}
                 if (!Array.isArray(DB.students)) DB.students = [];
                 if (!DB.subjects || typeof DB.subjects !== 'object') DB.subjects = {};
                 ['absence', 'notes'].forEach(k => { if (!DB[k] || typeof DB[k] !== 'object') DB[k] = {}; });
+                if (!Array.isArray(DB.disabledTeacherNames)) DB.disabledTeacherNames = [];
                 ['registeredTeachers', 'teacherNotifs', 'teacherLog'].forEach(k => { if (!Array.isArray(DB[k])) DB[k] = []; });
                 if (!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
                 { const _d = newDB().settings; Object.keys(_d).forEach(k => { if (DB.settings[k] === undefined) DB.settings[k] = _d[k]; }); }
@@ -26002,7 +26021,7 @@ self.addEventListener('fetch',e=>{
             // Populate teacher filter from cells
             const teacherSet = new Set();
             Object.values(term.cells || {}).forEach(c => {
-                if (c && c.teacher) c.teacher.split(/\s*\/\s*/).forEach(n => { if (n.trim() && !_isTeacherDisabled(n.trim())) teacherSet.add(n.trim()); });
+                if (c && c.teacher) c.teacher.split(/\s*\/\s*/).forEach(n => { const v = _visibleTeacherNames(n.trim()); if (v) teacherSet.add(v); });
             });
             const tSel = document.getElementById('sched-teacher-filter');
             if (tSel) {
@@ -26110,17 +26129,37 @@ self.addEventListener('fetch',e=>{
         function _isTeacherDisabled(name) {
             try {
                 const n = _normName(name); if (!n) return false;
-                return (DB && DB.registeredTeachers || []).some(t => t.disabled && _normName(t.name) === n);
+                if ((DB && DB.disabledTeacherNames || []).some(x => _normName(x) === n)) return true;
+                return (DB && DB.registeredTeachers || []).some(t => {
+                    if (!t.disabled) return false;
+                    const rn = _normName(t.name);
+                    return rn === n || _teacherParts(t.name).some(p => _normName(p) === n);
+                });
             } catch (e) { return false; }
         }
-        // يحذف أسماء المدرسين المعطَّلين من نص أسماء (مفصولة بـ / أو + أو |)
+        // أجزاء الاسم المركّب مثل "مريم سامي - انجيلينا عادل" أو "أ / ب" أو "أ + ب"
+        function _teacherParts(str) {
+            return String(str || '').split(/\s*(?:[\/+|،]|\s-\s)\s*/).map(x => x.trim()).filter(Boolean);
+        }
+        // يحذف أسماء المدرسين المعطَّلين من نص أسماء ويُبقي الباقين بنفس الفاصل
         function _visibleTeacherNames(str) {
             if (!str) return str || '';
             const s = String(str);
-            const parts = s.split(/\s*[\/+|]\s*/).map(x => x.trim()).filter(Boolean);
+            if (_isTeacherDisabled(s)) return '';
+            const parts = _teacherParts(s);
             if (!parts.some(_isTeacherDisabled)) return s;
-            const sep = s.includes(' + ') ? ' + ' : (s.includes('|') ? ' | ' : ' / ');
+            const sep = s.includes(' + ') ? ' + ' : (s.includes('|') ? ' | ' : (/\s-\s/.test(s) ? ' - ' : ' / '));
             return parts.filter(n => !_isTeacherDisabled(n)).join(sep);
+        }
+        // عرض اسم مركّب كأجزاء قابلة للضغط لتعطيل كل مدرس لوحده
+        function _teacherNameChips(name) {
+            const parts = _teacherParts(name);
+            if (parts.length < 2) return String(name || '');
+            return parts.map(p => {
+                const dis = _isTeacherDisabled(p);
+                const safe = p.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                return `<span onclick="toggleTeacherPartDisabled('${safe}')" title="${dis ? 'اضغط لتفعيل ' : 'اضغط لتعطيل '}${p.replace(/"/g, '&quot;')} وحده" style="cursor:pointer;border-bottom:1.5px dashed #94a3b8;${dis ? 'text-decoration:line-through;opacity:.45' : ''}">${p}</span>`;
+            }).join(' - ');
         }
         function _getRegisteredTeachers() {
             const teachers = [];
@@ -26142,7 +26181,7 @@ self.addEventListener('fetch',e=>{
                 ? all.filter(t => !t.subjects || !t.subjects.length || t.subjects.includes(subj))
                 : all;
             sel.innerHTML = '<option value="">— اختر مدرساً مسجلاً —</option>' +
-                filtered.map(t => `<option value="${t.name}">${t.name}${t.subjects && t.subjects.length ? ' (' + t.subjects.join('، ') + ')' : ''}</option>`).join('');
+                filtered.map(t => `<option value="${t.name}">${_visibleTeacherNames(t.name)}${t.subjects && t.subjects.length ? ' (' + t.subjects.join('، ') + ')' : ''}</option>`).join('');
         }
 
         function _renderSchedChips() {
@@ -26317,7 +26356,7 @@ self.addEventListener('fetch',e=>{
             const all = _getRegisteredTeachers();
             const filtered = all.filter(t => !t.subjects || !t.subjects.length || t.subjects.includes(subj));
             sel.innerHTML = '<option value="">— بدون مدرس —</option>' +
-                filtered.map(t => `<option value="${t.name}">${t.name}</option>`).join('');
+                filtered.map(t => `<option value="${t.name}">${_visibleTeacherNames(t.name)}</option>`).join('');
         }
 
         async function saveNewTemplate() {
@@ -27425,7 +27464,7 @@ ${allTablesHtml}
                 const parts = key.split('||');
                 if (parts.length !== 3) return;
                 const [grade, dateLabel, sess] = parts;
-                const teachers = val.teacher.split(/\s*\/\s*/).map(s => s.trim()).filter(n => n && !_isTeacherDisabled(n));
+                const teachers = val.teacher.split(/\s*\/\s*/).map(s => _visibleTeacherNames(s.trim())).filter(Boolean);
                 teachers.forEach(tname => {
                     if (!tname) return;
                     if (!teacherMap[tname]) teacherMap[tname] = {};
@@ -27439,7 +27478,7 @@ ${allTablesHtml}
 
         // ترتيب المدرسين: المسجلون أولاً ثم الباقون أبجدياً
         function _buildTeacherList(teacherMap) {
-            const regNames = (DB.registeredTeachers || []).filter(t => !t.disabled).map(t => t.name);
+            const regNames = [...new Set((DB.registeredTeachers || []).filter(t => !t.disabled).map(t => _visibleTeacherNames(t.name)).filter(Boolean))];
             const fromCells = new Set(Object.keys(teacherMap));
             return [
                 ...regNames.filter(n => fromCells.has(n)),  // مسجل وعنده حصص
@@ -27459,7 +27498,7 @@ ${allTablesHtml}
             const activeDates = term.dates || [];
             const teacherMap = _buildTeacherMap(term.cells);
             const allTeachers = _buildTeacherList(teacherMap);
-            const regNames = (DB.registeredTeachers || []).filter(t => !t.disabled).map(t => t.name);
+            const regNames = [...new Set((DB.registeredTeachers || []).filter(t => !t.disabled).map(t => _visibleTeacherNames(t.name)).filter(Boolean))];
             const wrap = document.getElementById('teacher-sched-wrap');
             if (!wrap) return;
 
