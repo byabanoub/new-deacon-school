@@ -22335,7 +22335,9 @@ ${_fcFrame()}
             const initGuard = setTimeout(() => {
                 _hideSplash();
                 const lo = document.getElementById('lock-overlay');
-                if (lo && lo.style.display === 'none') lo.style.display = 'flex';
+                const appEl = document.getElementById('app');
+                // لا نُظهر شاشة الدخول فوق تطبيق مفتوح بالفعل (تأخّر التحميل ≠ تسجيل خروج)
+                if (lo && lo.style.display === 'none' && !(appEl && appEl.style.display !== 'none')) lo.style.display = 'flex';
             }, 6000);
 
             try {
@@ -22452,6 +22454,9 @@ ${_fcFrame()}
 
         // Fail-safe to remove splash screen after max 1.2s
         setTimeout(() => {
+            // لو فيه جلسة محفوظة، ننتظر استعادتها بدل إظهار شاشة الدخول (التحميل البطيء ≠ تسجيل خروج)
+            let _hasSess = false; try { _hasSess = !!localStorage.getItem('school_session'); } catch (e) { }
+            if (_hasSess) return;
             _hideSplash();
             const app = document.getElementById('app');
             const lo = document.getElementById('lock-overlay');
