@@ -13637,8 +13637,47 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         // ── Lovable AI (بدون مفتاح): يمر عبر خادم المشروع ──
         const LOVABLE_AI_BASE = 'https://bright-joy-shelf.lovable.app';
         const LOVABLE_AI_ENDPOINT = ((LOVABLE_HOST_RE.test(location.hostname) && !location.hostname.startsWith('id-preview--')) ? location.origin : LOVABLE_AI_BASE) + '/api/public/vision';
+        // تصغير الصورة قبل إرسالها لخدمة Lovable (الصور الكبيرة تُبطئ الخدمة فتنقطع بـ "Failed to fetch")
+        function _shrinkImageForAI(im, maxDim, quality) {
+            return new Promise(resolve => {
+                try {
+                    const img = new Image();
+                    img.onerror = () => resolve(im);
+                    img.onload = () => {
+                        const r = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+                        const w = Math.round(img.naturalWidth * r), h = Math.round(img.naturalHeight * r);
+                        const c = document.createElement('canvas'); c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        const url = c.toDataURL('image/jpeg', quality);
+                        c.width = 0; c.height = 0;
+                        resolve({ b64: url.split(',')[1], mtype: 'image/jpeg' });
+                    };
+                    img.src = 'data:' + (im.mtype || 'image/jpeg') + ';base64,' + im.b64;
+                } catch (e) { resolve(im); }
+            });
+        }
         async function _callLovableVision(prompt, images) {
             if (!ENABLE_LOVABLE_AI) throw new Error('خيار Lovable AI غير مفعّل في هذه النسخة — اختر Google Gemini أو Claude وأدخل مفتاحك.');
+            // محاولتان: الأولى بجودة معقولة، والثانية بصور أصغر (تتفادى انتهاء مهلة الخدمة)
+            const attempts = [{ dim: 1800, q: 0.85 }, { dim: 1300, q: 0.75 }];
+            let lastErr = null;
+            for (let ai = 0; ai < attempts.length; ai++) {
+                try {
+                    const imgs = await Promise.all(images.map(im => _shrinkImageForAI(im, attempts[ai].dim, attempts[ai].q)));
+                    return await _lovableVisionOnce(prompt, imgs);
+                } catch (e) {
+                    lastErr = e;
+                    // أخطاء الشبكة/المهلة فقط تستحق إعادة المحاولة
+                    if (!(e && (e.name === 'TypeError' || /Failed to fetch|NetworkError|502|504|408/.test(String(e.message))))) throw e;
+                    await new Promise(r => setTimeout(r, 1500));
+                }
+            }
+            if (lastErr && lastErr.name === 'TypeError') {
+                throw new Error('تعذّر الاتصال بخدمة Lovable AI (غالبًا مهلة أو ازدحام). جرّب لاحقًا، أو اختر Google Gemini وأدخل مفتاحك المجاني للحصول على نتيجة أسرع وأكثر ثباتًا.');
+            }
+            throw lastErr;
+        }
+        async function _lovableVisionOnce(prompt, images) {
             const resp = await fetch(LOVABLE_AI_ENDPOINT, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ prompt, images: images.map(im => ({ b64: im.b64, mtype: im.mtype || 'image/jpeg' })) })
