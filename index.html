@@ -27023,18 +27023,17 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
             const activeDates = term.dates || [];
             const grades = term.grades || [];
 
-            // حساب متوسط الحصص لتحديد عدد التواريخ في كل صفحة
-            const avgSess = activeDates.length
-                ? activeDates.reduce((s, d) => s + d.sessions.length, 0) / activeDates.length
-                : 2;
-            const DATES_PER_PAGE = avgSess <= 2 ? 3 : 2;
-
-            // تقسيم التواريخ إلى مجموعات
+            // تعبئة التواريخ حسب عرض الصفحة (A4 أفقي ≈ 11 عمود حصة) بدل عدد ثابت من التواريخ
+            const MAX_SESS_PER_ROW = 11;
             const chunks = [];
-            for (let i = 0; i < activeDates.length; i += DATES_PER_PAGE) {
-                chunks.push(activeDates.slice(i, i + DATES_PER_PAGE));
+            let cur = [], curSess = 0;
+            for (const d of activeDates) {
+                const n = d.sessions.length;
+                if (cur.length && curSess + n > MAX_SESS_PER_ROW) { chunks.push(cur); cur = []; curSess = 0; }
+                cur.push(d); curSess += n;
             }
-            if (chunks.length === 0) chunks.push([]); // صفحة واحدة فارغة على الأقل
+            if (cur.length) chunks.push(cur);
+            if (chunks.length === 0) chunks.push([]); // جدول واحد فارغ على الأقل
 
             let allTablesHtml = '';
 
@@ -27076,9 +27075,8 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
                     bodyRows += row;
                 }
 
-                const pageBreak = ci < chunks.length - 1 ? 'page-break-after:always' : '';
                 allTablesHtml += `
-                  <div style="${pageBreak};margin-bottom:16px">
+                  <div style="page-break-inside:avoid;break-inside:avoid;margin-bottom:12px">
                     <table style="width:100%;border-collapse:collapse;font-size:10px">
                       <thead>${hr1}${hr2}</thead>
                       <tbody>${bodyRows}</tbody>
