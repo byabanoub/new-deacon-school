@@ -22468,6 +22468,14 @@ ${_fcFrame()}
             try { idbSet(DB_KEY, str).catch(() => { }); } catch (e) { }
             // localStorage نسخة احتياطية: فشلها (امتلاء المساحة) لا يجب أن يمنع الحفظ في IDB
             try { localStorage.setItem(DB_KEY, str); } catch (e) { }
+            // الجدول التفصيلي (له مفتاح تخزين مستقل) — نحفظه أيضاً عند الإغلاق
+            try {
+                if (typeof _schedState !== 'undefined' && _schedState) {
+                    const s2 = JSON.stringify(_schedState);
+                    idbSet(SCHED_LS_KEY, s2).catch(() => { });
+                    try { localStorage.setItem(SCHED_LS_KEY, s2); } catch (e) { }
+                }
+            } catch (e) { }
         }
         // pagehide: الأموثق عبر المتصفحات (Safari + Chrome + Firefox)
         window.addEventListener('pagehide', () => { if (DB && IS_EDIT_MODE) { _syncSaveNow(); } });
@@ -26525,9 +26533,10 @@ count رقم عدد الحصص أو null.`;
                 }));
             }
             if (!written && !addedDates) { showToast('⚠️ لا يوجد ما يُطبَّق'); return; }
-            saveScheduleData(state);
+            const _saved = await saveScheduleData(state);
             closeModal('modal-sched-ai');
             renderDetailedSchedule();
+            if (_saved === false) return;
             showToast(`✅ تم تحديث ${written} خلية${addedDates ? ` وإضافة ${addedDates} تاريخ` : ''} ☁️`);
         }
 
