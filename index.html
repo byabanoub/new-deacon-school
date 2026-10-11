@@ -10613,7 +10613,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             const old = document.getElementById('teacher-picker-box');
             if (old) old.remove();
 
-            const teachers = DB.registeredTeachers || [];
+            const teachers = (DB.registeredTeachers || []).filter(r => !r.disabled);
             const html = `<div id="teacher-picker-box" class="lock-box" style="max-width:560px;width:92%;margin:0 auto;padding:22px 24px;max-height:88vh;display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0">
       <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#0d5c8a,#1a7abf);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;border:2px solid rgba(201,162,39,.4)">👨‍🏫</div>
@@ -10687,6 +10687,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
 
             const rec = (DB.registeredTeachers || []).find(r => r.name === name);
             if (!rec) return;
+            if (rec.disabled) { try { showToast('⛔ هذا الحساب معطَّل — تواصل مع الإدارة'); } catch (e) { } return; }
 
             // لو المدرس مش عنده PIN (مسجل قبل التحديث) — ادخله مباشرة وطلب منه تحديد PIN
             if (!rec.pin) {
@@ -10739,6 +10740,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             const rec = (DB.registeredTeachers || []).find(r => r.name === name);
             const errEl = document.getElementById('pin-verify-err');
             if (!rec) { if (errEl) errEl.textContent = '❌ خطأ غير متوقع'; return; }
+            if (rec.disabled) { try { showToast('⛔ هذا الحساب معطَّل — تواصل مع الإدارة'); } catch (e) { } return; }
             if (pin.length < 4) { if (errEl) errEl.textContent = '⚠️ أدخل الـ 4 أرقام كاملة'; return; }
             if (_hashPin(pin) !== rec.pin) {
                 if (errEl) errEl.textContent = '❌ الرقم السري غير صحيح — حاول مرة تانية';
@@ -10802,6 +10804,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (picker) picker.remove();
             const rec = (DB.registeredTeachers || []).find(r => r.name === name);
             if (!rec) return;
+            if (rec.disabled) { try { showToast('⛔ هذا الحساب معطَّل — تواصل مع الإدارة'); } catch (e) { } return; }
             CURRENT_TEACHER = {
                 name: rec.name,
                 subjects: [...(rec.subjects || [])],
@@ -14898,10 +14901,13 @@ ${students.join(' | ')}
                 const subjs = (r.subjects || []).join('، ') || '—';
                 const stages = (r.stages || []).join('، ') || '⚠️ بدون مرحلة';
                 const safeName = (r.name || '').replace(/"/g, '&quot;');
-                return `<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+                return `<div style="background:${r.disabled ? '#f3f4f6' : '#fff'};border:1.5px solid ${r.disabled ? '#d1d5db' : 'var(--border)'};border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;${r.disabled ? 'opacity:.7' : ''}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div style="font-size:14px;font-weight:900;color:var(--navy);overflow:hidden;text-overflow:ellipsis">👤 ${r.name}</div>
-          <button onclick="deleteTeacherFromSubjPage('${safeName}')" class="btn btn-danger btn-sm" title="حذف المدرس">🗑️</button>
+          <div style="font-size:14px;font-weight:900;color:var(--navy);overflow:hidden;text-overflow:ellipsis">👤 ${r.name}${r.disabled ? ' <span style="background:#fee2e2;color:#991b1b;border-radius:8px;padding:1px 8px;font-size:10px;font-weight:800">معطَّل</span>' : ''}</div>
+          <div style="display:flex;gap:4px;flex-shrink:0">
+            <button onclick="toggleTeacherDisabled('${safeName}')" class="btn btn-outline btn-sm" title="${r.disabled ? 'تفعيل المدرس' : 'تعطيل المدرس'}">${r.disabled ? '▶️ تفعيل' : '⏸️ تعطيل'}</button>
+            <button onclick="deleteTeacherFromSubjPage('${safeName}')" class="btn btn-danger btn-sm" title="حذف المدرس">🗑️</button>
+          </div>
         </div>
         <div style="font-size:11px;color:var(--muted)"><b style="color:#0d5c8a">المواد:</b> ${subjs}</div>
         <div style="font-size:11px;color:var(--muted)"><b style="color:#1a5c2a">المراحل:</b> ${stages}</div>
@@ -14952,6 +14958,21 @@ ${students.join(' | ')}
                 const newSubjNameVal = (document.getElementById('new-subj-name')?.value || '').trim();
                 if (st) _populateSubjTeacherSelect('new-subj-teacher', newSubjNameVal, st, '');
             } catch (e) { }
+        }
+
+        async function toggleTeacherDisabled(name) {
+            if (typeof IS_EDIT_MODE !== 'undefined' && !IS_EDIT_MODE) { showToast('⚠️ وضع عرض فقط'); return; }
+            if (!DB.registeredTeachers) DB.registeredTeachers = [];
+            const rec = DB.registeredTeachers.find(r => r.name === name);
+            if (!rec) return;
+            const disable = !rec.disabled;
+            if (disable && !confirm(`تعطيل "${name}"؟\nسيختفي من كل الكشوف والجداول والقوائم ولن يستطيع الدخول، وتقدر تفعّله تاني في أي وقت (بياناته محفوظة).`)) return;
+            rec.disabled = disable;
+            try { localStorage.setItem('school_registered_teachers_v1', JSON.stringify(DB.registeredTeachers)); } catch (e) { }
+            await saveDB();
+            renderSubjPageTeachers();
+            try { if (typeof renderDetailedSchedule === 'function') renderDetailedSchedule(); } catch (e) { }
+            showToast(disable ? '⏸️ تم تعطيل المدرس' : '▶️ تم تفعيل المدرس');
         }
 
         function deleteTeacherFromSubjPage(name) {
@@ -17375,7 +17396,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#111;fon
             try {
                 if (typeof TEACHER_PERMS === 'undefined' || !TEACHER_PERMS || !TEACHER_PERMS.printTeacherName) return '';
             // 1) مدرسون معيَّنون في مواد المرحلة
-            const fromSubjs = [...new Set((DB.subjects[stage] || []).filter(s => s.teacher).map(s => s.teacher))];
+            const fromSubjs = [...new Set((DB.subjects[stage] || []).filter(s => s.teacher && !_isTeacherDisabled(s.teacher)).map(s => s.teacher))];
             if (fromSubjs.length) return fromSubjs.join(' | ');
             // 2) المدرس المسجَّل حالياً (وضع المدرس)
             if (IS_TEACHER_MODE && CURRENT_TEACHER.name) return CURRENT_TEACHER.name;
@@ -22475,7 +22496,18 @@ ${_fcFrame()}
                 const ss = document.getElementById('s-stage'); if (ss) ss.innerHTML = STAGES.map(s => `<option>${s}</option>`).join('');
                 document.getElementById('current-year-display').textContent = DB.schoolYear || '2024/2025';
                 // ── استعادة الجلسة المحفوظة (من IndexedDB أولاً ثم localStorage) ──
-                const savedSession = await storeLoad('school_session') || lsGet('school_session');
+                let savedSession = await storeLoad('school_session') || lsGet('school_session');
+                // مدرس تم تعطيله أثناء وجوده في جلسة محفوظة: نُنهي الجلسة
+                if (savedSession === 'teacher') {
+                    try {
+                        const _rawT = await storeLoad('school_current_teacher') || lsGet('school_current_teacher');
+                        const _nm = _rawT && JSON.parse(_rawT).name;
+                        if (_nm && _isTeacherDisabled(_nm)) {
+                            savedSession = '';
+                            try { storeRemove('school_session'); storeRemove('school_current_teacher'); lsDel('school_session'); lsDel('school_current_teacher'); } catch (e) { }
+                        }
+                    } catch (e) { }
+                }
                 if (savedSession === 'edit') {
                     IS_EDIT_MODE = true;
                     IS_TEACHER_MODE = false;
@@ -23073,7 +23105,7 @@ ${_fcFrame()}
             const me = _myNoteIdentity();
             let opts = `<option value="all">📢 الجميع (كل المدرسين والإدارة)</option>`;
             if (mode === 'tp') opts += `<option value="admin">🛡️ الإدارة فقط</option>`;
-            const others = (DB.registeredTeachers || []).filter(r => r.name && r.name !== me.name);
+            const others = (DB.registeredTeachers || []).filter(r => r.name && !r.disabled && r.name !== me.name);
             others.forEach(r => { opts += `<option value="${esc(r.name)}">👤 ${esc(r.name)}</option>`; });
             return opts;
         }
@@ -23594,7 +23626,7 @@ ${_fcFrame()}
             if (!cont) return;
             if (!DB.registeredTeachers) DB.registeredTeachers = [];
             const all = DB.registeredTeachers;
-            const others = all.filter(r => r.name !== CURRENT_TEACHER.name);
+            const others = all.filter(r => r.name !== CURRENT_TEACHER.name && !r.disabled);
             if (countEl) countEl.textContent = others.length ? `${others.length} مدرس` : '';
             if (!all.length) {
                 cont.innerHTML = `<div style="text-align:center;padding:20px;color:var(--muted)"><div style="font-size:30px;margin-bottom:6px">👨‍🏫</div><div style="font-size:12px">لا يوجد زملاء مسجلون بعد</div></div>`;
@@ -23816,6 +23848,7 @@ ${_fcFrame()}
             const seen = new Set(logs.map(l => l.ts));
             dbLogs.forEach(l => { if (!seen.has(l.ts)) { logs.push(l); seen.add(l.ts); } });
             logs.sort((a, b) => b.ts - a.ts);
+            logs = logs.filter(l => !_isTeacherDisabled(l.teacherName));
 
             // ── إحصائيات سريعة ──
             const statsEl = document.getElementById('teacher-log-stats');
@@ -25969,7 +26002,7 @@ self.addEventListener('fetch',e=>{
             // Populate teacher filter from cells
             const teacherSet = new Set();
             Object.values(term.cells || {}).forEach(c => {
-                if (c && c.teacher) c.teacher.split(/\s*\/\s*/).forEach(n => { if (n.trim()) teacherSet.add(n.trim()); });
+                if (c && c.teacher) c.teacher.split(/\s*\/\s*/).forEach(n => { if (n.trim() && !_isTeacherDisabled(n.trim())) teacherSet.add(n.trim()); });
             });
             const tSel = document.getElementById('sched-teacher-filter');
             if (tSel) {
@@ -26041,7 +26074,7 @@ self.addEventListener('fetch',e=>{
                         row += `<td style="padding:5px 6px;border-left:1px solid rgba(212,192,138,.25);vertical-align:top;${dim}" ${clickAttr}>
           <div style="${subjStyle(cell.subj)};border-radius:8px;padding:5px 8px;min-height:54px;display:flex;flex-direction:column;gap:2px;${highlight}">
             <div style="font-size:11px;font-weight:900">${subjIcon(cell.subj)} ${cell.subj === '---' ? '—' : cell.subj}</div>
-            ${cell.subj !== '---' && cell.teacher ? `<div style="font-size:10px;line-height:1.4;opacity:.8">${cell.teacher}</div>` : ''}
+            ${cell.subj !== '---' && _visibleTeacherNames(cell.teacher) ? `<div style="font-size:10px;line-height:1.4;opacity:.8">${_visibleTeacherNames(cell.teacher)}</div>` : ''}
           </div>
         </td>`;
                     }
@@ -26073,6 +26106,22 @@ self.addEventListener('fetch',e=>{
         let _schedSelectedTeachers = [];
 
         // ── مدرسون مسجلون ─────────────────────────────────────────
+        // ── تعطيل المدرس: المدرس المعطَّل لا يظهر في أي كشف أو قائمة أو جدول ولا يستطيع الدخول ──
+        function _isTeacherDisabled(name) {
+            try {
+                const n = _normName(name); if (!n) return false;
+                return (DB && DB.registeredTeachers || []).some(t => t.disabled && _normName(t.name) === n);
+            } catch (e) { return false; }
+        }
+        // يحذف أسماء المدرسين المعطَّلين من نص أسماء (مفصولة بـ / أو + أو |)
+        function _visibleTeacherNames(str) {
+            if (!str) return str || '';
+            const s = String(str);
+            const parts = s.split(/\s*[\/+|]\s*/).map(x => x.trim()).filter(Boolean);
+            if (!parts.some(_isTeacherDisabled)) return s;
+            const sep = s.includes(' + ') ? ' + ' : (s.includes('|') ? ' | ' : ' / ');
+            return parts.filter(n => !_isTeacherDisabled(n)).join(sep);
+        }
         function _getRegisteredTeachers() {
             const teachers = [];
             try {
@@ -26080,7 +26129,7 @@ self.addEventListener('fetch',e=>{
                 let lsReg = [];
                 try { lsReg = JSON.parse(localStorage.getItem('school_registered_teachers_v1') || '[]'); } catch (e) { }
                 lsReg.forEach(lr => { if (!DB.registeredTeachers.find(r => r.name === lr.name)) DB.registeredTeachers.push(lr); });
-                DB.registeredTeachers.forEach(t => { if (t.name) teachers.push(t); });
+                DB.registeredTeachers.forEach(t => { if (t.name && !t.disabled) teachers.push(t); });
             } catch (e) { }
             return teachers;
         }
@@ -27291,7 +27340,7 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
                             row += `<td style="padding:3px 4px;border:1px solid #d4c08a;vertical-align:top;min-width:85px">
                               <div style="${bg};border-radius:6px;padding:4px 6px;min-height:46px;-webkit-print-color-adjust:exact;print-color-adjust:exact">
                                 <div style="font-size:10px;font-weight:900;line-height:1.4">${isEmpty ? '—' : icon + ' ' + cell.subj}</div>
-                                ${!isEmpty && cell.teacher ? `<div style="font-size:9px;opacity:.85;line-height:1.3">${cell.teacher}</div>` : ''}
+                                ${!isEmpty && _visibleTeacherNames(cell.teacher) ? `<div style="font-size:9px;opacity:.85;line-height:1.3">${_visibleTeacherNames(cell.teacher)}</div>` : ''}
                               </div>
                             </td>`;
                         }
@@ -27376,7 +27425,7 @@ ${allTablesHtml}
                 const parts = key.split('||');
                 if (parts.length !== 3) return;
                 const [grade, dateLabel, sess] = parts;
-                const teachers = val.teacher.split(/\s*\/\s*/).map(s => s.trim()).filter(Boolean);
+                const teachers = val.teacher.split(/\s*\/\s*/).map(s => s.trim()).filter(n => n && !_isTeacherDisabled(n));
                 teachers.forEach(tname => {
                     if (!tname) return;
                     if (!teacherMap[tname]) teacherMap[tname] = {};
@@ -27390,7 +27439,7 @@ ${allTablesHtml}
 
         // ترتيب المدرسين: المسجلون أولاً ثم الباقون أبجدياً
         function _buildTeacherList(teacherMap) {
-            const regNames = (DB.registeredTeachers || []).map(t => t.name);
+            const regNames = (DB.registeredTeachers || []).filter(t => !t.disabled).map(t => t.name);
             const fromCells = new Set(Object.keys(teacherMap));
             return [
                 ...regNames.filter(n => fromCells.has(n)),  // مسجل وعنده حصص
@@ -27410,7 +27459,7 @@ ${allTablesHtml}
             const activeDates = term.dates || [];
             const teacherMap = _buildTeacherMap(term.cells);
             const allTeachers = _buildTeacherList(teacherMap);
-            const regNames = (DB.registeredTeachers || []).map(t => t.name);
+            const regNames = (DB.registeredTeachers || []).filter(t => !t.disabled).map(t => t.name);
             const wrap = document.getElementById('teacher-sched-wrap');
             if (!wrap) return;
 
@@ -28133,7 +28182,7 @@ ${allTablesHtml}
                     tBody += `<td style="padding:10px 16px;${stripe}">
                         <span class="assign-badge ${bc}">${ic} ${row.subject}</span>
                         <span style="margin:0 10px;color:var(--gold-dark);font-weight:900;font-size:16px">←</span>
-                        <span style="font-weight:700;font-size:13px">${row.teachers}</span>
+                        <span style="font-weight:700;font-size:13px">${_visibleTeacherNames(row.teachers)}</span>
                     </td>`;
                     tBody += `<td class="sessions-cell" style="${stripe}">${row.sessions} حصة</td>`;
                     tBody += `</tr>`;
@@ -28617,7 +28666,7 @@ ${variantB ? '- اقرأ هذه المرة عمود المراحل كاملاً 
                     tbody += `<td style="${stripe}padding:9px 14px;border:1px solid #d4c08a;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact">
                         <span style="background:${bg};color:${fg};border:1px solid ${bd};border-radius:8px;padding:2px 9px;font-size:11px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact">${_subjIco(row.subject)} ${row.subject}</span>
                         <span style="margin:0 10px;color:#9a7a1a;font-weight:900;font-size:15px">←</span>
-                        <span style="font-weight:700;font-size:12px">${row.teachers}</span>
+                        <span style="font-weight:700;font-size:12px">${_visibleTeacherNames(row.teachers)}</span>
                     </td>`;
                     tbody += `<td style="${stripe}text-align:center;font-weight:800;font-size:13px;color:#0d2645;padding:9px;border:1px solid #d4c08a;-webkit-print-color-adjust:exact;print-color-adjust:exact">${row.sessions} حصة</td>`;
                     tbody += `</tr>`;
@@ -28649,7 +28698,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
                 [`جدول الحصص وأسماء المدرسين — ${data.termName}  ${data.termRange}`],
                 [],
                 ['المرحلة','المادة','أسماء المدرسين','عدد الحصص'],
-                ...(data.rows||[]).map(r=>[r.stage, r.subject, r.teachers, r.sessions])
+                ...(data.rows||[]).map(r=>[r.stage, r.subject, _visibleTeacherNames(r.teachers), r.sessions])
             ];
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -28700,7 +28749,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             const male   = DB.students.filter(s => s.gender === 'ذكر').length;
             const female = DB.students.filter(s => s.gender === 'أنثى').length;
             const activeStages = STAGES.filter(st => DB.students.some(s => s.stage === st));
-            const teachers = DB.registeredTeachers || [];
+            const teachers = (DB.registeredTeachers || []).filter(r => !r.disabled);
 
             // حالات الطلاب
             const statusMap = {};
@@ -28855,7 +28904,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             const male    = DB.students.filter(s => s.gender === 'ذكر').length;
             const female  = DB.students.filter(s => s.gender === 'أنثى').length;
             const activeStages = STAGES.filter(st => DB.students.some(s => s.stage === st));
-            const teachers = DB.registeredTeachers || [];
+            const teachers = (DB.registeredTeachers || []).filter(r => !r.disabled);
 
             // ── نسب الجنس ──
             const malePct   = total > 0 ? ((male   / total) * 100).toFixed(1) : 0;
