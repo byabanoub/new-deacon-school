@@ -13678,10 +13678,19 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             throw lastErr;
         }
         async function _lovableVisionOnce(prompt, images) {
-            const resp = await fetch(LOVABLE_AI_ENDPOINT, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt, images: images.map(im => ({ b64: im.b64, mtype: im.mtype || 'image/jpeg' })) })
-            });
+            // مهلة 90 ثانية: بدونها قد يعلّق الطلب للأبد وتبقى الشاشة على "جاري التحليل"
+            const _ctl = new AbortController();
+            const _to = setTimeout(() => _ctl.abort(), 90000);
+            let resp;
+            try {
+                resp = await fetch(LOVABLE_AI_ENDPOINT, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: _ctl.signal,
+                    body: JSON.stringify({ prompt, images: images.map(im => ({ b64: im.b64, mtype: im.mtype || 'image/jpeg' })) })
+                });
+            } catch (e) {
+                if (e && e.name === 'AbortError') throw new TypeError('انتهت مهلة الاتصال (Failed to fetch)');
+                throw e;
+            } finally { clearTimeout(_to); }
             const ctype = resp.headers.get('content-type') || '';
             const raw = await resp.text();
             if (!ctype.includes('application/json')) {
@@ -26372,8 +26381,13 @@ count رقم عدد الحصص أو null.`;
                     else errors.push(`صورة ${i + 1}: ${s.reason && s.reason.message || s.reason}`);
                 });
                 if (!reads.length) continue;
-                if (mode === 'schedule') _saiMergeSched(model, _saiBuildSched(term, reads));
-                else _saiMergeTeach(model, _saiBuildTeach(term, reads));
+                try {
+                    if (mode === 'schedule') _saiMergeSched(model, _saiBuildSched(term, reads));
+                    else _saiMergeTeach(model, _saiBuildTeach(term, reads));
+                } catch (e) {
+                    console.error('saiAnalyze: معالجة نتيجة الصورة ' + (i + 1) + ' فشلت', e, reads);
+                    errors.push(`صورة ${i + 1}: شكل الرد غير متوقع (${e.message})`);
+                }
             }
             btn.disabled = false;
             const empty = mode === 'schedule' ? !model.blocks.length : !model.rows.some(r => Object.keys(r).length);
@@ -26801,7 +26815,10 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
                     if (s.status === 'fulfilled') { try { reads.push(_saiParseJSON(s.value)); } catch (e) { errors.push(`صورة ${i + 1}: ${e.message}`); } }
                     else errors.push(`صورة ${i + 1}: ${s.reason && s.reason.message || s.reason}`);
                 });
-                if (reads.length) groups.push(..._gaiBuild(reads));
+                if (reads.length) {
+                    try { groups.push(..._gaiBuild(reads)); }
+                    catch (e) { console.error('gaiAnalyze: معالجة الصورة ' + (i + 1) + ' فشلت', e, reads); errors.push(`صورة ${i + 1}: شكل الرد غير متوقع (${e.message})`); }
+                }
             }
             btn.disabled = false;
             if (!groups.length) {
@@ -28374,13 +28391,18 @@ ${variantB ? '- اقرأ هذه المرة عمود المراحل كاملاً 
                     else errors.push(`صورة ${i + 1}: ${s.reason && s.reason.message || s.reason}`);
                 });
                 if (!reads.length) continue;
-                if (!term && reads[0].term) term = String(reads[0].term).trim();
-                if (!start && reads[0].start) start = _aaiFmtDate(reads[0].start);
-                if (!end && reads[0].end) end = _aaiFmtDate(reads[0].end);
-                _aaiBuild(reads).forEach(r => {
-                    if (rows.some(x => x.stage === r.stage && x.subject === r.subject)) { dup++; return; }
-                    rows.push(r);
-                });
+                try {
+                    if (!term && reads[0].term) term = String(reads[0].term).trim();
+                    if (!start && reads[0].start) start = _aaiFmtDate(reads[0].start);
+                    if (!end && reads[0].end) end = _aaiFmtDate(reads[0].end);
+                    _aaiBuild(reads).forEach(r => {
+                        if (rows.some(x => x.stage === r.stage && x.subject === r.subject)) { dup++; return; }
+                        rows.push(r);
+                    });
+                } catch (e) {
+                    console.error('aaiAnalyze: معالجة الصورة ' + (i + 1) + ' فشلت', e, reads);
+                    errors.push(`صورة ${i + 1}: شكل الرد غير متوقع (${e.message})`);
+                }
             }
             btn.disabled = false;
             if (!rows.length) {
