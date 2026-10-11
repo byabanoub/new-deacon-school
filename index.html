@@ -687,6 +687,21 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
       });
     } catch (e) {}
     setTimeout(function () { try { ifr.remove(); } catch (e) {} }, 180000);
+    // اسم ملف الـ PDF: عند الطباعة من iframe يستخدم Chrome عنوان الصفحة الرئيسية، فنضبطه مؤقتاً على عنوان نافذة الطباعة
+    try {
+      var origPrint = w.print ? w.print.bind(w) : null;
+      if (origPrint) {
+        w.print = function () {
+          var oldTitle = document.title, restored = false;
+          var restore = function () { if (restored) return; restored = true; try { document.title = oldTitle; } catch (e) {} };
+          try { var t = (w.document && w.document.title || '').trim(); if (t) document.title = t; } catch (e) {}
+          try { window.addEventListener('afterprint', restore, { once: true }); window.addEventListener('focus', restore, { once: true }); } catch (e) {}
+          try { w.addEventListener('afterprint', restore, { once: true }); } catch (e) {}
+          setTimeout(restore, 300000);
+          return origPrint();
+        };
+      }
+    } catch (e) {}
     return w;
   }
   window.open = function (url) {
