@@ -13714,9 +13714,32 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             return _callGeminiVision(key, prompt, images);
         }
 
+        // قائمة نماذج Gemini تتغيّر (تُقفل القديمة للمستخدمين الجدد) — نسأل Google عن المتاح لهذا المفتاح ونختار الأحدث
+        const _GEMINI_FALLBACK = ['gemini-3.8-flash', 'gemini-3-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+        const _geminiModelCache = {};
+        function _pickGeminiModels(list) {
+            const ver = n => { const m = /gemini-(\d+(?:\.\d+)?)/.exec(n); return m ? parseFloat(m[1]) : 0; };
+            const ok = (list || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+                .map(m => String(m.name || '').replace(/^models\//, ''))
+                .filter(n => /^gemini-/.test(n) && /flash/.test(n) && !/lite|image|tts|live|audio|embed|thinking|exp|preview|learnlm|robotics|computer/.test(n));
+            ok.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
+            return ok;
+        }
+        async function _geminiModelList(key) {
+            if (_geminiModelCache[key]) return _geminiModelCache[key];
+            let found = [];
+            try {
+                const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key));
+                const d = await r.json();
+                found = _pickGeminiModels(d.models);
+            } catch (e) { console.warn('تعذّر جلب قائمة نماذج Gemini:', e); }
+            const all = [...found.slice(0, 4), ..._GEMINI_FALLBACK.filter(m => !found.includes(m))];
+            if (found.length) _geminiModelCache[key] = all;
+            return all;
+        }
         async function _callGeminiVision(key, prompt, images) {
             // استخدام نماذج Gemini 2.0 Flash و 1.5 Flash فائقة السعة والسرعة لتجنب أي Rate Limits
-            const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.5-flash'];
+            const models = await _geminiModelList(key);
             const parts = [{ text: prompt }];
             images.forEach(im => parts.push({ inline_data: { mime_type: im.mtype || 'image/jpeg', data: im.b64 } }));
 
