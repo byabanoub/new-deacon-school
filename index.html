@@ -6056,6 +6056,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         <div id="sx-result"></div>
                     </div>
 
+                    <div id="hc-bar" style="margin-bottom:14px"></div>
                     <div class="stats" id="dash-stats"></div>
                     <div id="dash-overview"
                         style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:16px;margin-bottom:18px"></div>
@@ -12211,7 +12212,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (!pg) { showToast('⚠️ الصفحة غير موجودة'); return; }
             pg.classList.add('active');
             document.querySelectorAll('.nav-item').forEach(n => { if ((n.getAttribute('onclick') || '').includes("'" + page + "'")) n.classList.add('active'); });
-            if (page === 'dashboard') renderDashboard(); if (page === 'smart-archive') { try { renderSmartArchive(); } catch (e) { console.warn(e); } }
+            if (page === 'dashboard') { renderDashboard(); try { renderHealthBar(); } catch (e) { } } if (page === 'smart-archive') { try { renderSmartArchive(); } catch (e) { console.warn(e); } }
             if (page === 'students') { populateSel('filter-stage', true); renderStudents(); }
             if (page === 'subjects') { populateSel('subj-stage-sel'); populateSel('new-teacher-stage'); renderSubjects(); renderSubjPageTeachers(); }
             if (page === 'exams') { populateSel('exam-stage-sel'); renderExamsTable(); }
@@ -16820,7 +16821,15 @@ ${students.join(' | ')}
             try { var r3 = await storeLoad(TEACHER_PERM_KEY); if (r3) teacherPerms = JSON.parse(r3); } catch (e) { }
             var detailedSchedule = null;
             try { var r4 = await storeLoad('school_detailed_schedule_v3'); if (r4) detailedSchedule = typeof r4 === 'string' ? JSON.parse(r4) : r4; } catch (e) { }
+            // بيانات الأقسام الأخرى (الشمامسة، الخدمات، الأرشيف الذكي، توزيع المدرسين) كانت خارج النسخة
+            var extraStores = {}, localExtras = {};
+            try {
+                var ek = [DEACONS_DB_KEY, MASSES_DB_KEY, DATT_DB_KEY, SERVICES_DB_KEY, 'school_smart_archive_v1'];
+                for (var ei = 0; ei < ek.length; ei++) { try { var rv = await storeLoad(ek[ei]); if (rv) extraStores[ek[ei]] = rv; } catch (e) { } }
+            } catch (e) { }
+            try { var asv = localStorage.getItem(ASSIGN_SCHED_KEY); if (asv) localExtras[ASSIGN_SCHED_KEY] = asv; } catch (e) { }
             return {
+                extraStores: extraStores, localExtras: localExtras,
                 _type: 'school_full_backup', _version: 2, _date: new Date().toISOString(), _schoolYear: DB.schoolYear,
                 _stats: { students: (DB.students || []).length, archivedYears: yrsIdx.length, hasLogo: !!LOGO_B64 },
                 currentDB: DB, archivedYears: archivedYears, yearIndex: yrsIdx, logo: LOGO_B64 || null,
@@ -16841,6 +16850,7 @@ ${students.join(' | ')}
                 a.click();
                 await storeSave(BACKUP_META_KEY, JSON.stringify({ date: now.toISOString() }));
                 updateBackupUI();
+                try { if (typeof renderHealthBar === 'function') renderHealthBar(); } catch (e) { }
                 showToast('✅ تم تصدير النسخة الاحتياطية الشاملة!');
             } catch (e) { showToast('❌ خطأ: ' + e.message); }
         }
@@ -16892,6 +16902,12 @@ ${students.join(' | ')}
                     if (backup.teacherCredentials) await storeSave(TEACHER_CRED_KEY, JSON.stringify(backup.teacherCredentials));
                     if (backup.teacherPermissions) { TEACHER_PERMS = backup.teacherPermissions; await storeSave(TEACHER_PERM_KEY, JSON.stringify(TEACHER_PERMS)); loadPermsUI(); }
                     if (backup.detailedSchedule) { await storeSave('school_detailed_schedule_v3', backup.detailedSchedule); try { _schedState = null; } catch (e) { } }
+                    if (backup.extraStores) {
+                        var eks = Object.keys(backup.extraStores);
+                        for (var ej = 0; ej < eks.length; ej++) { try { await storeSave(eks[ej], backup.extraStores[eks[ej]]); } catch (e) { } }
+                        try { if (typeof loadDeaconsData === 'function') await loadDeaconsData(); } catch (e) { }
+                    }
+                    if (backup.localExtras) { Object.keys(backup.localExtras).forEach(function (k) { try { localStorage.setItem(k, backup.localExtras[k]); } catch (e) { } }); }
                     if (DB.settings && DB.settings.customStages && DB.settings.customStages.length) STAGES = DB.settings.customStages;
                     document.getElementById('current-year-display').textContent = DB.schoolYear || '';
                     renderDashboard(); updateBackupUI();
@@ -31844,6 +31860,63 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
     Object.assign(window, { sxProviderChange, sxFiles, sxRemove, sxClear, sxAnalyze, sxTypeChange, sxGo, sxSaveArchive, renderSmartArchive, sxDelete, sxRename, sxSaveText, sxViewImg, sxPrint, sxExcel });
 })();
 
+</script>
+<script>
+/* ═══════════ شريط صحة البيانات: النسخة الاحتياطية + حماية التخزين ═══════════ */
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    async function storageInfo() {
+        const r = { persisted: null, usage: null, quota: null };
+        try {
+            if (navigator.storage && navigator.storage.persisted) {
+                r.persisted = await navigator.storage.persisted();
+                // محاولة صامتة: Chrome يمنح الحماية تلقائياً للمواقع المستخدمة كثيراً
+                if (!r.persisted && navigator.storage.persist) { try { r.persisted = await navigator.storage.persist(); } catch (e) { } }
+            }
+            if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); r.usage = e.usage; r.quota = e.quota; }
+        } catch (e) { }
+        return r;
+    }
+    const mb = b => (b / 1048576).toFixed(b > 10485760 ? 0 : 1);
+    async function renderHealthBar() {
+        const el = $('hc-bar'); if (!el) return;
+        if (typeof IS_EDIT_MODE === 'undefined' || !IS_EDIT_MODE || (typeof IS_TEACHER_MODE !== 'undefined' && IS_TEACHER_MODE)) { el.innerHTML = ''; return; }
+        let last = null;
+        try { const raw = await storeLoad(BACKUP_META_KEY); if (raw) last = new Date(JSON.parse(raw).date); } catch (e) { }
+        const days = last && !isNaN(last) ? Math.floor((Date.now() - last.getTime()) / 86400000) : null;
+        const st = await storageInfo();
+        const nearFull = st.quota && st.usage / st.quota > 0.8;
+        const backupBad = days === null || days > 30, backupWarn = days !== null && days > 7;
+        const storageBad = st.persisted === false || nearFull;
+        const level = (backupBad || (storageBad && nearFull)) ? 'bad' : (backupWarn || storageBad) ? 'warn' : 'ok';
+        const col = { ok: ['#ecfdf5', '#6ee7b7', '#065f46'], warn: ['#fffbeb', '#fcd34d', '#92400e'], bad: ['#fee2e2', '#fca5a5', '#991b1b'] }[level];
+        const backupTxt = days === null ? 'لا توجد نسخة احتياطية بعد' : days === 0 ? 'آخر نسخة احتياطية: اليوم' : 'آخر نسخة احتياطية: منذ ' + days + ' يوم';
+        let storTxt = '';
+        if (st.persisted === true) storTxt = '🛡️ التخزين محمي';
+        else if (st.persisted === false) storTxt = '⚠️ التخزين غير محمي — قد يمسح المتصفح البيانات';
+        if (nearFull) storTxt += (storTxt ? ' · ' : '') + '⚠️ المساحة شبه ممتلئة';
+        const usage = st.usage != null ? ' · المستخدم ' + mb(st.usage) + ' MB' : '';
+        const icon = level === 'ok' ? '✅' : level === 'warn' ? '⚠️' : '🚨';
+        el.innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:${col[0]};border:1.5px solid ${col[1]};color:${col[2]};border-radius:12px;padding:8px 14px;font-size:12.5px;font-weight:700">
+            <span>${icon} صحة البيانات:</span>
+            <span>💾 ${backupTxt}</span>
+            ${storTxt ? `<span>${storTxt}${usage}</span>` : ''}
+            <span style="flex:1"></span>
+            <button class="btn btn-outline btn-sm" onclick="exportFullBackup()" style="background:#fff">⬇️ نسخة احتياطية الآن</button>
+            ${st.persisted === false ? '<button class="btn btn-outline btn-sm" onclick="hcProtect()" style="background:#fff">🔒 حماية التخزين</button>' : ''}
+        </div>
+        ${level !== 'ok' && st.persisted === false ? '<div style="font-size:11px;color:var(--muted);margin:4px 6px 0">💡 لو بياناتك بتختفي بعد قفل المتصفح: افتح إعدادات المتصفح ← الخصوصية ← ملفات الموقع، وأضف الموقع لقائمة «السماح دائمًا» (بدل «المسح عند الإغلاق»)، ولا تستخدم التصفح الخفي.</div>' : ''}`;
+    }
+    async function hcProtect() {
+        let ok = false;
+        try { ok = !!(navigator.storage && navigator.storage.persist && await navigator.storage.persist()); } catch (e) { }
+        showToast(ok ? '🛡️ تم تفعيل حماية التخزين' : '⚠️ المتصفح لم يمنح الحماية — اتبع النصيحة الظاهرة تحت الشريط');
+        renderHealthBar();
+    }
+    window.renderHealthBar = renderHealthBar; window.hcProtect = hcProtect;
+    window.addEventListener('load', () => { setTimeout(() => { try { renderHealthBar(); } catch (e) { } }, 3500); });
+})();
 </script>
 </body>
 </html>
