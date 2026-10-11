@@ -13747,7 +13747,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (_geminiModelCache[key]) return _geminiModelCache[key];
             let found = [];
             try {
-                const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key));
+                const _c = new AbortController(); const _t = setTimeout(() => _c.abort(), 10000);
+                let r; try { r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key), { signal: _c.signal }); } finally { clearTimeout(_t); }
                 const d = await r.json();
                 found = _pickGeminiModels(d.models);
             } catch (e) { console.warn('تعذّر جلب قائمة نماذج Gemini:', e); }
@@ -13762,11 +13763,13 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             images.forEach(im => parts.push({ inline_data: { mime_type: im.mtype || 'image/jpeg', data: im.b64 } }));
 
             let lastErr = null;
-            for (const model of models) {
+            for (const model of models.slice(0, 4)) {
+                // مهلة لكل محاولة (بدونها قد يعلّق الطلب للأبد)
+                const _ctl = new AbortController(); const _to = setTimeout(() => _ctl.abort(), 75000);
                 try {
                     console.log(`🤖 [Gemini Vision] Trying model: ${model}...`);
                     const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
-                        method: 'POST',
+                        method: 'POST', signal: _ctl.signal,
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             contents: [{ parts }],
@@ -13791,8 +13794,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     }
                 } catch (e) {
                     console.warn(`Gemini model ${model} failed:`, e);
-                    lastErr = e;
-                }
+                    lastErr = (e && e.name === 'AbortError') ? new Error('انتهت مهلة الاتصال بـ Gemini (' + model + ') — جرّب صورة أصغر أو أعد المحاولة') : e;
+                } finally { clearTimeout(_to); }
             }
             throw lastErr || new Error('فشل استدعاء نماذج Gemini — يرجى المحاولة مرة أخرى');
         }
@@ -31694,17 +31697,26 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
         lsSet('bsh_sai_provider', provider); if (key) lsSet('bsh_ai_' + provider + '_key', key);
         sx.busy = true;
         const st = $('sx-status'), btn = $('sx-analyze');
-        btn.disabled = true; st.innerHTML = '⏳ جاري التعرف على الصورة...';
+        btn.disabled = true;
+        const t0 = Date.now();
+        const tick = () => { st.innerHTML = '⏳ جاري التعرف على الصورة... (' + Math.round((Date.now() - t0) / 1000) + ' ث)'; };
+        tick(); const timer = setInterval(tick, 1000);
         try {
-            // الصورة الأولى فقط تكفي للتصنيف، وباقي الصور تتبعها في نفس النوع
-            const txt = await _callVision(provider, key, classifyPrompt(), [sx.images[0]]);
+            // الصورة الأولى فقط تكفي للتصنيف (نصغّرها: التصنيف لا يحتاج دقة عالية فيصير أسرع)، وباقي الصور تتبعها في نفس النوع
+            const small = await _shrinkImageForAI(sx.images[0], 1280, 0.75);
+            const txt = await Promise.race([
+                _callVision(provider, key, classifyPrompt(), [small]),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('استغرق التعرف أكثر من دقيقتين — جرّب مرة أخرى أو غيّر المزوّد')), 120000))
+            ]);
             const j = _saiParseJSON(txt) || {};
             if (!TYPES[j.type]) j.type = 'other';
             j.table = Array.isArray(j.table) ? j.table : [];
             sx.result = j; st.innerHTML = '';
         } catch (e) {
+            console.error('sxAnalyze', e);
             st.innerHTML = `<div style="background:#fee;border:1px solid #fcc;border-radius:10px;padding:10px;color:#c00">❌ ${esc(e.message || e)}</div>`;
         }
+        clearInterval(timer);
         sx.busy = false; btn.disabled = false; render();
     }
 
