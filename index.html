@@ -10369,6 +10369,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             'school_books_v1': 'books',
             'school_exam_files_v1': 'examfiles',
             'school_detailed_schedule_v2': 'detailedschedule',
+            'school_detailed_schedule_v3': 'detailedschedule_v3',
         };
         function _fbUrl(key) {
             const node = FB_KEY_MAP[key] || 'schooldb';
@@ -10448,7 +10449,13 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     if (!localStr) localStr = lsGet(key);
 
                     const cloud = await cloudLoad(key);
-                    if (cloud) {
+                    const _cloudObjChk = (typeof cloud === 'string') ? (() => { try { return JSON.parse(cloud); } catch (e) { return null; } })() : cloud;
+                    // حماية: لا نقبل من السحابة بيانات بشكل غير متوقع (مثلاً بيانات الجدول في مكان البيانات الرئيسية)
+                    const _cloudOk = !_cloudObjChk ? false
+                        : key === DB_KEY ? Array.isArray(_cloudObjChk.students)
+                        : key === 'school_detailed_schedule_v3' ? Array.isArray(_cloudObjChk.terms)
+                        : true;
+                    if (cloud && _cloudOk) {
                         const str = typeof cloud === 'string' ? cloud : JSON.stringify(cloud);
                         // ── قارن الـ timestamp: خد الأحدث فقط ──
                         if (localStr) {
@@ -27035,7 +27042,7 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
 
             state.terms.push(newTerm);
             state.activeTermId = newTerm.id;
-            saveScheduleData(state);
+            await saveScheduleData(state);
             closeModal('modal-add-term');
             renderDetailedSchedule();
             showToast(`✅ تم إنشاء "${name}" — ${dates.length} جمعة`);
