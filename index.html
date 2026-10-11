@@ -22418,12 +22418,12 @@ ${_fcFrame()}
         // ✅ حفظ sync فوري في localStorage (يعمل حتى لو الصفحة بتتغلق)
         function _syncSaveNow() {
             if (!DB || !IS_EDIT_MODE) return;
-            try {
-                const str = JSON.stringify(DB);
-                localStorage.setItem(DB_KEY, str);
-                // حفظ IDB بشكل non-blocking (قد يكتمل أو لا)
-                idbSet(DB_KEY, str).catch(() => { });
-            } catch (e) { }
+            let str;
+            try { DB._savedAt = Date.now(); str = JSON.stringify(DB); } catch (e) { return; }
+            // IndexedDB أولاً (المصدر الأساسي وبلا حد 5MB) — الطلب يُرسل قبل أي شيء قد يفشل
+            try { idbSet(DB_KEY, str).catch(() => { }); } catch (e) { }
+            // localStorage نسخة احتياطية: فشلها (امتلاء المساحة) لا يجب أن يمنع الحفظ في IDB
+            try { localStorage.setItem(DB_KEY, str); } catch (e) { }
         }
         // pagehide: الأموثق عبر المتصفحات (Safari + Chrome + Firefox)
         window.addEventListener('pagehide', () => { if (DB && IS_EDIT_MODE) { _syncSaveNow(); } });
