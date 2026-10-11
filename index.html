@@ -14957,10 +14957,10 @@ ${students.join(' | ')}
         // =========================================================
         // GRADES
         // =========================================================
-        function getGrade(sid, term, subj, field) { const g = DB.grades[sid + '_t' + term + '_' + subj]; return g ? (+g[field] || 0) : 0; }
+        function getGrade(sid, term, subj, field) { const g = (DB.grades || {})[sid + '_t' + term + '_' + subj]; return g ? (+g[field] || 0) : 0; }
         // القيمة الخام: undefined لو الخانة لسه فاضية، و 0 لو الطالب فعلاً جاب صفر
         function getGradeRaw(sid, term, subj, field) {
-            const g = DB.grades[sid + '_t' + term + '_' + subj];
+            const g = (DB.grades || {})[sid + '_t' + term + '_' + subj];
             if (!g) return undefined;
             const v = g[field];
             if (v === undefined || v === null || v === '') return undefined;
@@ -22346,6 +22346,14 @@ ${_fcFrame()}
                 // Load DB من السحابة أوتوماتيك
                 DB = await loadDB();
                 if (!DB) DB = newDB();
+                // ضمان وجود الحقول الأساسية حتى لو النسخة المحمّلة ناقصة (تجنباً لانهيار التحميل)
+                if (!DB.grades || typeof DB.grades !== 'object') DB.grades = {};
+                if (!Array.isArray(DB.students)) DB.students = [];
+                if (!DB.subjects || typeof DB.subjects !== 'object') DB.subjects = {};
+                ['absence', 'notes'].forEach(k => { if (!DB[k] || typeof DB[k] !== 'object') DB[k] = {}; });
+                ['registeredTeachers', 'teacherNotifs', 'teacherLog'].forEach(k => { if (!Array.isArray(DB[k])) DB[k] = []; });
+                if (!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
+                { const _d = newDB().settings; Object.keys(_d).forEach(k => { if (DB.settings[k] === undefined) DB.settings[k] = _d[k]; }); }
                 try { migrateStudentCodes(); } catch (e) { console.warn('migrateStudentCodes:', e); }
                 // 🎯 احسب درجات الحضور تلقائيًا من الغياب عند التحميل (إن كانت مفعّلة)
                 try { if (DB.settings && DB.settings.autoAttendanceEnabled) recomputeAllAttendance(true); } catch (e) { console.warn('autoAttendance init:', e); }
@@ -22434,7 +22442,9 @@ ${_fcFrame()}
                 console.error('init error:', e);
                 _hideSplash();
                 const lo = document.getElementById('lock-overlay');
-                if (lo) lo.style.display = 'flex';
+                // لو التطبيق اتفتح فعلاً (جلسة مستعادة) فخطأ في الرسم لا يعني تسجيل خروج
+                const _appOpen = document.getElementById('app') && document.getElementById('app').style.display === 'block';
+                if (lo && !_appOpen) lo.style.display = 'flex';
             }
         }
         // Fast DOMContentLoaded + Load initialization + Instant safety dismiss
