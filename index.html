@@ -27220,6 +27220,8 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
         }
 
         // ── Print ─────────────────────────────────────────────────
+        // اسم ملف آمن (يظهر كاسم افتراضي عند الحفظ كـ PDF من نافذة الطباعة)
+        function _fileTitle(s) { return String(s == null ? '' : s).replace(/[\/:*?"<>|&]+/g, ' ').replace(/\s+/g, ' ').trim(); }
         function printDetailedSchedule() {
             const term = getActiveTermState();
             if (!term) return;
@@ -27294,7 +27296,7 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
 
             const w = window.open('', '_blank');
             w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head>
-<meta charset="UTF-8"><title>جدول الحصص التفصيلي</title>
+<meta charset="UTF-8"><title>${_fileTitle('جدول الحصص التفصيلي — ' + termTitle)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
   @page { size: A4 landscape; margin: 10mm; }
@@ -27312,9 +27314,9 @@ ${variantB ? '- اقرأ هذه المرة عمود الأسماء كاملاً 
 <h1>📆 جدول الحصص التفصيلي — ${termTitle}</h1>
 <p>مدرسة البابا شنودة</p>
 ${allTablesHtml}
-<script>window.onload=()=>setTimeout(()=>window.print(),700)<\/script>
+<script>document.title=${JSON.stringify(_fileTitle('جدول الحصص التفصيلي — ' + termTitle))};window.onload=()=>setTimeout(()=>window.print(),700)<\/script>
 </body></html>`);
-            w.document.close();
+            w.document.close(); try { w.document.title = _fileTitle('جدول الحصص التفصيلي — ' + termTitle); } catch (e) { }
         }
 
         // =========================================================
@@ -27528,7 +27530,7 @@ ${allTablesHtml}
 
             const w = window.open('', '_blank');
             w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head>
-<meta charset="UTF-8"><title>جدول المدرسين التفصيلي</title>
+<meta charset="UTF-8"><title>${_fileTitle('جدول المدرسين التفصيلي — ' + termTitle)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
   @page{size:A4 landscape;margin:10mm}
@@ -27543,9 +27545,9 @@ ${allTablesHtml}
 <h1>👨‍🏫 جدول المدرسين التفصيلي — ${termTitle}</h1>
 <p>مدرسة البابا شنودة</p>
 ${allTablesHtml}
-<script>window.onload=()=>setTimeout(()=>window.print(),700)<\/script>
+<script>document.title=${JSON.stringify(_fileTitle('جدول المدرسين التفصيلي — ' + termTitle))};window.onload=()=>setTimeout(()=>window.print(),700)<\/script>
 </body></html>`);
-            w.document.close();
+            w.document.close(); try { w.document.title = _fileTitle('جدول المدرسين التفصيلي — ' + termTitle); } catch (e) { }
         }
 
         // =========================================================
@@ -27905,15 +27907,15 @@ ${allTablesHtml}
             const summary = document.getElementById('att-summary-wrap');
             if (!summary) { showToast('⚠️ لا توجد بيانات'); return; }
             const w = window.open('', '_blank');
-            w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>ملخص حضور الشمامسة</title>
+            w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${_fileTitle('ملخص حضور الشمامسة — مدرسة البابا شنودة')}</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Cairo',sans-serif;padding:20px;direction:rtl}
     h1{font-size:18px;color:#0d2645;text-align:center;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:11px}
     th{background:#0d2645;color:#fff;padding:8px;text-align:center}td{padding:6px 8px;border:1px solid #d4c08a;text-align:center}
     tr:nth-child(even){background:#fdf8ee}@media print{body{padding:8px}}</style></head><body>
     <h1>📅 ملخص حضور الشمامسة — مدرسة البابا شنودة</h1>${summary.innerHTML}
-    <script>window.onload=()=>window.print()<\/script></body></html>`);
-            w.document.close();
+    <script>document.title=${JSON.stringify(_fileTitle('ملخص حضور الشمامسة — مدرسة البابا شنودة'))};window.onload=()=>window.print()<\/script></body></html>`);
+            w.document.close(); try { w.document.title = _fileTitle('ملخص حضور الشمامسة — مدرسة البابا شنودة'); } catch (e) { }
         }
 
         // ── Services ─────────────────────────────────────────────────────────────────
@@ -28007,7 +28009,7 @@ ${allTablesHtml}
                 </tr>`).join('');
             }).join('');
             const w = window.open('', '_blank');
-            w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>جدول توزيع الخدمات</title>
+            w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${_fileTitle('جدول توزيع الخدمات — مدرسة البابا شنودة')}</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Cairo',sans-serif;padding:20px;direction:rtl}
     h1{font-size:18px;color:#0d2645;text-align:center;margin-bottom:16px}
@@ -28022,8 +28024,8 @@ ${allTablesHtml}
     @media print{body{padding:8px}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}td.mg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
     <h1>🗓️ جدول توزيع الخدمات — مدرسة البابا شنودة</h1>
     <table><thead><tr><th>الاسم</th><th>الإنجيل</th><th>المرحلة</th><th>التاريخ</th></tr></thead><tbody>${rows}</tbody></table>
-    <script>window.onload=()=>window.print()<\/script></body></html>`);
-            w.document.close();
+    <script>document.title=${JSON.stringify(_fileTitle('جدول توزيع الخدمات — مدرسة البابا شنودة'))};window.onload=()=>window.print()<\/script></body></html>`);
+            w.document.close(); try { w.document.title = _fileTitle('جدول توزيع الخدمات — مدرسة البابا شنودة'); } catch (e) { }
         }
 
         // ══ جدول أسماء المدرسين القابل للتخصيص ══════════════════════════════
@@ -28607,7 +28609,7 @@ ${variantB ? '- اقرأ هذه المرة عمود المراحل كاملاً 
                 });
             });
             const w = window.open('','_blank');
-            w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>جدول أسماء المدرسين</title>
+            w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${_fileTitle('جدول أسماء المدرسين — مدرسة البابا شنودة')}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Cairo',sans-serif;padding:22px;direction:rtl;background:#fff}
 h1{font-size:17px;color:#0d2645;text-align:center;margin-bottom:4px;font-weight:900}
@@ -28621,8 +28623,8 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
   <thead><tr><th style="min-width:80px">المرحلة</th><th>المواد بأسماء المدرسين</th><th style="min-width:80px">عدد الحصص</th></tr></thead>
   <tbody>${tbody}</tbody>
 </table>
-<script>window.onload=()=>window.print()<\/script></body></html>`);
-            w.document.close();
+<script>document.title=${JSON.stringify(_fileTitle('جدول أسماء المدرسين — مدرسة البابا شنودة'))};window.onload=()=>window.print()<\/script></body></html>`);
+            w.document.close(); try { w.document.title = _fileTitle('جدول أسماء المدرسين — مدرسة البابا شنودة'); } catch (e) { }
         }
 
         function exportAssignScheduleExcel() {
