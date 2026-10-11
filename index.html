@@ -25852,6 +25852,14 @@ self.addEventListener('fetch',e=>{
         let _schedState = null;
         async function getSchedState() {
             if (!_schedState) _schedState = await loadScheduleData();
+            // ضمان اكتمال هيكل كل ترم (ترم ناقص كان يُسقط عرض المراجعة والتعديل)
+            try {
+                (_schedState.terms || []).forEach(tm => {
+                    if (!tm.cells || typeof tm.cells !== 'object') tm.cells = {};
+                    if (!Array.isArray(tm.dates)) tm.dates = [];
+                    if (!Array.isArray(tm.grades) || !tm.grades.length) tm.grades = [...SCHED_DEFAULT_GRADES];
+                });
+            } catch (e) { console.warn('schedule normalize:', e); }
             return _schedState;
         }
         function getActiveTermState() {
@@ -26420,7 +26428,11 @@ count رقم عدد الحصص أو null.`;
             }
             status.innerHTML = errors.length ? `<div style="color:#b45309">⚠️ ${_saiEsc(errors.join(' | '))}</div>` : '';
             _sai.model = model;
-            _saiRenderReview();
+            try { _saiRenderReview(); }
+            catch (e) {
+                console.error('saiAnalyze: عرض المراجعة فشل', e);
+                status.innerHTML = `<div style="background:#fee;border:1px solid #fcc;border-radius:10px;padding:10px;color:#c00">❌ تمّ التحليل لكن تعذّر عرض النتيجة: ${_saiEsc(e.message)}</div>`;
+            }
         }
 
         // قراءة واحدة أو قراءتان ← بلوكات مع تعليم الخلايا المختلفة
