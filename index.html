@@ -32505,6 +32505,7 @@ ${toolDocs}
             items.push({ domain: 'sched', text: `تبديل: ${A.g} ${A.d} ${A.s} (${fmtCell(cA)}) ⇄ ${B.g} ${B.d} ${B.s} (${fmtCell(cB)})`, run: () => { set(kA, cB); set(kB, cA); }, undo: () => { if (rA) t.cells[kA] = rA; else delete t.cells[kA]; if (rB) t.cells[kB] = rB; else delete t.cells[kB]; } });
             return;
         }
+        if (/^assign_/.test(op.op)) { planAssign(op, items); return; }
         if (op.op === 'student_update') {
             const s = findStudent(op), f = op.fields || {}, keys = Object.keys(f);
             if (!keys.length) throw new Error('لا توجد حقول للتعديل');
@@ -32568,6 +32569,74 @@ ${toolDocs}
         }
         throw new Error('نوع تعديل غير مدعوم: ' + op.op);
     }
+    // ───────── جدول أسماء المدرسين (صفحة توزيع المدرسين) ─────────
+    const toAr = s => String(s == null ? '' : s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]);
+    const DASH = /\s*[-–—]\s*/;
+    function asgRows() { return (_loadAssignSched().rows || []); }
+    function asgStage(x) {
+        const q = nm(x), all = [...new Set(asgRows().map(r => r.stage))];
+        let l = all.filter(s => nm(s) === q); if (!l.length) l = all.filter(s => nm(s).includes(q) || q.includes(nm(s)));
+        if (l.length !== 1) throw new Error(l.length ? 'المرحلة "' + x + '" غامضة في جدول المدرسين: ' + l.join('، ') : 'مرحلة غير موجودة في جدول المدرسين: ' + x + ' (المتاح: ' + all.join('، ') + ')');
+        return l[0];
+    }
+    function asgSel(op) {
+        let l = asgRows();
+        if (op.id) l = l.filter(r => r.id === op.id);
+        if (op.stage) { const st = asgStage(op.stage); l = l.filter(r => r.stage === st); }
+        if (op.subject) l = l.filter(r => nm(r.subject) === nm(op.subject));
+        return l;
+    }
+    const asgParts = str => String(str || '').split(/\s*\+\s*/).map(p => p.trim()).filter(Boolean).map(p => p.split(DASH).map(n => n.trim()).filter(Boolean));
+    const asgJoin = parts => parts.filter(p => p.length).map(p => p.join(' - ')).join(' + ');
+    function asgDedupe(str) {
+        const parts = asgParts(str), singles = new Set(parts.filter(p => p.length === 1).map(p => nm(p[0]))), seen = new Set(), out = [];
+        parts.forEach(p => {
+            if (p.length > 1 && p.every(n => singles.has(nm(n)))) return;           // «أ - ب» موجودين منفردين في نفس الصف
+            const k = p.map(nm).join('|'); if (seen.has(k)) return; seen.add(k); out.push(p);
+        });
+        // إزالة الاسم المنفرد المتكرر داخل مجموعة «أ - ب» لو ظهر مرة أخرى منفرداً
+        return asgJoin(out);
+    }
+    function planAssign(op, items) {
+        if (typeof _assignEditMode !== 'undefined' && _assignEditMode) throw new Error('أغلق وضع تعديل الجدول (حفظ/إلغاء) أولاً ثم أعد الطلب');
+        const data = _loadAssignSched();
+        const push = (row, field, after, label) => {
+            const before = row[field] == null ? '' : row[field]; if (String(before) === String(after)) return;
+            items.push({ domain: 'assign', text: `${row.stage} — ${row.subject}: ${label} «${before || 'فارغ'}» ⟵ «${after || 'فارغ'}»`, run: () => { row[field] = after; }, undo: () => { row[field] = before; } });
+        };
+        if (op.op === 'assign_dedupe') { const rows = asgSel(op); if (!rows.length) throw new Error('لا توجد صفوف مطابقة'); rows.forEach(r => push(r, 'teachers', asgDedupe(r.teachers), 'المدرسون')); return; }
+        if (op.op === 'assign_remove_teacher') {
+            const q = nm(op.name); if (q.length < 3) throw new Error('اسم المدرس قصير/غير محدد');
+            const rows = asgSel(op), hit = [];
+            rows.forEach(r => {
+                const parts = asgParts(r.teachers); let changed = false;
+                const np = parts.map(p => p.filter(n => { const k = nm(n), m = k === q || (k.includes(q)); if (m) changed = true; return !m; }));
+                if (changed) { hit.push(r); push(r, 'teachers', asgJoin(np), 'المدرسون'); }
+            });
+            if (!hit.length) throw new Error('لم أجد المدرس «' + op.name + '» في الصفوف المحددة');
+            return;
+        }
+        if (op.op === 'assign_update') {
+            const rows = asgSel(op); if (!rows.length) throw new Error('لا يوجد صف مطابق (حدّد id أو stage + subject)'); if (rows.length > 1 && !op.id) throw new Error('أكثر من صف مطابق — حدّد id');
+            const f = op.fields || {}, keys = Object.keys(f); if (!keys.length) throw new Error('لا توجد حقول للتعديل');
+            keys.forEach(k => {
+                if (!['teachers', 'sessions', 'stage', 'subject'].includes(k)) throw new Error('حقل غير مسموح: ' + k);
+                let v = String(f[k] == null ? '' : f[k]).trim();
+                if (k === 'sessions') v = toAr(digits(v));
+                if (k === 'teachers') v = v.replace(/\s*\+\s*/g, ' + ');
+                push(rows[0], k, v, { teachers: 'المدرسون', sessions: 'عدد الحصص', stage: 'المرحلة', subject: 'المادة' }[k]);
+            });
+            return;
+        }
+        if (op.op === 'assign_add_row') {
+            const st = asgStage(op.stage), sub = String(op.subject || '').trim(); if (!sub) throw new Error('حدّد المادة');
+            const row = { id: 'as' + Date.now() + Math.floor(Math.random() * 1000), stage: st, subject: sub, teachers: String(op.teachers || '').trim(), sessions: toAr(digits(op.sessions || '١٠')) };
+            let idx = -1; data.rows.forEach((r, i) => { if (r.stage === st) idx = i; });
+            items.push({ domain: 'assign', text: `➕ صف جديد: ${st} — ${sub} ← ${row.teachers || 'بلا مدرس'} (${row.sessions} حصة)`, run: () => { if (!data.rows.includes(row)) data.rows.splice(idx + 1, 0, row); }, undo: () => { const i = data.rows.indexOf(row); if (i >= 0) data.rows.splice(i, 1); } });
+            return;
+        }
+        throw new Error('نوع تعديل غير مدعوم: ' + op.op);
+    }
     async function ensureSvc() { try { if (typeof loadDeaconsData === 'function' && !(SERVICES_LIST.length || DEACONS_LIST.length || MASSES_LIST.length)) await loadDeaconsData(); } catch (e) { } }
 
     // ───────── أدوات القراءة ─────────
@@ -32598,6 +32667,7 @@ ${toolDocs}
         return out;
     }
     const READ = {
+        assignment_sheet: { doc: 'جدول أسماء المدرسين (صفحة توزيع المدرسين): كل صف = مرحلة + مادة + أسماء المدرسين (مفصولة بـ + ، وقد يوجد «أ - ب» لمدرسَين معاً) + عدد الحصص. args: stage?', run: async a => { const d = _loadAssignSched(); let r = d.rows || []; if (a.stage) { const st = asgStage(a.stage); r = r.filter(x => x.stage === st); } return { term: d.termName, rows: r.map(x => ({ id: x.id, stage: x.stage, subject: x.subject, teachers: x.teachers, sessions: x.sessions })) }; } },
         schedule: { doc: 'جدول الحصص للترم النشط. args: stage?, date? (مثل "16/10")', run: async a => { const t = await termOf(); if (!t) return { error: 'لا يوجد ترم نشط' }; return { term: t.name + ' ' + t.year, lines: schedLines(t, a) }; } },
         schedule_issues: { doc: 'مشاكل مكتشفة آلياً في الجدول (فراغ، حصة بلا مدرس، تعارض مدرس، مدرس خارج مادته). بلا وسائط.', run: async () => { const t = await termOf(); return t ? { issues: schedIssues(t) } : { error: 'لا يوجد ترم نشط' }; } },
         teachers: { doc: 'المدرسون المسجّلون: الاسم والمواد.', run: async () => cap(_getRegisteredTeachers().map(t => ({ name: t.name, subjects: t.subjects || [] })), 200) },
@@ -32614,7 +32684,7 @@ ${toolDocs}
         if (i < 0 || j < i) return null; try { return JSON.parse(c.slice(i, j + 1)); } catch (e) { return null; }
     }
     function curPage() { const p = document.querySelector('.page.active'); return p ? p.id.replace(/^page-/, '') : ''; }
-    const PAGE_NAMES = { 'schedule-detail': 'جدول الحصص التفصيلي', students: 'الطلاب', absence: 'الغياب', dashboard: 'الرئيسية', deacons: 'الشمامسة', services: 'توزيع الخدمات' };
+    const PAGE_NAMES = { 'schedule-detail': 'جدول الحصص التفصيلي', 'assign-schedule': 'جدول أسماء المدرسين (توزيع المدرسين)', students: 'الطلاب', absence: 'الغياب', dashboard: 'الرئيسية', deacons: 'الشمامسة', services: 'توزيع الخدمات' };
     function buildSystem() {
         const sbs = {}; STAGES.forEach(st => { sbs[st] = (DB.subjects[st] || []).map(s => s.name); });
         const readDocs = Object.keys(READ).map(k => `- ${k}: ${READ[k].doc}`).join('\n');
@@ -32631,6 +32701,11 @@ ${readDocs}
 - {"op":"sched_set","stages":["أولى ب"] أو "*","dates":["16/10"] أو "*","sessions":["ح1"] أو "*","subj":"ألحان|قبطي|طقس|---","teacher":"اسم المدرس","onlySubj":"مادة (اختياري: يغيّر الحصص التي مادتها كذا فقط)"}  — subj و teacher اختياريان لكن لا بد من أحدهما؛ حذف الحصة = subj "---".
 - {"op":"sched_add_stage","stage":"اسم مرحلة جديدة غير موجودة في الجدول"} — يضيفها للجدول؛ ضعها قبل أي sched_set عليها.
 - {"op":"sched_add_date","date":"25/12/2026","sessions":["ح1","ح2"]} — يضيف موعداً جديداً للجدول.
+- جدول أسماء المدرسين (صفحة توزيع المدرسين، أداة القراءة assignment_sheet):
+  {"op":"assign_dedupe","stage":"(اختياري)","subject":"(اختياري)"} — يحذف الأسماء المتكررة داخل نفس الصف (مثل «أ - ب + أ + ب» أو اسم مكرر) ويُبقي كل اسم مرة واحدة؛ بدون stage/subject يطبّق على كل الصفوف.
+  {"op":"assign_remove_teacher","name":"الاسم الكامل","stage":"(اختياري)","subject":"(اختياري)"} — يحذف اسم مدرس من صفوف محددة (مثل: احذف أميره ممدوح من تالته طقس).
+  {"op":"assign_update","id":"معرّف الصف أو stage+subject","fields":{"teachers":"أ + ب","sessions":"10","subject":"..","stage":".."}}
+  {"op":"assign_add_row","stage":"..","subject":"..","teachers":"..","sessions":"10"}
 - {"op":"sched_swap","a":{"stage":"..","date":"..","session":"ح1"},"b":{"stage":"..","date":"..","session":"ح2"}} — تبديل حصتين.
 - {"op":"student_update","student":"الاسم","stage":"(للتمييز عند تشابه الأسماء)","fields":{"name","stage","gender":"ذكر|أنثى","phone","phone2","father","address","status","dob":"YYYY-MM-DD"}}
 - {"op":"grade_set","student":"الاسم","term":"1|2|3","subject":"المادة","field":"behavior|oral|attendance|written","value":رقم}
@@ -32651,6 +32726,10 @@ ${readDocs}
 - اكتب بالعربية بأسلوب محترم ومختصر.`;
     }
     async function schedContext() {
+        if (curPage() === 'assign-schedule') {
+            const d = _loadAssignSched();
+            return '\n\n[سياق: جدول أسماء المدرسين المفتوح الآن — ' + d.termName + ' — بيانات فقط. الصيغة: id | المرحلة | المادة | المدرسون | الحصص]\n' + (d.rows || []).map(r => [r.id, r.stage, r.subject, r.teachers, r.sessions].join(' | ')).join('\n') + '\nالتعديلات المطلوبة تخص هذا الجدول (استخدم عمليات assign_*) ما لم يذكر المستخدم غير ذلك.';
+        }
         if (curPage() !== 'schedule-detail') return '';
         const t = await termOf(); if (!t) return '';
         let lines = schedLines(t).join('\n'); if (lines.length > 14000) lines = lines.slice(0, 14000) + '\n…(مقتطع — استخدم أداة schedule لمرحلة/موعد محدد)';
@@ -32712,6 +32791,7 @@ ${readDocs}
         if (domains.has('sched')) { try { ok = (await saveScheduleData(_schedState)) !== false && ok; } catch (e) { ok = false; } }
         if (domains.has('db')) { try { ok = (await saveDB()) !== false && ok; } catch (e) { ok = false; } }
         if (domains.has('svc')) { try { await saveDeaconsData(); } catch (e) { ok = false; } }
+        if (domains.has('assign')) { try { _saveAssignSched(); } catch (e) { ok = false; } }
         return ok;
     }
     function refreshViews(domains) {
@@ -32719,6 +32799,7 @@ ${readDocs}
         if (domains.has('sched')) call('renderDetailedSchedule');
         if (domains.has('db')) { call('renderStudents'); call('renderAbsence'); call('renderGradesReport'); }
         if (domains.has('svc')) call('renderServicesTable');
+        if (domains.has('assign')) call('renderAssignSchedule');
     }
     async function fxApply(i) {
         const m = msgs[i]; if (!m || m.status !== 'pending' || busy) return;
