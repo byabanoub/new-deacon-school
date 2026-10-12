@@ -32880,7 +32880,7 @@ ${readDocs}
     function fxKeySave() { const p = $('fx-provider').value, k = $('fx-key').value.trim(); if (k) lsSet('bsh_ai_' + p + '_key', k); }
     function fxToggle(open) {
         const p = $('fx-panel'); if (!p) return;
-        const show = open === undefined ? p.style.display === 'none' : open;
+        const show = open === undefined ? getComputedStyle(p).display === 'none' : open;
         p.style.display = show ? 'flex' : 'none';
         if (show) { fxProv(); render(); setTimeout(() => { const i = $('fx-input'); if (i) i.focus(); }, 50); }
     }
