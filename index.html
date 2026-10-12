@@ -32684,12 +32684,28 @@ ${toolDocs}
         if (i < 0 || j < i) return null; try { return JSON.parse(c.slice(i, j + 1)); } catch (e) { return null; }
     }
     function curPage() { const p = document.querySelector('.page.active'); return p ? p.id.replace(/^page-/, '') : ''; }
-    const PAGE_NAMES = { 'schedule-detail': 'جدول الحصص التفصيلي', 'assign-schedule': 'جدول أسماء المدرسين (توزيع المدرسين)', students: 'الطلاب', absence: 'الغياب', dashboard: 'الرئيسية', deacons: 'الشمامسة', services: 'توزيع الخدمات' };
+    const PAGE_NAMES = { 'schedule-detail': 'جدول الحصص التفصيلي', 'assign-schedule': 'جدول أسماء المدرسين (توزيع المدرسين)', students: 'الطلاب', absence: 'الغياب', dashboard: 'الرئيسية', deacons: 'الشمامسة', services: 'توزيع الخدمات', exams: 'رصد الدرجات', 'grades-report': 'تقرير الدرجات', 'deacons-services': 'توزيع خدمات الشمامسة' };
+    const PAGE_FOCUS = {
+        'schedule-detail': { ops: 'sched_set / sched_swap / sched_add_stage / sched_add_date', note: 'بيانات الجدول مرفقة مع الرسالة.' },
+        'assign-schedule': { ops: 'assign_dedupe / assign_remove_teacher / assign_update / assign_add_row', note: 'بيانات الجدول مرفقة مع الرسالة. الصفوف: مرحلة + مادة + مدرسون + حصص.' },
+        students: { ops: 'student_update', note: 'استخدم أداة students للبحث عن الطالب.' },
+        absence: { ops: 'absence_set', note: 'استخدم student_absence لقراءة الغياب الحالي.' },
+        exams: { ops: 'grade_set', note: 'استخدم student_grades لقراءة الدرجات الحالية.' },
+        'grades-report': { ops: 'grade_set', note: 'استخدم student_grades لقراءة الدرجات الحالية.' },
+        'deacons-services': { ops: 'service_update', note: 'استخدم أداة services لقراءة الخدمات.' }
+    };
+    function pageFocusText() {
+        const p = curPage(), f = PAGE_FOCUS[p], name = PAGE_NAMES[p] || p;
+        if (!f) return 'الصفحة المفتوحة: ' + name + ' (لا توجد عمليات تعديل مخصّصة لها؛ إن طلب المستخدم تعديلاً فاختر العملية الأنسب أو اشرح ما يمكن).';
+        let extra = '';
+        if (p === 'absence') { const g = id => { const e = $(id); return e && e.value ? e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : e.value : ''; }; extra = ' — المختار الآن في الصفحة: مرحلة «' + g('abs-stage-sel') + '» شهر «' + g('abs-month-sel') + '» مادة «' + g('abs-subj-sel') + '».'; }
+        return 'الصفحة المفتوحة الآن: «' + name + '». ⚠️ المستخدم يريد أن تُطبَّق تعديلاته على بيانات هذه الصفحة تحديداً، فاعتبر كل طلب موجهاً لها واستخدم عملياتها (' + f.ops + ') ولا تستخدم عمليات صفحة أخرى إلا إذا ذكر المستخدم ذلك صراحة. ' + f.note + extra;
+    }
     function buildSystem() {
         const sbs = {}; STAGES.forEach(st => { sbs[st] = (DB.subjects[st] || []).map(s => s.name); });
         const readDocs = Object.keys(READ).map(k => `- ${k}: ${READ[k].doc}`).join('\n');
         return `أنت "المصحّح الذكي" في نظام إدارة مدرسة كنسية. المستخدم يخبرك بأخطاء في البيانات التي أدخلها (جدول الحصص، الطلاب، الدرجات، الغياب، الخدمات) وأنت تصحّحها عن طريق اقتراح تعديلات محددة؛ لا تُنفَّذ إلا بعد أن يعاين المستخدم ويوافق.
-اليوم: ${new Date().toISOString().slice(0, 10)}. العام الدراسي: ${DB.schoolYear}. الصفحة المفتوحة الآن: ${PAGE_NAMES[curPage()] || curPage()}.
+اليوم: ${new Date().toISOString().slice(0, 10)}. العام الدراسي: ${DB.schoolYear}. ${pageFocusText()}
 المراحل: ${STAGES.join('، ')}.
 مواد المراحل: ${JSON.stringify(sbs)}.
 مواد جدول الحصص المسموحة: ${SUBJ.join('، ')} (و "---" لإفراغ الحصة). الحصص تُكتب ح1 و ح2 و ح3. التواريخ مثل 16/10 أو 16/10/2026.
@@ -32751,7 +32767,7 @@ ${readDocs}
         window.__llmDeadline = Date.now() + 120000;
         const system = buildSystem(), turns = [];
         msgs.slice(-8).forEach(m => { if (m.kind === 'user') turns.push({ role: 'user', text: m.text }); else if (m.kind === 'ai') turns.push({ role: 'model', text: JSON.stringify({ answer: String(m.text).slice(0, 1200) }) }); else if (m.kind === 'proposal') turns.push({ role: 'model', text: JSON.stringify({ message: m.message, changes: m.ops }).slice(0, 2500) }); });
-        turns.push({ role: 'user', text: question + await schedContext() });
+        turns.push({ role: 'user', text: question + '\n\n[تذكير: ' + pageFocusText() + ']' + await schedContext() });
         let fixTries = 0;
         for (let round = 0; round < 6; round++) {
             setStatus(round === 0 ? 'جاري التحليل...' : 'جاري المعالجة...');
