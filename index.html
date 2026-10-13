@@ -6050,6 +6050,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                     <option value="lovable">Lovable AI (بدون مفتاح)</option>
                                     <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                     <option value="claude">Claude (Anthropic)</option>
+                                    <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                                 </select></div>
                             <div class="fg" id="sx-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API (يُحفظ على جهازك)</label>
                                 <input type="password" id="sx-key" placeholder="الصق المفتاح هنا" style="direction:ltr"></div>
@@ -7744,6 +7745,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                                 <option value="lovable">Lovable AI (بدون مفتاح)</option>
                                                 <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                                 <option value="claude">Claude (Anthropic)</option>
+                                                <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                                             </select>
                                         </div>
                                         <div class="fg" id="sai-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
@@ -9401,6 +9403,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                 <option value="lovable">Lovable AI (بدون مفتاح)</option>
                                 <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                 <option value="claude">Claude (Anthropic)</option>
+                                <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                             </select></div>
                         <div class="fg" id="adv-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API (يُحفظ على جهازك)</label>
                             <input type="password" id="adv-key" placeholder="الصق المفتاح هنا" style="direction:ltr"></div>
@@ -9642,6 +9645,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                     <option value="lovable">Lovable AI (بدون مفتاح)</option>
                                     <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                     <option value="claude">Claude (Anthropic)</option>
+                                    <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                                 </select>
                             </div>
                             <div class="fg" id="gai-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
@@ -9695,6 +9699,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                     <option value="lovable">Lovable AI (بدون مفتاح)</option>
                                     <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                     <option value="claude">Claude (Anthropic)</option>
+                                    <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                                 </select>
                             </div>
                             <div class="fg" id="aai-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
@@ -10058,6 +10063,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                 <option value="lovable" selected>Lovable AI (بدون مفتاح — موصى به)</option>
                                 <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                 <option value="claude">Claude (Anthropic)</option>
+                                <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                             </select>
                         </div>
                         <div class="fg" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
@@ -10145,6 +10151,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                 <option value="lovable" selected>Lovable AI (بدون مفتاح — موصى به)</option>
                                 <option value="gemini">Google Gemini (مفتاح خاص)</option>
                                 <option value="claude">Claude (Anthropic)</option>
+                                <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
                             </select>
                     </div>
                     <div class="fg" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
@@ -13782,9 +13789,40 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             }
             return data.text || '';
         }
+        // مزوّدون متوافقون مع واجهة OpenAI (ChatGPT / Groq / OpenRouter) — النماذج بالترتيب، وللصور نماذج رؤية منفصلة
+        const _OAI = {
+            openai: { url: 'https://api.openai.com/v1/chat/completions', text: ['gpt-4o-mini', 'gpt-4o'], vision: ['gpt-4o-mini', 'gpt-4o'] },
+            groq: { url: 'https://api.groq.com/openai/v1/chat/completions', text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], vision: ['meta-llama/llama-4-scout-17b-16e-instruct'] },
+            openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', text: ['openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free'], vision: ['google/gemma-3-27b-it:free', 'openrouter/free'] }
+        };
+        async function _oaiChat(provider, key, messages, vision) {
+            const c = _OAI[provider]; let lastErr = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                if (attempt) await new Promise(r => setTimeout(r, 2500));
+                for (const model of (vision ? c.vision : c.text)) {
+                    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+                    try {
+                        const r = await fetch(c.url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 6000 }) });
+                        const d = await r.json();
+                        if (d.error) { lastErr = new Error(d.error.message || (typeof d.error === 'string' ? d.error : 'خطأ من المزوّد')); continue; }
+                        const txt = (((d.choices || [])[0] || {}).message || {}).content || '';
+                        if (String(txt).trim()) return String(txt);
+                    } catch (e) { lastErr = e && e.name === 'AbortError' ? new Error('انتهت مهلة الاتصال بالمزوّد — أعد المحاولة') : e; }
+                    finally { clearTimeout(t); }
+                }
+            }
+            throw lastErr || new Error('تعذّر الاتصال بالمزوّد');
+        }
+        window.__oaiChat = _oaiChat; window.__oaiProviders = _OAI;
+        async function _callOAIVision(provider, key, prompt, images) {
+            const content = images.map(im => ({ type: 'image_url', image_url: { url: 'data:' + (im.mtype || 'image/jpeg') + ';base64,' + im.b64 } }));
+            content.push({ type: 'text', text: prompt });
+            return _oaiChat(provider, key, [{ role: 'user', content }], true);
+        }
         async function _callVision(provider, key, prompt, images) {
             if (provider === 'lovable') return _callLovableVision(prompt, images);
             if (provider === 'claude') return _callClaudeVision(key, prompt, images);
+            if (_OAI[provider]) return _callOAIVision(provider, key, prompt, images);
             return _callGeminiVision(key, prompt, images);
         }
 
@@ -32152,14 +32190,17 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
             }
             throw lastErr;
         }
+        if (window.__oaiProviders && window.__oaiProviders[provider]) {
+            return await window.__oaiChat(provider, key, [{ role: 'system', content: system }, ...turns.map(t => ({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text }))], false);
+        }
         if (provider === 'lovable') {
             return await _callLovableVision(system + '\n\n' + turns.map(t => (t.role === 'model' ? 'المساعد: ' : 'المستخدم: ') + t.text).join('\n\n'), []);
         }
         const models = await _geminiModelList(key);
         let lastErr = null;
-        for (let attempt = 0; attempt < 2; attempt++) {
-        if (attempt) await new Promise(r => setTimeout(r, 2500));
-        for (const model of models.slice(0, 4)) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt) await new Promise(r => setTimeout(r, 2500 * attempt));
+        for (const model of [...models, 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'].filter((m, i, a) => a.indexOf(m) === i).slice(0, 7)) {
             if (window.__llmDeadline && Date.now() > window.__llmDeadline) throw new Error('انتهت مهلة المعالجة — الخدمة بطيئة أو مشغولة، أعد المحاولة بعد قليل');
             try {
                 const r = await timedFetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
@@ -32178,6 +32219,7 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
         }
         if (!lastErr || !/high demand|overload|unavailable|503|429|quota|rate|timeout|مهلة|fetch/i.test(String(lastErr.message || lastErr))) break;
         }
+        if (lastErr && /high demand|overload|unavailable|503|429|quota|rate/i.test(String(lastErr.message || lastErr))) throw new Error('نموذج Gemini عليه ضغط عالٍ حاليًا — الخدمة مؤقتة، أعد المحاولة بعد دقيقة (أو بدّل المزوّد من ⚙️)');
         throw lastErr || new Error('تعذّر الاتصال بـ Gemini');
     }
 
@@ -33025,7 +33067,7 @@ ${readDocs}
             <textarea id="fx-input" rows="2" placeholder="اكتب الخطأ، أو الصق رسالة واتساب / أرفق صورة…" onkeydown="fxKey(event)" onpaste="fxPaste(event)" style="flex:1;resize:none;border:1.5px solid #e5dcc0;border-radius:10px;padding:7px 10px;font-family:inherit;font-size:13px"></textarea>
             <button id="fx-send" class="btn btn-primary" onclick="fxSend()" style="align-self:stretch">إرسال</button></div>`;
         document.body.appendChild(fab); document.body.appendChild(p);
-        const sel = $('fx-provider'); sel.innerHTML = '<option value="lovable">Lovable AI (بدون مفتاح)</option><option value="gemini">Google Gemini</option><option value="claude">Claude</option>';
+        const sel = $('fx-provider'); sel.innerHTML = '<option value="lovable">Lovable AI (بدون مفتاح)</option><option value="gemini">Google Gemini</option><option value="claude">Claude</option><option value="openai">ChatGPT (مدفوع)</option><option value="groq">Groq (مجاني)</option><option value="openrouter">OpenRouter (مجاني)</option>';
         if (!ENABLE_LOVABLE_AI) { const o = sel.querySelector('option[value="lovable"]'); if (o) o.remove(); }
         sel.value = _aiNormProvider(lsGet('bsh_sai_provider')); fxProv();
         // الزر العائم يظهر فقط بعد تسجيل الدخول
