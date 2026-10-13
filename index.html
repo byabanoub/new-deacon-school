@@ -32176,7 +32176,21 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
         catch (e) { if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال بمزوّد الذكاء الاصطناعي — أعد المحاولة'); throw e; }
         finally { clearTimeout(t); }
     }
+    // تحويل تلقائي: لو المزوّد المختار فشل (ضغط/حصة/مهلة/نموذج متقاعد) نجرّب أي مزوّد آخر له مفتاح محفوظ
     async function llm(provider, key, system, turns) {
+        try { return await llmOne(provider, key, system, turns); }
+        catch (e0) {
+            if (!/high demand|overload|unavailable|503|429|quota|rate|credit|no longer|ضغط|مهلة|fetch|Failed/i.test(String(e0 && e0.message || e0))) throw e0;
+            for (const p2 of ['groq', 'openrouter', 'gemini', 'openai']) {
+                if (p2 === provider) continue;
+                let k2 = ''; try { k2 = localStorage.getItem('bsh_ai_' + p2 + '_key') || ''; } catch (e) { }
+                if (!k2) continue;
+                try { setStatus('المزوّد الأول مشغول — جاري التجربة على ' + p2 + '...'); window.__llmDeadline = Date.now() + 120000; return await llmOne(p2, k2, system, turns); } catch (e) { }
+            }
+            throw e0;
+        }
+    }
+    async function llmOne(provider, key, system, turns) {
         if (provider === 'claude') {
             let lastErr = null;
             for (const model of ['claude-sonnet-5-5', 'claude-3-5-sonnet-20241022']) {
@@ -32200,7 +32214,7 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
         let lastErr = null;
         for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt) await new Promise(r => setTimeout(r, 2500 * attempt));
-        for (const model of [...models, 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'].filter((m, i, a) => a.indexOf(m) === i).slice(0, 7)) {
+        for (const model of [...models, 'gemini-flash-lite-latest'].filter((m, i, a) => a.indexOf(m) === i).slice(0, 7)) {
             if (window.__llmDeadline && Date.now() > window.__llmDeadline) throw new Error('انتهت مهلة المعالجة — الخدمة بطيئة أو مشغولة، أعد المحاولة بعد قليل');
             try {
                 const r = await timedFetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
@@ -32212,7 +32226,7 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
                     })
                 }, 45000);
                 const d = await r.json();
-                if (d.error) { lastErr = new Error(d.error.message || 'Gemini error'); continue; }
+                if (d.error) { const e2 = new Error(d.error.message || 'Gemini error'); if (!lastErr || !/high demand|overload|unavailable|503|429|quota|rate/i.test(String(lastErr.message)) || /high demand|overload|unavailable|503|429|quota|rate/i.test(String(e2.message))) lastErr = e2; continue; }
                 const txt = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
                 if (txt.trim()) return txt;
             } catch (e) { lastErr = e; }
