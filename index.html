@@ -32878,6 +32878,7 @@ ${readDocs}
         let fixTries = 0;
         for (let round = 0; round < 6; round++) {
             setStatus(round === 0 ? 'جاري التحليل...' : 'جاري المعالجة...');
+            window.__llmDeadline = Date.now() + 120000; // مهلة مستقلة لكل جولة، لا تتراكم عبر الجولات
             const raw = await window.__advLlm(provider, key, system, turns);
             const obj = parseJSON(raw);
             if (obj && Array.isArray(obj.changes) && obj.changes.length) {
