@@ -26173,12 +26173,24 @@ self.addEventListener('fetch',e=>{
             const anyFilterActive = subjFilter !== 'all' || teacherFilter !== 'all' || !!searchQ;
 
             // Build column headers
-            let headerRow1 = '<tr><th rowspan="2" style="position:sticky;right:0;z-index:3;background:linear-gradient(135deg,#0d2645,#1a3d6e);min-width:90px;font-size:12px;padding:10px 14px">المرحلة</th>';
+            _schedNavStyle();
+            const _todayD = new Date(); _todayD.setHours(0, 0, 0, 0);
+            const _dateTs = lbl => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(lbl || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : NaN; };
+            // التاريخ المستهدف: اليوم إن وُجد، وإلا أقرب تاريخ قادم، وإلا آخر تاريخ
+            let _focusLbl = '';
+            { const fut = activeDates.filter(d => _dateTs(d.label) >= _todayD.getTime()).sort((a, b) => _dateTs(a.label) - _dateTs(b.label)); _focusLbl = (fut[0] || activeDates[activeDates.length - 1] || {}).label || ''; }
+            const _isToday = lbl => _dateTs(lbl) === _todayD.getTime();
+            const _dayName = lbl => { const t = _dateTs(lbl); return isNaN(t) ? '' : ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(t).getDay()]; };
+            let _colI = 0;
+            let headerRow1 = '<tr><th rowspan="2" style="position:sticky;top:0;right:0;z-index:6;background:linear-gradient(135deg,#0d2645,#1a3d6e);min-width:90px;font-size:12px;padding:10px 14px">المرحلة</th>';
             let headerRow2 = '<tr>';
-            for (const d of activeDates) {
-                headerRow1 += `<th colspan="${d.sessions.length}" style="background:linear-gradient(135deg,#0d2645,#1a3d6e);border-left:2px solid rgba(201,162,39,.3);padding:8px 6px;font-size:11px;white-space:nowrap;min-width:${d.sessions.length * 110}px">${d.label}</th>`;
-                for (const s of d.sessions) {
-                    headerRow2 += `<th style="background:linear-gradient(135deg,#163358,#1a3d6e);border-left:1px solid rgba(255,255,255,.1);padding:6px 8px;font-size:11px;min-width:110px;font-weight:700">${s}</th>`;
+            for (const [di, d] of activeDates.entries()) {
+                const tone = di % 2 ? 'linear-gradient(135deg,#1f4a6e,#2b6489)' : 'linear-gradient(135deg,#0d2645,#1a3d6e)';
+                const tone2 = di % 2 ? 'linear-gradient(135deg,#2b6489,#33739b)' : 'linear-gradient(135deg,#163358,#1a3d6e)';
+                const todayMark = _isToday(d.label) ? ' <span style="background:#f59e0b;color:#0d2645;border-radius:8px;padding:1px 6px;font-size:10px">اليوم</span>' : '';
+                headerRow1 += `<th class="sg-dh" data-date="${d.label}" colspan="${d.sessions.length}" style="position:sticky;top:0;z-index:4;height:40px;box-sizing:border-box;background:${tone};border-left:3px solid #c9a227;padding:4px 6px;font-size:11px;white-space:nowrap;min-width:${d.sessions.length * 110}px">${_dayName(d.label) ? '<div style="font-size:10px;opacity:.75;font-weight:600">' + _dayName(d.label) + '</div>' : ''}${d.label}${todayMark}</th>`;
+                for (const [si, s] of d.sessions.entries()) {
+                    headerRow2 += `<th data-c="${_colI++}" style="position:sticky;top:40px;z-index:4;background:${tone2};border-left:${si === d.sessions.length - 1 ? '3px solid #c9a227' : '1px solid rgba(255,255,255,.1)'};padding:6px 8px;font-size:11px;min-width:110px;font-weight:700">${s}</th>`;
                 }
             }
             headerRow1 += '</tr>';
@@ -26189,10 +26201,13 @@ self.addEventListener('fetch',e=>{
             let matchCount = 0, totalCount = 0;
             for (const grade of activeGrades) {
                 let row = `<tr>
-      <td class="sticky-col" style="position:sticky;right:0;background:#fff;z-index:2;font-weight:900;font-size:12px;color:#0d2645;border-left:2px solid var(--border);padding:8px 12px;white-space:nowrap">${grade}</td>`;
-                for (const d of activeDates) {
-                    for (const s of d.sessions) {
+      <td class="sticky-col sg-rowh" style="position:sticky;right:0;background:#fff;z-index:2;font-weight:900;font-size:12px;color:#0d2645;border-left:2px solid var(--border);padding:8px 12px;white-space:nowrap">${grade}</td>`;
+                let _bc = 0;
+                for (const [di, d] of activeDates.entries()) {
+                    for (const [si, s] of d.sessions.entries()) {
                         const key = grade + '||' + d.label + '||' + s;
+                        const _tdBg = di % 2 ? 'background:rgba(43,100,137,.09);' : '';
+                        const _tdBd = si === d.sessions.length - 1 ? 'border-left:3px solid rgba(201,162,39,.7);' : 'border-left:1px solid rgba(212,192,138,.25);';
                         const cell = term.cells[key] || { subj: '---', teacher: '' };
                         const isEdit = !document.body.classList.contains('readonly');
                         const clickAttr = isEdit ? `onclick="handleSchedCellClick('${encodeURIComponent(key)}','${grade}','${d.label}','${s}')" style="cursor:pointer;transition:all .15s" onmouseenter="this.style.opacity='.75'" onmouseleave="this.style.opacity='1'"` : '';
@@ -26202,7 +26217,7 @@ self.addEventListener('fetch',e=>{
                         // Dim cells that don't match active filters (keep grid intact)
                         const dim = anyFilterActive && !isMatch ? 'opacity:.18;filter:grayscale(.6)' : '';
                         const highlight = anyFilterActive && isMatch ? 'box-shadow:0 0 0 2px #f59e0b' : '';
-                        row += `<td style="padding:5px 6px;border-left:1px solid rgba(212,192,138,.25);vertical-align:top;${dim}" ${clickAttr}>
+                        row += `<td data-c="${_bc++}" style="padding:5px 6px;${_tdBd}${_tdBg}vertical-align:top;${dim}" ${clickAttr}>
           <div style="${subjStyle(cell.subj)};border-radius:8px;padding:5px 8px;min-height:54px;display:flex;flex-direction:column;gap:2px;${highlight}">
             <div style="font-size:11px;font-weight:900">${subjIcon(cell.subj)} ${cell.subj === '---' ? '—' : cell.subj}</div>
             ${cell.subj !== '---' && _visibleTeacherNames(cell.teacher) ? `<div style="font-size:10px;line-height:1.4;opacity:.8">${_visibleTeacherNames(cell.teacher)}</div>` : ''}
@@ -26222,14 +26237,68 @@ self.addEventListener('fetch',e=>{
                 bodyRows = `<tr><td style="padding:30px;text-align:center;color:var(--muted)">لا توجد مراحل</td></tr>`;
             }
 
-            const html = summaryBar + `<table style="width:100%;border-collapse:collapse;font-size:12px;font-family:'Cairo',sans-serif">
+            const navBar = activeDates.length > 1 ? `<div class="sg-nav"><span class="sg-nav-t">📍 انتقل إلى:</span>${activeDates.map(d => `<button type="button" class="sg-chip${d.label === _focusLbl ? ' sg-chip-f' : ''}${_isToday(d.label) ? ' sg-chip-t' : ''}" onclick="schedJumpDate('${d.label}')">${d.label.replace(/\/\d{4}$/, '')}</button>`).join('')}<span style="margin-right:auto;display:flex;gap:6px"><button type="button" class="sg-chip" onclick="schedScroll('start')">⇥ الأول</button><button type="button" class="sg-chip" onclick="schedScroll('end')">⇤ الآخر</button></span></div>` : '';
+            const html = summaryBar + navBar + `<div class="sg-scroll" id="sched-scroll-box"><table class="sg-table" style="width:100%;border-collapse:separate;border-spacing:0;font-size:12px;font-family:'Cairo',sans-serif">
     <thead style="color:#fff">${headerRow1}${headerRow2}</thead>
     <tbody>${bodyRows}</tbody>
-  </table>`;
+  </table></div>`;
 
             const wrap = document.getElementById('detailed-sched-wrap');
-            if (wrap) wrap.innerHTML = html;
+            if (wrap) {
+                const _old = document.getElementById('sched-scroll-box');
+                const _sl = _old ? _old.scrollLeft : null, _st = _old ? _old.scrollTop : 0;
+                wrap.innerHTML = html;
+                const box = document.getElementById('sched-scroll-box');
+                if (box) {
+                    if (_sl !== null) { box.scrollLeft = _sl; box.scrollTop = _st; }
+                    else if (_focusLbl) setTimeout(() => schedJumpDate(_focusLbl, true), 50);
+                }
+            }
             renderTemplateChips();
+        }
+
+        // ── تنقّل الجدول: رأس ثابت + قفز للتاريخ + تمييز الصف والعمود ──
+        function _schedNavStyle() {
+            if (document.getElementById('sg-style')) return;
+            const st = document.createElement('style'); st.id = 'sg-style';
+            st.textContent = `
+            .sg-scroll{overflow:auto;max-width:100%;max-height:72vh;position:relative}
+            .sg-nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#f8fafc;border-bottom:1.5px solid var(--border)}
+            .sg-nav-t{font-size:11px;font-weight:800;color:#0d2645}
+            .sg-chip{font-family:'Cairo',sans-serif;font-size:11px;font-weight:700;padding:3px 10px;border-radius:14px;border:1.5px solid var(--border);background:#fff;color:#0d2645;cursor:pointer}
+            .sg-chip:hover{background:#0d2645;color:#fff}
+            .sg-chip-f{border-color:#c9a227;background:#fffbeb}
+            .sg-chip-t{background:#f59e0b;border-color:#f59e0b}
+            .sg-table tbody tr:hover td{background-color:rgba(245,158,11,.14)}
+            .sg-table tbody tr:hover td.sg-rowh{background:#fef3c7}
+            .sg-table td.sg-col-hl{background-color:rgba(245,158,11,.14)}
+            .sg-table th.sg-col-hl{filter:brightness(1.35)}
+            .sg-table .sg-rowh{box-shadow:-2px 0 0 #c9a227 inset;border-bottom:1px solid var(--border)}
+            .sg-table tbody td{border-bottom:1px solid rgba(212,192,138,.25)}
+            .sg-table tbody tr:nth-child(even) td.sg-rowh{background:#f8fafc}`;
+            document.head.appendChild(st);
+            // تمييز العمود عند المرور (تفويض أحداث مرة واحدة)
+            document.addEventListener('mouseover', e => {
+                const box = document.getElementById('sched-scroll-box'); if (!box) return;
+                const c = e.target.closest && e.target.closest('[data-c]');
+                const cur = c && box.contains(c) ? c.getAttribute('data-c') : null;
+                if (box._hl === cur) return; box._hl = cur;
+                box.querySelectorAll('.sg-col-hl').forEach(x => x.classList.remove('sg-col-hl'));
+                if (cur !== null) box.querySelectorAll('[data-c="' + cur + '"]').forEach(x => x.classList.add('sg-col-hl'));
+            });
+        }
+        function schedJumpDate(lbl, quiet) {
+            const box = document.getElementById('sched-scroll-box'); if (!box) return;
+            const th = [...box.querySelectorAll('th.sg-dh')].find(x => x.getAttribute('data-date') === lbl); if (!th) return;
+            const stick = box.querySelector('.sg-rowh'); const sw = stick ? stick.offsetWidth : 90;
+            const b = box.getBoundingClientRect(), t = th.getBoundingClientRect();
+            // RTL: نضع بداية التاريخ بجوار عمود المراحل الثابت
+            box.scrollTo({ left: box.scrollLeft + (t.right - (b.right - sw)), behavior: quiet ? 'auto' : 'smooth' });
+            if (!quiet) { th.style.outline = '3px solid #f59e0b'; setTimeout(() => { th.style.outline = ''; }, 1200); }
+        }
+        function schedScroll(where) {
+            const box = document.getElementById('sched-scroll-box'); if (!box) return;
+            box.scrollTo({ left: where === 'start' ? 0 : -box.scrollWidth, behavior: 'smooth' });
         }
 
         // ── Edit Cell ─────────────────────────────────────────────
