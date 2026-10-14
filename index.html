@@ -13924,21 +13924,51 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             groq: { url: 'https://api.groq.com/openai/v1/chat/completions', text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], vision: ['meta-llama/llama-4-scout-17b-16e-instruct'] },
             openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', text: ['openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free'], vision: ['google/gemma-3-27b-it:free', 'openrouter/free'] }
         };
+        // نماذج المزوّد تتغيّر/تُقفل: لو النموذج غير موجود أو بلا صلاحية نسأل المزوّد عن المتاح لمفتاحك ونجرّبه
+        const _oaiModelCache = {}, _oaiPref = {};
+        const _OAI_NOTFOUND = /does not exist|no access|do not have access|decommission|not found|deprecated|no longer|not supported|model_not_found/i;
+        async function _oaiDiscover(provider, key, vision) {
+            const ck = provider + '|' + String(key).slice(-6) + '|' + (vision ? 'v' : 't');
+            if (_oaiModelCache[ck]) return _oaiModelCache[ck];
+            const c = _OAI[provider]; let ids = [];
+            try {
+                const r = await fetch(c.url.replace(/\/chat\/completions$/, '/models'), { headers: { 'Authorization': 'Bearer ' + key } });
+                const d = await r.json(); ids = (d.data || []).map(m => m.id).filter(Boolean);
+            } catch (e) { }
+            const bad = /whisper|guard|tts|orpheus|playai|embed|moderation|dall|image|audio|realtime|transcribe|safeguard/i;
+            let list = ids.filter(id => !bad.test(id));
+            if (vision) list = list.filter(id => /vision|llama-4|scout|maverick|gpt-4o|gemma-3|gemini/i.test(id));
+            const score = id => /llama-3\.3-70b/.test(id) ? 100 : /gpt-oss-120b/.test(id) ? 95 : /llama-4-maverick/.test(id) ? 92 : /llama-4-scout/.test(id) ? 90 : /qwen/.test(id) ? 80 : /gpt-oss-20b/.test(id) ? 70 : /70b/.test(id) ? 60 : /versatile|instant/.test(id) ? 50 : 10;
+            list.sort((a, b) => score(b) - score(a));
+            return (_oaiModelCache[ck] = list.slice(0, 4));
+        }
         async function _oaiChat(provider, key, messages, vision) {
-            const c = _OAI[provider]; let lastErr = null;
-            for (let attempt = 0; attempt < 2; attempt++) {
-                if (attempt) await new Promise(r => setTimeout(r, 2500));
-                for (const model of (vision ? c.vision : c.text)) {
+            const c = _OAI[provider]; let lastErr = null, sawNotFound = false;
+            const pk = provider + (vision ? 'v' : 't');
+            const tryList = async list => {
+                for (const model of list) {
                     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), vision ? 60000 : 30000);
                     try {
                         const r = await fetch(c.url, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 6000 }) });
                         const d = await r.json();
-                        if (d.error) { lastErr = new Error(d.error.message || (typeof d.error === 'string' ? d.error : 'خطأ من المزوّد')); continue; }
+                        if (d.error) { const m = d.error.message || (typeof d.error === 'string' ? d.error : 'خطأ من المزوّد'); if (_OAI_NOTFOUND.test(m)) sawNotFound = true; lastErr = new Error(m); continue; }
                         const txt = (((d.choices || [])[0] || {}).message || {}).content || '';
-                        if (String(txt).trim()) return String(txt);
+                        if (String(txt).trim()) { _oaiPref[pk] = model; return String(txt); }
                     } catch (e) { lastErr = e && e.name === 'AbortError' ? new Error('انتهت مهلة الاتصال بالمزوّد — أعد المحاولة') : e; }
                     finally { clearTimeout(t); }
                 }
+                return null;
+            };
+            const base = vision ? c.vision : c.text, first = _oaiPref[pk] ? [_oaiPref[pk], ...base.filter(m => m !== _oaiPref[pk])] : base;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                if (attempt) await new Promise(r => setTimeout(r, 2500));
+                const r = await tryList(first); if (r != null) return r;
+                if (sawNotFound) break;
+            }
+            if (sawNotFound) {
+                const extra = (await _oaiDiscover(provider, key, vision)).filter(m => !first.includes(m));
+                const r = await tryList(extra); if (r != null) return r;
+                if (!extra.length) lastErr = new Error('لا يوجد نموذج متاح لمفتاحك لدى ' + provider + ' — تأكد من المفتاح والصلاحيات (' + (lastErr && lastErr.message || '') + ')');
             }
             throw lastErr || new Error('تعذّر الاتصال بالمزوّد');
         }
