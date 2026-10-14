@@ -9426,7 +9426,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <textarea id="adv-input" rows="2" onkeydown="advKey(event)" placeholder="اكتب سؤالك... مثال: اعمل تقرير بغياب أولى ابتدائي في أكتوبر" style="flex:1;padding:10px 12px;border:2px solid var(--border);border-radius:12px;font-family:inherit;font-size:13.5px;resize:vertical;direction:rtl"></textarea>
                             <button class="btn btn-primary" id="adv-send" onclick="advSend()" style="height:48px">إرسال ➤</button>
                         </div>
-                        <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7">🔒 المستشار للقراءة فقط (لا يعدّل بياناتك). بيتبعت لمزوّد الذكاء الاصطناعي المعلومات اللازمة للإجابة فقط (أسماء/درجات/غياب)، وأرقام الهواتف والعناوين لا تُرسل إلا لو طلبتها. راجع الأرقام المهمة قبل الاعتماد عليها.</div>
+                        <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7">✏️ المستشار يقدر يضيف ويحذف ويعدّل، لكن بعد ما يعرض لك التعديلات وتوافق عليها (وفيه زرار تراجع؛ والطلاب المحذوفين بيروحوا سلة المحذوفات). بيتبعت لمزوّد الذكاء الاصطناعي المعلومات اللازمة للإجابة فقط (أسماء/درجات/غياب)، وأرقام الهواتف والعناوين لا تُرسل إلا لو طلبتها. راجع الأرقام المهمة قبل الاعتماد عليها.</div>
                     </div>
                 </div>
 
@@ -31844,6 +31844,7 @@ ${toolDocs}
 بروتوكول الرد — في كل رد أعد JSON فقط، بأحد شكلين:
 1) لطلب بيانات: {"calls":[{"tool":"اسم_الأداة","args":{...}}]}  (حتى 4 أدوات في الرد الواحد)
 2) للإجابة النهائية: {"answer":"نص بصيغة Markdown"}
+3) إن طلب المستخدم إضافة أو حذف أو تعديل بيانات في النظام (طالب، درجة، غياب، جدول، مدرس، خدمة…) فأعد فقط {"edit":true} وسيتولى محرّك التعديل الأمر (معاينة ثم موافقة ثم تطبيق مع إمكانية التراجع). لا تقل إنك للقراءة فقط.
 قواعد:
 - اعتمد فقط على نتائج الأدوات. لا تخترع أسماء أو أرقام أو درجات. إن لم تتوفر بيانات فقل ذلك بصراحة.
 - لو النتيجة فيها truncated=true فاذكر أنك عرضت جزءاً من الإجمالي (total) واقترح تضييق السؤال.
@@ -31872,6 +31873,7 @@ ${toolDocs}
             setStatus(round === 0 ? 'جاري التفكير...' : 'جاري تحليل البيانات...');
             const raw = await llm(provider, key, system, turns);
             const obj = parseJSON(raw);
+            if (obj && obj.edit) return { __edit: true };
             if (obj && obj.answer != null) return String(obj.answer);
             if (obj && Array.isArray(obj.calls) && obj.calls.length) {
                 turns.push({ role: 'model', text: raw });
@@ -31921,14 +31923,45 @@ ${toolDocs}
     }
 
     // ── الواجهة ──
-    function saveChat() { try { lsSet(CHAT_KEY, JSON.stringify(chat.slice(-30))); } catch (e) { } }
+    // رسائل التعديل تحمل دوال (run/undo) فلا تُحفظ كما هي — نحفظ ملخصها النصي فقط
+    function saveChat() { try { lsSet(CHAT_KEY, JSON.stringify(chat.slice(-30).map(m => m.fx ? { role: 'ai', text: m.text } : m))); } catch (e) { } }
+    // طلبات التعديل (إضافة/حذف/تعديل) تُحوَّل لمحرّك المصحّح الذكي: معاينة ← موافقة ← تطبيق ← تراجع
+    const EDIT_RE = /(?:^|[\s،,])(?:أضف|اضف|أضيف|اضيف|ضيف|احذف|احذفي|امسح|امسحي|شيل|اشطب|عدّل|عدل|بدّل|بدل|انقل|صحّح|صحح|أسند|اسند|(?:غيّر|غير)\s+(?:اسم|مرحلة|رقم|هاتف|درجة|مدرس|حصة|حالة|نوع|عنوان)|سجّل\s+(?:طالب|غياب|درجة|خدمة)|سجل\s+(?:طالب|غياب|درجة|خدمة))(?=[\s،,]|$)/;
+    function fxCard(m, i) {
+        const f = m.fx, st = f.status;
+        const badge = st === 'applied' ? '<span style="color:#15803d;font-weight:800">✅ تم التطبيق</span>' : st === 'cancelled' ? '<span style="color:#64748b">أُلغي</span>' : st === 'undone' ? '<span style="color:#b45309;font-weight:800">↩️ تم التراجع</span>' : '<span style="color:#b45309;font-weight:800">⏳ بانتظار موافقتك</span>';
+        return `${f.message ? `<div style="line-height:1.9;margin-bottom:6px">${esc(f.message)}</div>` : ''}
+            <div style="font-weight:800;color:#0d2645;margin-bottom:4px">📝 ${f.items.length} تعديل مقترح ${badge}</div>
+            <div style="max-height:220px;overflow:auto;border:1px dashed #e5dcc0;border-radius:8px;padding:6px 10px;background:#fffdf5;font-size:12.5px;line-height:1.9">${f.items.slice(0, 80).map(it => '• ' + esc(it.text)).join('<br>')}${f.items.length > 80 ? '<br>… و ' + (f.items.length - 80) + ' تعديل آخر' : ''}</div>
+            ${f.errors && f.errors.length ? `<div style="color:#b45309;font-size:12px;margin-top:6px">⚠️ تعديلات تم تجاهلها:<br>${f.errors.map(esc).join('<br>')}</div>` : ''}
+            ${f.error ? `<div style="color:#b91c1c;font-size:12px;margin-top:6px">❌ ${esc(f.error)}</div>` : ''}
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+                ${st === 'pending' ? `<button class="btn btn-success btn-sm" onclick="advFxApply(${i})">✅ طبّق التعديلات</button><button class="btn btn-outline btn-sm" onclick="advFxCancel(${i})">✖ إلغاء</button>` : ''}
+                ${st === 'applied' ? `<button class="btn btn-outline btn-sm" onclick="advFxUndo(${i})">↩️ تراجع</button>` : ''}
+            </div>`;
+    }
+    function fxSummary(f) { return (f.message ? f.message + ' — ' : '') + f.items.length + ' تعديل مقترح: ' + f.items.slice(0, 6).map(it => it.text).join(' | '); }
+    async function advFxApply(i) { const m = chat[i]; if (!m || !m.fx || busy) return; const ok = await window.__fxApplyMsg(m.fx); if (ok) m.text = '✅ طُبّق: ' + fxSummary(m.fx); saveChat(); render(); }
+    function advFxCancel(i) { const m = chat[i]; if (m && m.fx && m.fx.status === 'pending') { m.fx.status = 'cancelled'; m.text = 'أُلغي: ' + fxSummary(m.fx); saveChat(); render(); } }
+    async function advFxUndo(i) { const m = chat[i]; if (!m || !m.fx) return; const ok = await window.__fxUndoMsg(m.fx); if (ok) m.text = '↩️ تم التراجع عن: ' + fxSummary(m.fx); saveChat(); render(); }
+    async function delegateEdit(q) {
+        if (typeof window.__fxAsk !== 'function') throw new Error('وحدة التعديل غير جاهزة بعد — أعد تحميل الصفحة');
+        setStatus('جاري تجهيز التعديلات...');
+        try {
+            const r = await window.__fxAsk(q);
+            if (r.kind === 'proposal') return { role: 'ai', text: fxSummary(r), fx: r };
+            if (r.kind === 'report') return { role: 'ai', text: '### ' + (r.title || 'تقرير') + '\n\n' + r.md };
+            if (r.err) throw new Error(r.text);
+            return { role: 'ai', text: r.text };
+        } finally { window.__llmDeadline = 0; }
+    }
     function render() {
         const box = $('adv-chat'); if (!box) return;
-        if (!chat.length) { box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:34px 10px;font-size:13px;line-height:2">🧠 اسألني عن أي حاجة في النظام: الطلاب، الدرجات، الغياب، المدرسين، الخدمات، الجداول…<br>وأقدر أعمل لك تقارير جاهزة للطباعة أو Excel. جرّب أحد الاقتراحات بالأعلى.</div>'; return; }
+        if (!chat.length) { box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:34px 10px;font-size:13px;line-height:2">🧠 اسألني عن أي حاجة في النظام: الطلاب، الدرجات، الغياب، المدرسين، الخدمات، الجداول…<br>وأقدر أعمل لك تقارير جاهزة للطباعة أو Excel، وكمان أضيف وأحذف وأعدّل (مثال: «احذف الطالب فلان» أو «أضف طالب اسمه … في أول ابتدائي») بعد ما تعاين وتوافق. جرّب أحد الاقتراحات بالأعلى.</div>'; return; }
         box.innerHTML = chat.map((m, i) => m.role === 'user'
             ? `<div style="display:flex;justify-content:flex-start;margin:10px 0"><div style="background:#0d2645;color:#fff;border-radius:14px 14px 14px 4px;padding:9px 14px;max-width:80%;font-size:13.5px;line-height:1.8">${esc(m.text)}</div></div>`
-            : `<div style="display:flex;justify-content:flex-end;margin:10px 0"><div style="background:#fff;border:1.5px solid var(--border);border-radius:14px 14px 4px 14px;padding:10px 14px;max-width:96%;font-size:13.5px;min-width:200px">${m.err ? `<div style="color:#b91c1c">❌ ${esc(m.text)}</div>` : md(m.text)}
-                ${m.err ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;border-top:1px dashed var(--border);padding-top:8px">
+            : `<div style="display:flex;justify-content:flex-end;margin:10px 0"><div style="background:#fff;border:1.5px solid var(--border);border-radius:14px 14px 4px 14px;padding:10px 14px;max-width:96%;font-size:13.5px;min-width:200px">${m.err ? `<div style="color:#b91c1c">❌ ${esc(m.text)}</div>` : m.fx ? fxCard(m, i) : md(m.text)}
+                ${m.err || m.fx ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;border-top:1px dashed var(--border);padding-top:8px">
                     <button class="btn btn-outline btn-sm" onclick="advPrint(${i})">🖨️ طباعة</button>
                     ${mdTables(m.text).length && typeof XLSX !== 'undefined' ? `<button class="btn btn-outline btn-sm" onclick="advExcel(${i})">📊 Excel</button>` : ''}
                     <button class="btn btn-outline btn-sm" onclick="advCopy(${i})">📋 نسخ</button>
@@ -31942,7 +31975,13 @@ ${toolDocs}
         if (typeof DB === 'undefined' || !DB) { return; }
         inp.value = ''; busy = true; $('adv-send').disabled = true;
         chat.push({ role: 'user', text: q }); render();
-        try { const ans = await answerQuestion(q); chat.push({ role: 'ai', text: ans }); }
+        try {
+            if (EDIT_RE.test(q)) chat.push(await delegateEdit(q));
+            else {
+                const ans = await answerQuestion(q);
+                if (ans && ans.__edit) chat.push(await delegateEdit(q)); else chat.push({ role: 'ai', text: ans });
+            }
+        }
         catch (e) { console.error('advisor', e); chat.push({ role: 'ai', text: String(e.message || e), err: true }); }
         setStatus(''); busy = false; $('adv-send').disabled = false; saveChat(); render();
     }
@@ -31987,7 +32026,7 @@ ${toolDocs}
         }
         render();
     }
-    Object.assign(window, { advInit, advSend, advClear, advKey, advPrint, advExcel, advCopy, advArchive, advProviderChange, __advLlm: llm, __advMd: { md, mdTables }, __advTools: TOOLS });
+    Object.assign(window, { advFxApply, advFxCancel, advFxUndo, advInit, advSend, advClear, advKey, advPrint, advExcel, advCopy, advArchive, advProviderChange, __advLlm: llm, __advMd: { md, mdTables }, __advTools: TOOLS });
 })();
 </script>
 <script>
@@ -32611,24 +32650,33 @@ ${readDocs}
         if (domains.has('svc')) call('renderServicesTable');
         if (domains.has('assign')) call('renderAssignSchedule');
     }
-    async function fxApply(i) {
-        const m = msgs[i]; if (!m || m.status !== 'pending' || busy) return;
-        if (ro()) { showToast('⚠️ وضع القراءة فقط'); return; }
+    // تطبيق/تراجع على رسالة اقتراح (تُستخدم من المصحّح ومن المستشار الذكي)
+    async function applyMsg(m, who) {
+        if (!m || m.status !== 'pending') return false;
+        if (ro()) { showToast('⚠️ وضع القراءة فقط'); return false; }
         const done = [];
         try { m.items.forEach(it => { it.run(); done.push(it); }); }
-        catch (e) { done.reverse().forEach(it => { try { it.undo(); } catch (x) { } }); m.error = 'فشل التطبيق وتم التراجع: ' + (e.message || e); render(); return; }
+        catch (e) { done.reverse().forEach(it => { try { it.undo(); } catch (x) { } }); m.error = 'فشل التطبيق وتم التراجع: ' + (e.message || e); return false; }
         const doms = new Set(m.items.map(it => it.domain));
         const ok = await persist(doms); refreshViews(doms);
         m.status = 'applied'; m.saveOk = ok; lastApplied = m;
-        try { logTeacherActivity('ذكاء اصطناعي', 'تعديل بالمصحّح الذكي: ' + m.items.length + ' تعديل'); } catch (e) { }
+        try { logTeacherActivity('ذكاء اصطناعي', 'تعديل ب' + (who || 'المصحّح الذكي') + ': ' + m.items.length + ' تعديل'); } catch (e) { }
         showToast(ok ? '✅ تم تطبيق ' + m.items.length + ' تعديل' : '⚠️ طُبّق لكن تحقق من الحفظ');
-        render();
+        return true;
+    }
+    async function undoMsg(m) {
+        if (!m || m.status !== 'applied') return false;
+        m.items.slice().reverse().forEach(it => { try { it.undo(); } catch (e) { } });
+        const doms = new Set(m.items.map(it => it.domain)); await persist(doms); refreshViews(doms);
+        m.status = 'undone'; if (lastApplied === m) lastApplied = null; showToast('↩️ تم التراجع'); return true;
+    }
+    async function fxApply(i) {
+        const m = msgs[i]; if (!m || m.status !== 'pending' || busy) return;
+        await applyMsg(m, 'المصحّح الذكي'); render();
     }
     async function fxUndo(i) {
         const m = msgs[i]; if (!m || m.status !== 'applied' || lastApplied !== m) return;
-        m.items.slice().reverse().forEach(it => { try { it.undo(); } catch (e) { } });
-        const doms = new Set(m.items.map(it => it.domain)); await persist(doms); refreshViews(doms);
-        m.status = 'undone'; lastApplied = null; showToast('↩️ تم التراجع'); render();
+        await undoMsg(m); render();
     }
     function fxCancel(i) { const m = msgs[i]; if (m && m.status === 'pending') { m.status = 'cancelled'; render(); } }
 
@@ -32717,7 +32765,7 @@ ${readDocs}
         setInterval(() => { const app = $('app'); fab.style.display = (app && app.style.display !== 'none') ? 'flex' : 'none'; if (fab.style.display === 'none') p.style.display = 'none'; }, 800);
     }
     function fxPaste(e) { const fs = Array.from((e.clipboardData || {}).files || []).filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); addPics(fs); } }
-    Object.assign(window, { fxPaste, fxPicDel, fxPickFiles, fxToSmart, fxPrint, fxExcel, fxCopy, fxWa, fxArchive, fxToggle, fxSend, fxKey, fxClear, fxProv, fxKeySave, fxApply, fxCancel, fxUndo });
+    Object.assign(window, { __fxAsk: q => ask(q, []), __fxApplyMsg: m => applyMsg(m, 'المستشار الذكي'), __fxUndoMsg: undoMsg, fxPaste, fxPicDel, fxPickFiles, fxToSmart, fxPrint, fxExcel, fxCopy, fxWa, fxArchive, fxToggle, fxSend, fxKey, fxClear, fxProv, fxKeySave, fxApply, fxCancel, fxUndo });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
 </script>
