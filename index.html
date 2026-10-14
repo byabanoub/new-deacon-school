@@ -29776,20 +29776,24 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
         }
 
         async function printReadinessReport() {
+            // نفتح النافذة فوراً داخل ضغطة الزر — لو فُتحت بعد await يمنعها المتصفح (منع النوافذ المنبثقة)
+            const w = window.open('', '_blank');
+            const _closeW = () => { try { if (w) w.close(); } catch (e) { } };
+            if (w) { try { w.document.write('<p style="font-family:sans-serif;direction:rtl;padding:20px">⏳ جاري تجهيز التقرير…</p>'); } catch (e) { } }
             const sel = document.getElementById('readiness-prev-year');
             await loadReadinessYears();
             let prevYear = sel ? sel.value : '';
             if (!prevYear) {
                 const years = (await getYrIdx()).sort().reverse();
-                if (!years.length) { showToast('⚠️ لا توجد أعوام مؤرشفة للمقارنة'); return; }
+                if (!years.length) { showToast('⚠️ لا توجد أعوام مؤرشفة للمقارنة'); _closeW(); return; }
                 prevYear = prompt('أدخل العام السابق للمقارنة (مثال: 2024/2025):\n\nالأعوام المتاحة: ' + years.join('، '), years[0]);
-                if (!prevYear) return;
+                if (!prevYear) { _closeW(); return; }
             }
             const raw = await storeLoad(getYrDBKey(prevYear));
-            if (!raw) { showToast('⚠️ لم يتم العثور على بيانات عام ' + prevYear); return; }
+            if (!raw) { showToast('⚠️ لم يتم العثور على بيانات عام ' + prevYear); _closeW(); return; }
             let prevDB;
             try { prevDB = typeof raw === 'string' ? JSON.parse(raw) : raw; }
-            catch (e) { showToast('⚠️ بيانات العام السابق تالفة'); return; }
+            catch (e) { showToast('⚠️ بيانات العام السابق تالفة'); _closeW(); return; }
 
             const prev = (prevDB.students || []);
             const curr = (DB.students || []);
@@ -29896,8 +29900,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
                     </div>
                 </div>`;
 
-            const w = window.open('', '_blank');
-            if (!w) { showToast('🖨️ جاري تجهيز الطباعة…'); return; }
+            if (!w) { showToast('⚠️ المتصفح منع النافذة المنبثقة — اسمح بالنوافذ المنبثقة لهذا الموقع (أيقونة في شريط العنوان) ثم أعد المحاولة'); return; }
 
             const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
 <title>🚀 الاستعداد للعام الدراسي ${currYear}</title>
