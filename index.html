@@ -29071,15 +29071,16 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             const sub = document.getElementById('nyr-subtitle');
             if (sub) sub.textContent = 'العام الدراسي: ' + year;
 
-            const total  = DB.students.length;
-            const male   = DB.students.filter(s => s.gender === 'ذكر').length;
-            const female = DB.students.filter(s => s.gender === 'أنثى').length;
+            const _act = DB.students.filter(s => !isGraduate(s));
+            const total  = _act.length;
+            const male   = _act.filter(s => s.gender === 'ذكر').length;
+            const female = _act.filter(s => s.gender === 'أنثى').length;
             const activeStages = STAGES.filter(st => DB.students.some(s => s.stage === st));
             const teachers = (DB.registeredTeachers || []).filter(r => !r.disabled);
 
             // حالات الطلاب
             const statusMap = {};
-            DB.students.forEach(s => {
+            _act.forEach(s => {
                 const st = s.status || 'غير محدد';
                 statusMap[st] = (statusMap[st] || 0) + 1;
             });
@@ -29103,7 +29104,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             // صفوف جدول المراحل
             let stageRows = '';
             activeStages.forEach((stage, i) => {
-                const ss = DB.students.filter(s => s.stage === stage);
+                const ss = _act.filter(s => s.stage === stage);
                 const m = ss.filter(s => s.gender === 'ذكر').length;
                 const f = ss.filter(s => s.gender === 'أنثى').length;
                 const subjs = (DB.subjects[stage] || []).map(s => (typeof s === 'object' ? s.name : s)).filter(Boolean).join(' · ') || '—';
@@ -29223,538 +29224,138 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             if (el) el.innerHTML = html;
         }
 
-        async function printNewYearReport() {
-            const year = DB.schoolYear || '—';
-            const now  = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
-            const total   = DB.students.length;
-            const male    = DB.students.filter(s => s.gender === 'ذكر').length;
-            const female  = DB.students.filter(s => s.gender === 'أنثى').length;
-            const activeStages = STAGES.filter(st => DB.students.some(s => s.stage === st));
-            const teachers = (DB.registeredTeachers || []).filter(r => !r.disabled);
-
-            // ── نسب الجنس ──
-            const malePct   = total > 0 ? ((male   / total) * 100).toFixed(1) : 0;
-            const femalePct = total > 0 ? ((female / total) * 100).toFixed(1) : 0;
-
-            // ── متوسطات ──
-            const avgPerStage   = activeStages.length > 0 ? (total / activeStages.length).toFixed(1) : '—';
-            const avgPerTeacher = teachers.length > 0 ? (total / teachers.length).toFixed(1) : '—';
-
-            // ── حالات الطلاب (العام الحالي) — كروت ثابتة بأربع فئات ──
-            const STATUS_KEYS = ['جديد', 'ناجح ومنتقل', 'راسب', 'خريج'];
-            const STATUS_META = {
-                'جديد':         { icon: '✨', label: 'طلاب جدد',          desc: 'ملتحقون لأول مرة',          color: '#5b21b6', bg: '#f5f3ff', border: '#c4b5fd' },
-                'ناجح ومنتقل':  { icon: '⬆️', label: 'ناجحون ومنتقلون',  desc: 'انتقلوا للمرحلة التالية',    color: '#166534', bg: '#f0fdf4', border: '#86efac' },
-                'راسب':         { icon: '⚠️', label: 'راسبون',           desc: 'يُعيدون نفس المرحلة',         color: '#991b1b', bg: '#fff5f5', border: '#fca5a5' },
-                'خريج':         { icon: '🎓', label: 'خريجون',           desc: 'أتموا آخر مرحلة',             color: '#92400e', bg: '#fffbeb', border: '#fde68a' }
-            };
-            const statusCount = { 'جديد': 0, 'ناجح ومنتقل': 0, 'راسب': 0, 'خريج': 0, 'منتقل': 0, 'غير محدد': 0 };
-            DB.students.forEach(s => {
-                const k = s.status || 'غير محدد';
-                statusCount[k] = (statusCount[k] || 0) + 1;
+        // ── أدوات مشتركة لتقارير بدء العام والمقارنة ──
+        function _rpNorm(s) { return String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').trim(); }
+        function _rpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+        // تغطية المدرسين لكل (مرحلة × مادة): المدرس المُسند للمادة أولاً، ثم المدرسون المسجلون لنفس المرحلة والمادة
+        function _rpCoverage(dbx, stages) {
+            const regs = (dbx.registeredTeachers || []).filter(r => !r.disabled);
+            const out = {};
+            stages.forEach(st => {
+                out[st] = ((dbx.subjects && dbx.subjects[st]) || []).map(sb => {
+                    const name = typeof sb === 'object' ? sb.name : sb;
+                    let t = (typeof sb === 'object' && sb.teacher ? String(sb.teacher) : '').trim();
+                    if (!t) t = regs.filter(r => (r.stages || []).includes(st) && (r.subjects || []).some(x => _rpNorm(x) === _rpNorm(name))).map(r => r.name).join(' + ');
+                    return { subject: name, teacher: t };
+                }).filter(x => x.subject);
             });
-            // اعتبر "منتقل" (بدون نجاح) جزءاً من "ناجح ومنتقل" لتبسيط العرض
-            statusCount['ناجح ومنتقل'] += statusCount['منتقل'] || 0;
-
-            // ── أسماء الراسبين والخريجين (للجدول التفصيلي) ──
-            const failedList    = DB.students.filter(s => s.status === 'راسب');
-            const graduatedList = DB.students.filter(s => s.status === 'خريج');
-
-            // ── نتائج العام السابق من الأرشيف (إن وُجد) ──
-            let prevYearBlock = '';
-            try {
-                const yrs = (typeof getYrIdx === 'function') ? await getYrIdx() : [];
-                const prevYears = (yrs || []).filter(y => y && y !== year).sort().reverse();
-                if (prevYears.length) {
-                    const prev = prevYears[0];
-                    const rawPrev = await storeLoad(getYrDBKey(prev));
-                    if (rawPrev) {
-                        const prevDB = JSON.parse(rawPrev);
-                        const prevStudents = (prevDB && prevDB.students) || [];
-                        const c = { 'ناجح ومنتقل': 0, 'منتقل': 0, 'راسب': 0, 'خريج': 0, 'جديد': 0 };
-                        prevStudents.forEach(s => { const k = s.status || 'غير محدد'; if (c[k] !== undefined) c[k]++; });
-                        const promotedPrev  = c['ناجح ومنتقل'] + c['منتقل'];
-                        const failedPrev    = c['راسب'];
-                        const graduatedPrev = c['خريج'];
-                        const newPrev       = c['جديد'];
-                        prevYearBlock = `
-                        <div class="nyr-prev" style="margin-top:14px;padding:11px 14px;background:#f1f5f9;border:1px dashed #94a3b8;border-radius:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-                          <div style="font-size:11.5px;font-weight:900;color:#0d2645;margin-bottom:7px">📚 نتائج العام السابق (${prev}) — للسياق</div>
-                          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-                            <div style="text-align:center;background:#fff;border:1px solid #c4b5fd;border-radius:7px;padding:6px 4px">
-                              <div style="font-size:18px;font-weight:900;color:#5b21b6">${newPrev}</div>
-                              <div style="font-size:9.5px;color:#6b7280">كانوا جدد</div>
-                            </div>
-                            <div style="text-align:center;background:#fff;border:1px solid #86efac;border-radius:7px;padding:6px 4px">
-                              <div style="font-size:18px;font-weight:900;color:#166534">${promotedPrev}</div>
-                              <div style="font-size:9.5px;color:#6b7280">نجحوا وانتقلوا</div>
-                            </div>
-                            <div style="text-align:center;background:#fff;border:1px solid #fca5a5;border-radius:7px;padding:6px 4px">
-                              <div style="font-size:18px;font-weight:900;color:#991b1b">${failedPrev}</div>
-                              <div style="font-size:9.5px;color:#6b7280">رسبوا</div>
-                            </div>
-                            <div style="text-align:center;background:#fff;border:1px solid #fde68a;border-radius:7px;padding:6px 4px">
-                              <div style="font-size:18px;font-weight:900;color:#92400e">${graduatedPrev}</div>
-                              <div style="font-size:9.5px;color:#6b7280">تخرّجوا</div>
-                            </div>
-                          </div>
-                        </div>`;
-                    }
-                }
-            } catch (e) { /* تجاهل: الأرشيف اختياري */ }
-
-            // ── بيانات كل مرحلة مع تحليل مدرسين ──
-            const stageData = activeStages.map(stage => {
-                const ss          = DB.students.filter(s => s.stage === stage);
-                const m           = ss.filter(s => s.gender === 'ذكر').length;
-                const f           = ss.filter(s => s.gender === 'أنثى').length;
-                const pct         = total > 0 ? ((ss.length / total) * 100).toFixed(1) : 0;
-                const subjs       = (DB.subjects[stage] || []).map(s => (typeof s === 'object' ? s.name : s)).filter(Boolean);
-                const stTeachers  = teachers.filter(t => (t.stages || []).includes(stage));
-                const teacherLoad = stTeachers.length > 0 ? (ss.length / stTeachers.length).toFixed(1) : null;
-                return { stage, count: ss.length, m, f, pct, subjs, stTeachers, teacherLoad };
-            });
-
-            // ── تجميع حسب القسم ──
-            const divisions = [
-                { key: 'حضانة',   label: 'الحضانة',   color: '#7c3aed', bg: '#f5f3ff', border: '#c4b5fd', stages: ['حضانة'] },
-                { key: 'ابتدائي', label: 'المرحلة الابتدائية', color: '#0369a1', bg: '#eff6ff', border: '#bfdbfe',
-                  stages: ['أول ابتدائي','ثاني ابتدائي','ثالث ابتدائي','رابع ابتدائي','خامس ابتدائي','سادس ابتدائي'] },
-                { key: 'إعدادي',  label: 'المرحلة الإعدادية', color: '#065f46', bg: '#ecfdf5', border: '#6ee7b7',
-                  stages: ['أول إعدادي','ثاني إعدادي','ثالث إعدادي'] },
-                { key: 'ثانوي',   label: 'المرحلة الثانوية', color: '#b45309', bg: '#fffbeb', border: '#fde68a',
-                  stages: ['أول ثانوي','ثاني ثانوي','ثالث ثانوي'] }
-            ];
-
-            const divSummary = divisions.map(d => {
-                const dStages = stageData.filter(sd => d.stages.includes(sd.stage));
-                const dTotal  = dStages.reduce((a, b) => a + b.count, 0);
-                const dMale   = dStages.reduce((a, b) => a + b.m, 0);
-                const dFemale = dStages.reduce((a, b) => a + b.f, 0);
-                const dPct    = total > 0 ? ((dTotal / total) * 100).toFixed(1) : 0;
-                return { ...d, dTotal, dMale, dFemale, dPct, dStages };
-            }).filter(d => d.dTotal > 0);
-
-            // ── مراحل بدون مدرسين ──
-            const stagesWithoutTeachers    = stageData.filter(sd => sd.stTeachers.length === 0);
-            const stagesWithTeachers       = stageData.filter(sd => sd.stTeachers.length > 0);
-            const coverageRate             = activeStages.length > 0
-                ? ((stagesWithTeachers.length / activeStages.length) * 100).toFixed(0) : 0;
-
-            // ── ملاحظات تلقائية ──
-            const notes = [];
-            if (stagesWithoutTeachers.length > 0)
-                notes.push(`⚠️ ${stagesWithoutTeachers.length} مرحلة دراسية لم يُسنَد إليها مدرس بعد: <strong>${stagesWithoutTeachers.map(s=>s.stage).join('، ')}</strong>`);
-            if (teachers.length > 0 && parseFloat(avgPerTeacher) > 20)
-                notes.push(`⚠️ متوسط عدد الطلاب لكل مدرس مرتفع (${avgPerTeacher} طالب/مدرس) — يُنصح بمراجعة توزيع الأعباء التدريسية`);
-            const teachersNoStages = teachers.filter(t => !(t.stages||[]).some(s=>STAGES.includes(s)));
-            if (teachersNoStages.length > 0)
-                notes.push(`📌 ${teachersNoStages.length} مدرس مسجل دون تعيين مرحلة دراسية: <strong>${teachersNoStages.map(t=>t.name).join('، ')}</strong>`);
-            if (parseFloat(malePct) > 70)
-                notes.push(`📊 نسبة الذكور مرتفعة (${malePct}%) — قد تستدعي مراجعة سياسة القبول`);
-            if (parseFloat(femalePct) > 70)
-                notes.push(`📊 نسبة الإناث مرتفعة (${femalePct}%) — قد تستدعي مراجعة سياسة القبول`);
-            if (notes.length === 0)
-                notes.push('✅ جميع المراحل مغطاة بمدرسين — لا توجد ملاحظات جوهرية');
-
-            // ── بناء جدول المراحل حسب الأقسام ──
-            let groupedStageRows = '';
-            divSummary.forEach(d => {
-                groupedStageRows += `<tr style="background:${d.bg};-webkit-print-color-adjust:exact;print-color-adjust:exact">
-                    <td colspan="8" style="padding:6px 14px;border:1px solid ${d.border};font-weight:900;color:${d.color};font-size:12px">
-                        🔷 ${d.label} &nbsp;—&nbsp; ${d.dTotal} طالب (${d.dPct}%) &nbsp;|&nbsp; ${d.dMale} ذكور · ${d.dFemale} إناث
-                    </td></tr>`;
-                d.dStages.forEach((sd, i) => {
-                    const bg = i % 2 === 0 ? '#ffffff' : '#fafafa';
-                    const teacherLoadCell = sd.teacherLoad
-                        ? `<td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;color:${parseFloat(sd.teacherLoad)>20?'#991b1b':'#166534'};font-weight:700">${sd.teacherLoad}</td>`
-                        : `<td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;color:#dc2626;font-weight:700">⚠️ لا يوجد</td>`;
-                    groupedStageRows += `<tr style="background:${bg};-webkit-print-color-adjust:exact;print-color-adjust:exact">
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;font-weight:700;padding-right:20px">${sd.stage}</td>
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;font-weight:900;color:#1e3a5f">${sd.count}</td>
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;color:#1e40af">${sd.m}</td>
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;color:#9d174d">${sd.f}</td>
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;color:#6b7280">${sd.pct}%</td>
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;color:#374151">${sd.stTeachers.length}</td>
-                        ${teacherLoadCell}
-                        <td style="padding:7px 10px;border:1px solid #e5e7eb;font-size:10.5px;color:#374151">${sd.stTeachers.map(t=>t.name).join(' · ') || '<span style="color:#9ca3af">—</span>'}</td>
-                    </tr>`;
-                });
-            });
-
-            // ── قائمة المدرسين المفصّلة ──
-            let teacherRows = '';
-            teachers.forEach((t, i) => {
-                const assignedStages = (t.stages || []).filter(s => STAGES.includes(s));
-                const subjs          = (t.subjects || []).join(' · ') || '—';
-                const studentLoad    = assignedStages.reduce((acc, st) => {
-                    return acc + DB.students.filter(s => s.stage === st).length;
-                }, 0);
-                const bg = i % 2 === 0 ? '#ffffff' : '#f9fafb';
-                const loadColor = studentLoad > 30 ? '#991b1b' : studentLoad > 20 ? '#b45309' : '#166534';
-                teacherRows += `<tr style="background:${bg};-webkit-print-color-adjust:exact;print-color-adjust:exact">
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;font-weight:700">${i+1}</td>
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;font-weight:700">${t.name}</td>
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;font-weight:900;color:#1e3a5f">${assignedStages.length}</td>
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;font-size:11px;color:#374151">${assignedStages.join(' · ') || '—'}</td>
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;font-size:11px">${subjs}</td>
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;font-weight:900;color:${loadColor}">${studentLoad > 0 ? studentLoad : '—'}</td>
-                    <td style="padding:7px 10px;border:1px solid #e5e7eb;text-align:center;font-size:11px;color:#6b7280">${t.registeredAt || '—'}</td>
-                </tr>`;
-            });
-
-            // ── كروت الحالات الثابتة (4 كروت دائماً) ──
-            const statusCards = STATUS_KEYS.map(k => {
-                const m = STATUS_META[k];
-                const v = statusCount[k] || 0;
-                const pct2 = total > 0 ? ((v / total) * 100).toFixed(1) : '0.0';
-                const dim = v === 0 ? 'opacity:.6' : '';
-                return `<div class="nyr-stat-card" style="flex:1;min-width:140px;text-align:center;background:${m.bg};border:2px solid ${m.border};border-radius:11px;padding:14px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact;${dim}">
-                    <div style="font-size:20px;line-height:1">${m.icon}</div>
-                    <div style="font-size:28px;font-weight:900;color:${m.color};margin-top:4px">${v}</div>
-                    <div style="font-size:11.5px;color:#374151;font-weight:700;margin-top:3px">${m.label}</div>
-                    <div style="font-size:10px;color:#6b7280;margin-top:2px">${m.desc}</div>
-                    <div style="display:inline-block;margin-top:6px;background:#fff;border:1px solid ${m.border};color:${m.color};font-size:10px;font-weight:900;padding:2px 9px;border-radius:10px">${pct2}%</div>
-                </div>`;
-            }).join('');
-
-            // ── جدول أسماء الراسبين والخريجين (لو موجودين) ──
-            const detailedStatusTable = (failedList.length || graduatedList.length) ? `
-              <div class="nyr-status-row" style="margin-top:14px">
-                <div style="font-size:12px;font-weight:900;color:#0d2645;margin-bottom:7px">📋 تفاصيل الراسبين والخريجين</div>
-                <table style="width:100%;border-collapse:collapse;font-size:11.5px">
-                  <thead>
-                    <tr>
-                      <th style="background:#1e3a5f;color:#fff;padding:7px 10px;text-align:right;-webkit-print-color-adjust:exact;print-color-adjust:exact">#</th>
-                      <th style="background:#1e3a5f;color:#fff;padding:7px 10px;text-align:right;-webkit-print-color-adjust:exact;print-color-adjust:exact">اسم الطالب</th>
-                      <th style="background:#1e3a5f;color:#fff;padding:7px 10px;text-align:right;-webkit-print-color-adjust:exact;print-color-adjust:exact">المرحلة</th>
-                      <th style="background:#1e3a5f;color:#fff;padding:7px 10px;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact">الحالة</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${[...failedList.map(s => ({s, k:'راسب'})), ...graduatedList.map(s => ({s, k:'خريج'}))].map((row, i) => {
-                      const m = STATUS_META[row.k];
-                      const bg = i % 2 === 0 ? '#ffffff' : '#f9fafb';
-                      return `<tr style="background:${bg}">
-                        <td style="padding:6px 10px;border:1px solid #e5e7eb;font-weight:700">${i+1}</td>
-                        <td style="padding:6px 10px;border:1px solid #e5e7eb;font-weight:700">${row.s.name || '—'}</td>
-                        <td style="padding:6px 10px;border:1px solid #e5e7eb;color:#374151">${row.s.stage || '—'}</td>
-                        <td style="padding:6px 10px;border:1px solid #e5e7eb;text-align:center">
-                          <span style="background:${m.bg};border:1px solid ${m.border};color:${m.color};font-weight:900;font-size:10.5px;padding:2px 9px;border-radius:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact">${m.icon} ${row.k}</span>
-                        </td>
-                      </tr>`;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>` : `
-              <div class="nyr-status-row" style="margin-top:12px;padding:10px 13px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;font-size:11.5px;color:#166534;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-                ✅ لا يوجد طلاب راسبون أو خريجون في القوائم الحالية.
-              </div>`;
-
-            const html = `<!DOCTYPE html><html dir="rtl" lang="ar">
-<head><meta charset="UTF-8">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
-<style>
+            return out;
+        }
+        const _RP_CSS = `
   @page { size: A4 portrait; margin: 8mm 7mm; }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:#fff}
-  body{font-family:'Cairo',sans-serif;font-size:12px;color:#1f2937;direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .page-wrap{width:770px;max-width:770px;margin:0 auto;padding:14px 14px}
-
-  /* ── رأس التقرير (Cairo لضمان شكل الحروف العربية في PDF) ── */
-  .report-header{background:linear-gradient(135deg,#0d2645 0%,#1e3a5f 60%,#2a4f80 100%);border-radius:14px;padding:20px 24px;text-align:center;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact;page-break-inside:avoid;break-inside:avoid}
-  .church-cross{font-family:'Amiri',serif;font-size:28px;color:#c9a227;display:block;margin-bottom:4px;line-height:1}
-  .school-name{font-family:'Cairo',sans-serif;font-size:16px;font-weight:700;color:#e8c04a;letter-spacing:0;line-height:1.5}
-  .report-title-main{font-family:'Cairo',sans-serif;font-size:24px;color:#fff;margin:6px 0 4px;font-weight:900}
-  .report-year-badge{display:inline-block;background:#c9a227;color:#0d2645;font-size:15px;font-weight:900;padding:4px 20px;border-radius:20px;margin:4px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .report-date-sub{font-size:11px;color:#cbd5e1;margin-top:6px}
-
-  /* ── الملخص التنفيذي ── */
-  .exec-summary{background:linear-gradient(135deg,#fffbeb,#fff7ed);border:2px solid #fde68a;border-radius:12px;padding:14px 16px;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact;page-break-inside:avoid;break-inside:avoid}
-  .exec-title{font-size:13px;font-weight:900;color:#92400e;margin-bottom:9px}
-  .exec-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .exec-item{background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px}
-  .exec-label{font-size:10.5px;color:#6b7280;line-height:1.3}
-  .exec-val{font-size:14px;font-weight:900;color:#0d2645;white-space:nowrap}
-
-  /* ── الأقسام ── */
-  .section{margin-bottom:14px;border:1.5px solid #e5e7eb;border-radius:12px;overflow:hidden;page-break-inside:avoid;break-inside:avoid}
-  .section-title{background:linear-gradient(135deg,#0d2645,#1e3a5f);color:#fff;font-size:13px;font-weight:900;padding:9px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .section-body{padding:12px 14px}
-
-  /* ── بطاقات الإحصاء ── */
-  .kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
-  .kpi-box{border-radius:10px;padding:10px 4px;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .kpi-val{font-size:22px;font-weight:900;line-height:1}
-  .kpi-lbl{font-size:9.5px;color:#6b7280;margin-top:4px;line-height:1.3}
-
-  /* ── شريط الجنس ── */
-  .gender-bar-wrap{margin-top:11px}
-  .gender-bar{height:20px;border-radius:10px;overflow:hidden;display:flex;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gender-bar-m{background:#1e40af;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gender-bar-f{background:#9d174d;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gender-legend{display:flex;gap:14px;margin-top:6px;font-size:11px;flex-wrap:wrap}
-  .gender-dot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-
-  /* ── الجداول ── */
+  body{font-family:'Cairo','Segoe UI',Tahoma,sans-serif;font-size:12px;color:#1f2937;direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .page-wrap{width:770px;max-width:100%;margin:0 auto;padding:12px 14px}
+  .hdr{background:linear-gradient(135deg,#0d2645,#1e3a5f 60%,#2a4f80);border-radius:12px;padding:16px 22px;text-align:center;margin-bottom:12px;color:#fff}
+  .hdr .school{font-size:14px;font-weight:700;color:#e8c04a;line-height:1.5}
+  .hdr h1{font-size:22px;font-weight:900;margin:4px 0}
+  .hdr .badge{display:inline-block;background:#c9a227;color:#0d2645;font-size:14px;font-weight:900;padding:3px 18px;border-radius:18px}
+  .hdr .sub{font-size:11px;color:#cbd5e1;margin-top:6px}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:6px}
+  .kpi{border:1.5px solid #cbd5e1;border-radius:9px;padding:8px 4px;text-align:center;background:#f8fafc}
+  .kpi b{display:block;font-size:21px;font-weight:900;color:#0d2645;line-height:1.1}
+  .kpi span{font-size:10px;color:#64748b}
+  .kpi.warn b{color:#b91c1c}.kpi.ok b{color:#15803d}
+  .note{font-size:10.5px;color:#64748b;margin:2px 2px 10px}
+  .sec{margin-bottom:12px;page-break-inside:avoid;break-inside:avoid}
+  .sec h2{background:#0d2645;color:#fff;font-size:12.5px;font-weight:900;padding:7px 12px;border-radius:8px 8px 0 0}
   table{width:100%;border-collapse:collapse;font-size:11.5px}
-  th{background:#1e3a5f;color:#fff;padding:7px 10px;text-align:right;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  td{padding:6px 10px;border:1px solid #e5e7eb;vertical-align:middle}
+  th{background:#e2e8f0;color:#0f172a;padding:6px 8px;text-align:center;font-weight:800;border:1px solid #cbd5e1}
+  td{padding:5px 8px;border:1px solid #e2e8f0;text-align:center;vertical-align:middle}
+  td.r,th.r{text-align:right}
   tr{page-break-inside:avoid;break-inside:avoid}
+  tbody tr:nth-child(even) td{background:#fafafa}
+  tr.tot td{background:#f1f5f9!important;font-weight:900}
+  .ok{color:#15803d;font-weight:700}.bad{color:#b91c1c;font-weight:700}.up{color:#15803d;font-weight:800}.down{color:#b91c1c;font-weight:800}.mut{color:#94a3b8}
+  .alert{font-size:11.5px;padding:7px 11px;border-radius:7px;margin-top:6px;line-height:1.7}
+  .alert.w{background:#fef2f2;border:1px solid #fca5a5;color:#7f1d1d}
+  .alert.g{background:#f0fdf4;border:1px solid #86efac;color:#14532d}
+  .alert.i{background:#fffbeb;border:1px solid #fde68a;color:#78350f}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sigs{margin-top:18px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;text-align:center;padding-top:12px;border-top:2px solid #c9a227;page-break-inside:avoid}
+  .sigs i{display:block;border-bottom:1.5px solid #c9a227;height:26px;margin-bottom:5px}
+  .sigs span{font-size:11px;color:#6b5e3e;font-weight:700}
+  .foot{text-align:center;font-size:9.5px;color:#9a8155;margin-top:8px;padding-top:6px;border-top:1px dashed #d4c08a}
+  .bar{text-align:center;margin:8px}.bar button{font:700 13px Cairo,sans-serif;padding:8px 22px;border:0;border-radius:8px;background:#15803d;color:#fff;cursor:pointer}
+  @media print{.bar{display:none}}`;
 
-  /* ── بطاقات التغطية ── */
-  .coverage-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:2px}
-  .coverage-box{border-radius:10px;padding:11px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .coverage-label{font-size:11px;font-weight:700;margin-bottom:7px}
-  .coverage-item{font-size:11px;padding:4px 0;border-bottom:1px dashed #e5e7eb;display:flex;justify-content:space-between;align-items:center;gap:6px}
-  .coverage-item:last-child{border-bottom:none}
+        async function printNewYearReport() {
+            const year = DB.schoolYear || '—';
+            const now = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+            const all = DB.students || [];
+            const grads = all.filter(isGraduate);
+            const act = all.filter(s => !isGraduate(s));
+            const total = act.length;
+            const male = act.filter(s => s.gender === 'ذكر').length;
+            const female = act.filter(s => s.gender === 'أنثى').length;
+            const isRep = s => s.status === 'راسب' || s.status === 'مكرر';
+            const newCnt = act.filter(s => s.status === 'جديد').length;
+            const repCnt = act.filter(isRep).length;
+            const stages = STAGES.filter(st => act.some(s => s.stage === st));
+            const cov = _rpCoverage(DB, stages);
+            let slots = 0, missing = 0;
+            stages.forEach(st => cov[st].forEach(x => { slots++; if (!x.teacher) missing++; }));
+            const pct = n => total ? (n / total * 100).toFixed(0) + '%' : '—';
 
-  /* ── الملاحظات ── */
-  .notes-list{display:flex;flex-direction:column;gap:7px}
-  .note-item{font-size:11.5px;padding:9px 12px;border-radius:8px;line-height:1.7;-webkit-print-color-adjust:exact;print-color-adjust:exact;page-break-inside:avoid;break-inside:avoid}
+            const rows = stages.map(st => {
+                const ss = act.filter(s => s.stage === st);
+                const lack = cov[st].filter(x => !x.teacher).map(x => x.subject);
+                const covCell = !cov[st].length ? '<span class="mut">لا توجد مواد</span>' : lack.length ? `<span class="bad">ينقص: ${_rpEsc(lack.join('، '))}</span>` : '<span class="ok">✓ مكتملة</span>';
+                return `<tr><td class="r" style="font-weight:800">${_rpEsc(st)}</td><td style="font-weight:900">${ss.length}</td><td>${ss.filter(s => s.gender === 'ذكر').length}</td><td>${ss.filter(s => s.gender === 'أنثى').length}</td><td>${ss.filter(s => s.status === 'جديد').length || '<span class="mut">—</span>'}</td><td>${ss.filter(isRep).length || '<span class="mut">—</span>'}</td><td class="r">${covCell}</td></tr>`;
+            }).join('');
+            const totRow = `<tr class="tot"><td class="r">الإجمالي</td><td>${total}</td><td>${male}</td><td>${female}</td><td>${newCnt}</td><td>${repCnt}</td><td class="r">${missing ? `<span class="bad">${missing} مادة بدون مدرس</span>` : '<span class="ok">✓ كل المواد مسندة</span>'}</td></tr>`;
 
-  /* ── الكروت الحالية للحالات ── */
-  .nyr-status-flex{display:flex;flex-wrap:wrap;gap:9px}
-  .nyr-status-card{page-break-inside:avoid;break-inside:avoid}
-  .nyr-status-row{page-break-inside:avoid;break-inside:avoid}
+            const tRows = stages.map(st => {
+                const cell = cov[st].length ? cov[st].map(x => `<div style="padding:1px 0"><b>${_rpEsc(x.subject)}:</b> ${x.teacher ? _rpEsc(x.teacher) : '<span class="bad">غير مُسند</span>'}</div>`).join('') : '<span class="mut">—</span>';
+                return `<tr><td class="r" style="font-weight:800;white-space:nowrap">${_rpEsc(st)}</td><td class="r" style="font-size:11px">${cell}</td></tr>`;
+            }).join('');
 
-  /* ── التوقيعات ── */
-  .footer-sigs{margin-top:22px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;text-align:center;padding-top:14px;border-top:2px solid #c9a227;page-break-inside:avoid;break-inside:avoid}
-  .sig-box{text-align:center}
-  .sig-line{border-bottom:1.5px solid #c9a227;margin-bottom:6px;height:28px}
-  .sig-lbl{font-size:11px;color:#6b5e3e;font-weight:700}
-  .print-note{text-align:center;font-size:10px;color:#9a8155;margin-top:10px;padding-top:8px;border-top:1px dashed #d4c08a}
-</style>
-</head>
-<body><div class="page-wrap">
+            // تنبيهات تحتاج مراجعة
+            const al = [];
+            const noGender = act.filter(s => s.gender !== 'ذكر' && s.gender !== 'أنثى');
+            if (noGender.length) al.push(`طلاب بدون تحديد النوع (${noGender.length}): ${_rpEsc(noGender.slice(0, 6).map(s => s.name).join('، '))}${noGender.length > 6 ? ' …' : ''}`);
+            const badStage = act.filter(s => !STAGES.includes(s.stage));
+            if (badStage.length) al.push(`طلاب بمرحلة غير معروفة (${badStage.length}): ${_rpEsc(badStage.slice(0, 6).map(s => s.name).join('، '))}`);
+            const seen = {}, dups = [];
+            act.forEach(s => { const k = _rpNorm(s.name) + '|' + s.stage; if (seen[k]) dups.push(s.name); else seen[k] = 1; });
+            if (dups.length) al.push(`أسماء مكررة في نفس المرحلة (${dups.length}): ${_rpEsc(dups.slice(0, 6).join('، '))}`);
+            const stNoTeacher = stages.filter(st => cov[st].length && cov[st].every(x => !x.teacher));
+            if (stNoTeacher.length) al.push(`مراحل بلا أي مدرس: ${_rpEsc(stNoTeacher.join('، '))}`);
+            const alerts = al.length ? al.map(t => `<div class="alert w">⚠️ ${t}</div>`).join('') : '<div class="alert g">✅ لا توجد تنبيهات — البيانات مكتملة.</div>';
 
-  <!-- ══ رأس التقرير ══ -->
-  <div class="report-header">
-    <span class="church-cross">✞</span>
-    <div class="school-name">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس</div>
-    <div class="report-title-main">تقرير بدء العام الدراسي الجديد</div>
-    <div class="report-year-badge">${year}</div>
-    <div class="report-date-sub">📅 تاريخ إصدار التقرير: ${now}</div>
+            const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>${_RP_CSS}</style></head><body><div class="page-wrap">
+  <div class="hdr">
+    <div class="school">${_rpEsc((DB.settings && DB.settings.schoolShort) || 'مدرسة البابا شنودة والأرشيذياكون حبيب جرجس')}</div>
+    <h1>تقرير بدء العام الدراسي</h1>
+    <div class="badge">${_rpEsc(year)}</div>
+    <div class="sub">تاريخ الإصدار: ${now}</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>${total}</b><span>الطلاب النشطون</span></div>
+    <div class="kpi"><b>${male}</b><span>ذكور (${pct(male)})</span></div>
+    <div class="kpi"><b>${female}</b><span>إناث (${pct(female)})</span></div>
+    <div class="kpi"><b>${newCnt}</b><span>طلاب جدد</span></div>
+    <div class="kpi ${repCnt ? 'warn' : ''}"><b>${repCnt}</b><span>معيدون (راسبون)</span></div>
+    <div class="kpi ${missing ? 'warn' : 'ok'}"><b>${missing}</b><span>مواد بدون مدرس من ${slots}</span></div>
+  </div>
+  <div class="note">${grads.length ? `لا يشمل ${grads.length} خريج من العام الماضي. ` : ''}الأرقام تخص الطلاب النشطين فقط.</div>
+
+  <div class="sec"><h2>١ — توزيع الطلاب والتغطية حسب المرحلة</h2>
+    <table><thead><tr><th class="r">المرحلة</th><th>الإجمالي</th><th>ذكور</th><th>إناث</th><th>جدد</th><th>معيدون</th><th class="r">تغطية المدرسين</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="7" class="mut">لا يوجد طلاب</td></tr>'}${rows ? totRow : ''}</tbody></table>
   </div>
 
-  <!-- ══ الملخص التنفيذي ══ -->
-  <div class="exec-summary">
-    <div class="exec-title">⚡ ملخص تنفيذي — أبرز مؤشرات بداية العام</div>
-    <div class="exec-grid">
-      <div class="exec-item"><span class="exec-label">👥 إجمالي الطلاب</span><span class="exec-val">${total}</span></div>
-      <div class="exec-item"><span class="exec-label">👨‍🏫 المدرسون</span><span class="exec-val">${teachers.length}</span></div>
-      <div class="exec-item"><span class="exec-label">🏫 مراحل نشطة</span><span class="exec-val">${activeStages.length}</span></div>
-      <div class="exec-item"><span class="exec-label">📊 ذكور / إناث</span><span class="exec-val">${malePct}% / ${femalePct}%</span></div>
-      <div class="exec-item"><span class="exec-label">📐 طلاب/مرحلة</span><span class="exec-val">${avgPerStage}</span></div>
-      <div class="exec-item"><span class="exec-label">📐 طلاب/مدرس</span><span class="exec-val">${avgPerTeacher}</span></div>
-      <div class="exec-item"><span class="exec-label">✅ تغطية المراحل</span><span class="exec-val">${coverageRate}%</span></div>
-      <div class="exec-item"><span class="exec-label">⚠️ مراحل بدون مدرس</span><span class="exec-val" style="color:${stagesWithoutTeachers.length>0?'#dc2626':'#16a34a'}">${stagesWithoutTeachers.length}</span></div>
-      <div class="exec-item"><span class="exec-label">📚 أقسام دراسية</span><span class="exec-val">${divSummary.length}</span></div>
-    </div>
+  <div class="sec"><h2>٢ — المدرسون المُسندون لكل مادة</h2>
+    <table><thead><tr><th class="r" style="width:120px">المرحلة</th><th class="r">المادة: المدرس</th></tr></thead><tbody>${tRows}</tbody></table>
   </div>
 
-  <!-- ══ القسم الأول: الإحصاءات العامة ══ -->
-  <div class="section">
-    <div class="section-title">📊 القسم الأول — الإحصاءات العامة</div>
-    <div class="section-body">
-      <div class="kpi-grid">
-        <div class="kpi-box" style="background:#eff6ff;border:2px solid #bfdbfe">
-          <div class="kpi-val" style="color:#1e40af">${total}</div>
-          <div class="kpi-lbl">👥 إجمالي الطلاب</div>
-        </div>
-        <div class="kpi-box" style="background:#ecfdf5;border:2px solid #6ee7b7">
-          <div class="kpi-val" style="color:#065f46">${male}</div>
-          <div class="kpi-lbl">👦 ذكور (${malePct}%)</div>
-        </div>
-        <div class="kpi-box" style="background:#fdf2f8;border:2px solid #f9a8d4">
-          <div class="kpi-val" style="color:#9d174d">${female}</div>
-          <div class="kpi-lbl">👧 إناث (${femalePct}%)</div>
-        </div>
-        <div class="kpi-box" style="background:#fff7ed;border:2px solid #fdba74">
-          <div class="kpi-val" style="color:#c2410c">${activeStages.length}</div>
-          <div class="kpi-lbl">🏫 مراحل نشطة</div>
-        </div>
-        <div class="kpi-box" style="background:#f5f3ff;border:2px solid #c4b5fd">
-          <div class="kpi-val" style="color:#5b21b6">${teachers.length}</div>
-          <div class="kpi-lbl">👨‍🏫 مدرسون</div>
-        </div>
-        <div class="kpi-box" style="background:#fef9c3;border:2px solid #fde047">
-          <div class="kpi-val" style="color:#854d0e">${avgPerTeacher}</div>
-          <div class="kpi-lbl">📐 طالب/مدرس</div>
-        </div>
-      </div>
-      ${total > 0 ? `
-      <div class="gender-bar-wrap">
-        <div style="font-size:11px;font-weight:700;color:#374151;margin-bottom:5px">📊 التوزيع الجنساني</div>
-        <div class="gender-bar">
-          <div class="gender-bar-m" style="width:${malePct}%">${malePct}% ذكور</div>
-          <div class="gender-bar-f" style="width:${femalePct}%">${femalePct}% إناث</div>
-        </div>
-        <div class="gender-legend">
-          <span><span class="gender-dot" style="background:#1e40af"></span>ذكور: ${male} (${malePct}%)</span>
-          <span><span class="gender-dot" style="background:#9d174d"></span>إناث: ${female} (${femalePct}%)</span>
-        </div>
-      </div>` : ''}
-    </div>
-  </div>
+  <div class="sec"><h2>٣ — تنبيهات تحتاج مراجعة</h2>${alerts}</div>
 
-  <!-- ══ القسم الثاني: حالات الطلاب (4 كروت ثابتة + جدول تفصيلي) ══ -->
-  <div class="section">
-    <div class="section-title">🏷️ القسم الثاني — توزيع الطلاب حسب الحالة الدراسية</div>
-    <div class="section-body">
-      <div style="margin-bottom:11px;padding:9px 13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px;color:#475569;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-        📌 <strong>دليل الفئات:</strong> الجدد ملتحقون لأول مرة · الناجحون انتقلوا من العام الماضي · الراسبون يُعيدون نفس المرحلة · الخريجون أتموا آخر مرحلة.
-      </div>
-      <div class="nyr-status-flex">${statusCards}</div>
-      ${prevYearBlock}
-      ${detailedStatusTable}
-    </div>
-  </div>
-
-  <!-- ══ القسم الثالث: توزيع الطلاب حسب المرحلة ══ -->
-  <div class="section">
-    <div class="section-title">📋 القسم الثالث — توزيع الطلاب حسب المرحلة الدراسية</div>
-    <div class="section-body" style="padding:0">
-      <table>
-        <thead>
-          <tr>
-            <th>المرحلة</th>
-            <th style="text-align:center">الإجمالي</th>
-            <th style="text-align:center">ذكور</th>
-            <th style="text-align:center">إناث</th>
-            <th style="text-align:center">النسبة</th>
-            <th style="text-align:center">المدرسون</th>
-            <th style="text-align:center">طالب/مدرس</th>
-            <th>المدرسون المسندون</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${groupedStageRows || '<tr><td colspan="8" style="text-align:center;color:#9ca3af;padding:20px">لا يوجد طلاب مسجلون</td></tr>'}
-        </tbody>
-        <tfoot>
-          <tr style="background:#0d2645;color:#fff;font-weight:900;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-            <td style="padding:8px 10px;border:1px solid #0d2645">الإجمالي الكلي</td>
-            <td style="padding:8px 10px;border:1px solid #0d2645;text-align:center">${total}</td>
-            <td style="padding:8px 10px;border:1px solid #0d2645;text-align:center">${male}</td>
-            <td style="padding:8px 10px;border:1px solid #0d2645;text-align:center">${female}</td>
-            <td style="padding:8px 10px;border:1px solid #0d2645;text-align:center">100%</td>
-            <td style="padding:8px 10px;border:1px solid #0d2645;text-align:center" colspan="3"></td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  </div>
-
-  <!-- ══ القسم الرابع: ملخص الأقسام ══ -->
-  ${divSummary.length > 0 ? `
-  <div class="section">
-    <div class="section-title">🏗️ القسم الرابع — ملخص الأقسام الدراسية</div>
-    <div class="section-body">
-      <div style="display:grid;grid-template-columns:repeat(${Math.min(divSummary.length,4)},1fr);gap:10px">
-        ${divSummary.map(d => `
-        <div style="background:${d.bg};border:2px solid ${d.border};border-radius:12px;padding:12px 10px;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-          <div style="font-size:12.5px;font-weight:900;color:${d.color};margin-bottom:7px">${d.label}</div>
-          <div style="font-size:26px;font-weight:900;color:${d.color}">${d.dTotal}</div>
-          <div style="font-size:10px;color:#6b7280;margin-top:2px">طالب (${d.dPct}%)</div>
-          <div style="margin-top:7px;display:flex;justify-content:center;gap:10px;font-size:10.5px">
-            <span style="color:#1e40af">👦 ${d.dMale}</span>
-            <span style="color:#9d174d">👧 ${d.dFemale}</span>
-          </div>
-          <div style="margin-top:5px;font-size:10px;color:#6b7280">${d.dStages.length} مرحلة</div>
-        </div>`).join('')}
-      </div>
-    </div>
-  </div>` : ''}
-
-  <!-- ══ القسم الخامس: تحليل التغطية التدريسية ══ -->
-  <div class="section">
-    <div class="section-title">🎯 القسم الخامس — تحليل التغطية التدريسية</div>
-    <div class="section-body">
-      <div style="margin-bottom:11px;padding:9px 13px;background:${parseFloat(coverageRate)===100?'#f0fdf4':'#fffbeb'};border:1.5px solid ${parseFloat(coverageRate)===100?'#86efac':'#fde68a'};border-radius:9px;display:flex;align-items:center;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-        <span style="font-size:12px;font-weight:700;color:${parseFloat(coverageRate)===100?'#166534':'#92400e'}">
-          ${parseFloat(coverageRate)===100?'✅':'⚠️'} نسبة تغطية المراحل بمدرسين
-        </span>
-        <span style="font-size:19px;font-weight:900;color:${parseFloat(coverageRate)===100?'#166534':'#d97706'}">${coverageRate}%</span>
-      </div>
-      <div class="coverage-grid">
-        <div class="coverage-box" style="background:#f0fdf4;border:1.5px solid #86efac;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-          <div class="coverage-label" style="color:#166534">✅ مراحل بها مدرسون (${stagesWithTeachers.length})</div>
-          ${stagesWithTeachers.length ? stagesWithTeachers.map(sd =>
-            `<div class="coverage-item">
-              <span style="font-weight:700">${sd.stage}</span>
-              <span style="color:#166534;font-size:10.5px">${sd.stTeachers.length} مدرس — ${sd.teacherLoad} ط/م</span>
-            </div>`).join('') : '<div style="font-size:11px;color:#9ca3af">لا توجد</div>'}
-        </div>
-        <div class="coverage-box" style="background:${stagesWithoutTeachers.length?'#fff5f5':'#f9fafb'};border:1.5px solid ${stagesWithoutTeachers.length?'#fca5a5':'#e5e7eb'};-webkit-print-color-adjust:exact;print-color-adjust:exact">
-          <div class="coverage-label" style="color:${stagesWithoutTeachers.length?'#991b1b':'#6b7280'}">${stagesWithoutTeachers.length?'⚠️':'✅'} مراحل بدون مدرس (${stagesWithoutTeachers.length})</div>
-          ${stagesWithoutTeachers.length ? stagesWithoutTeachers.map(sd =>
-            `<div class="coverage-item">
-              <span style="font-weight:700;color:#991b1b">${sd.stage}</span>
-              <span style="color:#dc2626;font-size:10.5px">${sd.count} طالب غير مكفول</span>
-            </div>`).join('') : '<div style="font-size:11px;color:#166534">✅ جميع المراحل مغطاة</div>'}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ══ القسم السادس: قائمة المدرسين ══ -->
-  ${teachers.length ? `
-  <div class="section">
-    <div class="section-title">👨‍🏫 القسم السادس — قائمة المدرسين المسجلين (${teachers.length})</div>
-    <div class="section-body" style="padding:0">
-      <table>
-        <thead>
-          <tr>
-            <th style="text-align:center;width:32px">#</th>
-            <th>اسم المدرس</th>
-            <th style="text-align:center">عدد المراحل</th>
-            <th>المراحل المسندة</th>
-            <th>المواد</th>
-            <th style="text-align:center">إجمالي الطلاب</th>
-            <th style="text-align:center">تاريخ التسجيل</th>
-          </tr>
-        </thead>
-        <tbody>${teacherRows}</tbody>
-        <tfoot>
-          <tr style="background:#0d2645;color:#fff;font-weight:900;-webkit-print-color-adjust:exact;print-color-adjust:exact">
-            <td colspan="2" style="padding:7px 10px;border:1px solid #0d2645">إجمالي المدرسين: ${teachers.length}</td>
-            <td colspan="5" style="padding:7px 10px;border:1px solid #0d2645;font-size:11px;font-weight:400">
-              متوسط: ${avgPerTeacher} طالب/مدرس · مغطاة: ${stagesWithTeachers.length}/${activeStages.length}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  </div>` : `
-  <div class="section">
-    <div class="section-title">👨‍🏫 القسم السادس — المدرسون</div>
-    <div class="section-body" style="text-align:center;padding:24px;color:#9ca3af">لا يوجد مدرسون مسجلون بعد</div>
-  </div>`}
-
-  <!-- ══ القسم السابع: الملاحظات والتوصيات ══ -->
-  <div class="section">
-    <div class="section-title">📝 القسم السابع — الملاحظات والتوصيات</div>
-    <div class="section-body">
-      <div class="notes-list">
-        ${notes.map(n => {
-          const isWarning = n.startsWith('⚠️');
-          const isInfo    = n.startsWith('📌') || n.startsWith('📊');
-          const bg     = isWarning ? '#fff5f5' : isInfo ? '#fffbeb' : '#f0fdf4';
-          const border = isWarning ? '#fca5a5' : isInfo ? '#fde68a' : '#86efac';
-          return `<div class="note-item" style="background:${bg};border:1.5px solid ${border};-webkit-print-color-adjust:exact;print-color-adjust:exact">${n}</div>`;
-        }).join('')}
-      </div>
-    </div>
-  </div>
-
-  <!-- ══ التوقيعات والختم ══ -->
-  <div class="footer-sigs">
-    <div class="sig-box"><div class="sig-line"></div><div class="sig-lbl">توقيع مدير المدرسة</div></div>
-    <div class="sig-box"><div class="sig-line"></div><div class="sig-lbl">توقيع مراقب المدرسة</div></div>
-    <div class="sig-box"><div class="sig-line"></div><div class="sig-lbl">الختم الرسمي</div></div>
-  </div>
-  <div class="print-note">📅 تاريخ الطباعة: ${now} &nbsp;|&nbsp; 🖨️ تصميم وتطوير: ابانوب فايز &nbsp;|&nbsp; مدرسة البابا شنودة — نظام الإدارة</div>
-
+  <div class="sigs"><div><i></i><span>مدير المدرسة</span></div><div><i></i><span>مراقب المدرسة</span></div><div><i></i><span>الختم الرسمي</span></div></div>
+  <div class="foot">تاريخ الطباعة: ${now} &nbsp;|&nbsp; تصميم وتطوير: ابانوب فايز</div>
 </div></body></html>`;
 
             setPrint(html, `تقرير_بدء_العام_${year.replace(/\//g, '-')}`);
@@ -29794,339 +29395,122 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             let prevDB;
             try { prevDB = typeof raw === 'string' ? JSON.parse(raw) : raw; }
             catch (e) { showToast('⚠️ بيانات العام السابق تالفة'); _closeW(); return; }
-
-            const prev = (prevDB.students || []);
-            const curr = (DB.students || []);
-            const currYear = DB.schoolYear || '—';
-
-            const prevById = new Map(prev.map(s => [String(s.id), s]));
-            const currById = new Map(curr.map(s => [String(s.id), s]));
-            const prevByNameStage = new Map(prev.map(s => [`${(s.name || '').trim()}|${s.stage || ''}`, s]));
-            const currByName = new Map(curr.map(s => [(s.name || '').trim(), s]));
-
-            const stageIdx = (st) => STAGES.indexOf(st);
-            const isPromoted = (oldSt, newSt) => stageIdx(newSt) > stageIdx(oldSt);
-
-            const continuing = [], promoted = [], repeating = [], graduates = [], transferredOut = [], withdrawn = [], newcomers = [], transferredIn = [];
-
-            for (const ps of prev) {
-                const cs = currById.get(String(ps.id)) || currByName.get((ps.name || '').trim());
-                if (cs) {
-                    if (isPromoted(ps.stage, cs.stage)) promoted.push({ prev: ps, curr: cs });
-                    else if (ps.stage === cs.stage) repeating.push({ prev: ps, curr: cs });
-                    else continuing.push({ prev: ps, curr: cs });
-                } else {
-                    const st = (ps.status || '').trim();
-                    if (st === 'خريج' || (stageIdx(ps.stage) === STAGES.length - 1 && stageIdx(ps.stage) >= 0)) graduates.push(ps);
-                    else if (st === 'منتقل' || st.indexOf('مدرسة') >= 0) transferredOut.push(ps);
-                    else withdrawn.push(ps);
-                }
-            }
-            for (const cs of curr) {
-                if (prevById.has(String(cs.id))) continue;
-                if (prevByNameStage.has(`${(cs.name || '').trim()}|${cs.stage}`)) continue;
-                // existed under different stage? if same name found in prev → it's promoted/repeating already handled
-                const sameName = prev.find(p => (p.name || '').trim() === (cs.name || '').trim());
-                if (sameName) continue;
-                const st = (cs.status || '').trim();
-                if (st === 'جديد' || stageIdx(cs.stage) <= 1) newcomers.push(cs);
-                else transferredIn.push(cs);
-            }
-
-            const stagePrev = {}, stageCurr = {};
-            STAGES.forEach(s => { stagePrev[s] = 0; stageCurr[s] = 0; });
-            prev.forEach(s => { if (stagePrev[s.stage] !== undefined) stagePrev[s.stage]++; });
-            curr.forEach(s => { if (stageCurr[s.stage] !== undefined) stageCurr[s.stage]++; });
-
-            const stageBreakdown = STAGES.map(st => {
-                const p = stagePrev[st], c = stageCurr[st];
-                const grad = graduates.filter(s => s.stage === st).length;
-                const promoTo = promoted.filter(x => x.curr.stage === st).length;
-                const newc = newcomers.filter(s => s.stage === st).length;
-                const transIn = transferredIn.filter(s => s.stage === st).length;
-                const transOut = transferredOut.filter(s => s.stage === st).length;
-                const wd = withdrawn.filter(s => s.stage === st).length;
-                const rep = repeating.filter(x => x.curr.stage === st).length;
-                const diff = c - p;
-                const pct = p ? ((diff / p) * 100) : (c ? 100 : 0);
-                return { stage: st, prev: p, curr: c, diff, pct, grad, promoTo, newc, transIn, transOut, wd, rep };
-            });
-
-            const genderPrev = { male: prev.filter(s => s.gender === 'ذكر').length, female: prev.filter(s => s.gender === 'أنثى').length };
-            const genderCurr = { male: curr.filter(s => s.gender === 'ذكر').length, female: curr.filter(s => s.gender === 'أنثى').length };
-
-            const PHASES = [
-                { name: 'مرحلة الحضانة', icon: '🌱', color: '#5b21b6', stages: ['حضانة'] },
-                { name: 'المرحلة الابتدائية', icon: '📖', color: '#1e40af', stages: ['أول ابتدائي', 'ثاني ابتدائي', 'ثالث ابتدائي', 'رابع ابتدائي', 'خامس ابتدائي', 'سادس ابتدائي'] },
-                { name: 'المرحلة الإعدادية', icon: '📚', color: '#065f46', stages: ['أول إعدادي', 'ثاني إعدادي', 'ثالث إعدادي'] },
-                { name: 'المرحلة الثانوية', icon: '🎓', color: '#7f1d1d', stages: ['أول ثانوي', 'ثاني ثانوي', 'ثالث ثانوي'] }
-            ];
-
-            const sortedByDiff = [...stageBreakdown].filter(s => s.prev + s.curr > 0).sort((a, b) => b.diff - a.diff);
-            const topGainers = sortedByDiff.slice(0, 3).filter(s => s.diff > 0);
-            const topLosers = [...sortedByDiff].reverse().slice(0, 3).filter(s => s.diff < 0);
-
-            const alerts = [];
-            stageBreakdown.forEach(s => {
-                if (s.prev >= 5 && s.pct <= -30) alerts.push(`⚠️ صف "${s.stage}" انخفض ${Math.abs(s.pct).toFixed(0)}% — راجع أسباب التسرب`);
-                if (s.prev >= 3 && s.pct >= 50) alerts.push(`📌 صف "${s.stage}" زاد ${s.pct.toFixed(0)}% — قد يحتاج فصلًا/مدرّسًا إضافيًا`);
-            });
-            PHASES.forEach(ph => {
-                const phaseNewc = newcomers.filter(s => ph.stages.includes(s.stage)).length;
-                const phaseCurr = curr.filter(s => ph.stages.includes(s.stage)).length;
-                if (phaseCurr > 0 && phaseNewc === 0 && ph.name !== 'المرحلة الثانوية') alerts.push(`⚠️ "${ph.name}" بدون أي مستجدين — غياب التغذية الجديدة`);
-            });
-            const totalIn = newcomers.length + transferredIn.length;
-            const totalOut = graduates.length + transferredOut.length + withdrawn.length;
-            if (totalOut > totalIn && prev.length > 0) alerts.push(`📉 المغادرون (${totalOut}) أكبر من المنضمين (${totalIn}) — المدرسة في انكماش`);
-            if (curr.length > prev.length * 1.2 && prev.length > 0) alerts.push(`📈 نمو إجمالي ${(((curr.length - prev.length) / prev.length) * 100).toFixed(0)}% — استعد لزيادة الموارد`);
-            if (!alerts.length) alerts.push('✅ لا توجد تنبيهات حرجة — التوزيع متوازن');
-
-            const netDiff = curr.length - prev.length;
-            const netPct = prev.length ? (netDiff / prev.length * 100) : 0;
-            const totalGrad = graduates.length;
-            const filledByNew = newcomers.length + transferredIn.length;
-
-            const today = new Date().toLocaleDateString('ar-EG');
-            const logoSrc = (typeof LOGO_B64 !== 'undefined' && LOGO_B64) ? LOGO_B64 : '';
-
-            const kpi = (icon, label, value, color, sub) => `
-                <div class="kpi">
-                    <div class="kpi-icon" style="background:${color}22;color:${color}">${icon}</div>
-                    <div class="kpi-body">
-                        <div class="kpi-label">${label}</div>
-                        <div class="kpi-value" style="color:${color}">${value}</div>
-                        ${sub ? `<div class="kpi-sub">${sub}</div>` : ''}
-                    </div>
-                </div>`;
-
             if (!w) { showToast('⚠️ المتصفح منع النافذة المنبثقة — اسمح بالنوافذ المنبثقة لهذا الموقع (أيقونة في شريط العنوان) ثم أعد المحاولة'); return; }
 
+            const currYear = DB.schoolYear || '—';
+            const today = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+            const prev = (prevDB.students || []).filter(s => !isGraduate(s));
+            const curAll = DB.students || [];
+            const curr = curAll.filter(s => !isGraduate(s));
+            const sIdx = st => STAGES.indexOf(st);
+
+            // ── تصنيف كل طالب من العام السابق: مرّقى / معيد / خريج / غير مقيد ──
+            const curById = new Map(curAll.map(s => [String(s.id), s]));
+            const curByName = new Map(curAll.map(s => [_rpNorm(s.name), s]));
+            const matched = new Set();
+            const promoted = [], repeating = [], movedDown = [], graduated = [], left = [];
+            prev.forEach(ps => {
+                const cs = curById.get(String(ps.id)) || curByName.get(_rpNorm(ps.name));
+                if (!cs) { left.push(ps); return; }
+                matched.add(cs);
+                if (isGraduate(cs)) { graduated.push({ p: ps, c: cs }); return; }
+                const a = sIdx(ps.stage), b = sIdx(cs.stage);
+                if (a >= 0 && b > a) promoted.push({ p: ps, c: cs });
+                else if (ps.stage === cs.stage) repeating.push({ p: ps, c: cs });
+                else movedDown.push({ p: ps, c: cs });
+            });
+            const newcomers = curr.filter(cs => !matched.has(cs));
+            const balanced = curr.length === promoted.length + repeating.length + movedDown.length + newcomers.length;
+
+            const cnt = (arr, g) => arr.filter(s => s.gender === g).length;
+            const pc = (n, d) => d ? (n / d * 100).toFixed(1) + '%' : '—';
+            const dlt = n => n > 0 ? `<span class="up">+${n}</span>` : n < 0 ? `<span class="down">${n}</span>` : '<span class="mut">0</span>';
+            const dash = n => n ? n : '<span class="mut">—</span>';
+
+            // ── ١) المؤشرات ──
+            const prevStages = STAGES.filter(st => prev.some(s => s.stage === st));
+            const curStages = STAGES.filter(st => curr.some(s => s.stage === st));
+            const dpct = (a, b) => { if (!a) return '<span class="mut">—</span>'; const v = (b - a) / a * 100; return `<span class="${v > 0 ? 'up' : v < 0 ? 'down' : 'mut'}">${v > 0 ? '+' : ''}${v.toFixed(1)}%</span>`; };
+            const kRow = (label, a, b) => `<tr><td class="r" style="font-weight:700">${label}</td><td>${a}</td><td style="font-weight:900">${b}</td><td>${dlt(b - a)}</td><td>${dpct(a, b)}</td></tr>`;
+            const kpiTable = kRow('إجمالي الطلاب النشطين', prev.length, curr.length)
+                + kRow('ذكور', cnt(prev, 'ذكر'), cnt(curr, 'ذكر'))
+                + kRow('إناث', cnt(prev, 'أنثى'), cnt(curr, 'أنثى'))
+                + kRow('المراحل النشطة', prevStages.length, curStages.length);
+
+            // ── ٢) حركة الطلاب ──
+            const fRow = (label, n, cls) => `<tr><td class="r" style="font-weight:700">${label}</td><td style="font-weight:900" class="${cls || ''}">${n}</td><td>${pc(n, prev.length)}</td></tr>`;
+            const flowTable = fRow('طلاب العام السابق', prev.length)
+                + fRow('⬆️ ترقّوا لمرحلة أعلى', promoted.length, 'ok')
+                + fRow('🔁 أعادوا نفس المرحلة', repeating.length, repeating.length ? 'bad' : '')
+                + fRow('🎓 تخرّجوا', graduated.length)
+                + fRow('🚪 غير مقيدين هذا العام (منسحبون / منقولون)', left.length, left.length ? 'bad' : '')
+                + (movedDown.length ? fRow('↘️ انتقلوا لمرحلة أدنى', movedDown.length, 'bad') : '')
+                + `<tr class="tot"><td class="r">🆕 طلاب جدد (لم يكونوا في العام السابق)</td><td>${newcomers.length}</td><td class="mut">—</td></tr>`
+                + `<tr class="tot"><td class="r">إجمالي الطلاب النشطين هذا العام</td><td>${curr.length}</td><td class="mut">—</td></tr>`;
+
+            // ── ٣) حسب المرحلة ──
+            const allSt = STAGES.filter(st => prev.some(s => s.stage === st) || curr.some(s => s.stage === st));
+            let T = { p: 0, c: 0, pr: 0, re: 0, nw: 0, out: 0 };
+            const stRows = allSt.map(st => {
+                const p = prev.filter(s => s.stage === st).length, c = curr.filter(s => s.stage === st).length;
+                const pr = promoted.filter(x => x.c.stage === st).length;
+                const re = repeating.filter(x => x.c.stage === st).length;
+                const nw = newcomers.filter(s => s.stage === st).length;
+                const out = graduated.filter(x => x.p.stage === st).length + left.filter(s => s.stage === st).length;
+                T.p += p; T.c += c; T.pr += pr; T.re += re; T.nw += nw; T.out += out;
+                return `<tr><td class="r" style="font-weight:800">${_rpEsc(st)}</td><td>${p}</td><td style="font-weight:900">${c}</td><td>${dlt(c - p)}</td><td>${dash(pr)}</td><td>${dash(re)}</td><td>${dash(nw)}</td><td>${dash(out)}</td></tr>`;
+            }).join('');
+            const stTot = `<tr class="tot"><td class="r">الإجمالي</td><td>${T.p}</td><td>${T.c}</td><td>${dlt(T.c - T.p)}</td><td>${T.pr}</td><td>${T.re}</td><td>${T.nw}</td><td>${T.out}</td></tr>`;
+
+            // ── ٤) قوائم تحتاج متابعة (أسماء) ──
+            const nameTable = (title, rows, cols) => rows.length ? `<div class="sec"><h2>${title} (${rows.length})</h2><table><thead><tr><th style="width:34px">#</th><th class="r">الاسم</th><th class="r">${cols}</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="r" style="font-weight:700">${_rpEsc(r[0])}</td><td class="r">${_rpEsc(r[1])}</td></tr>`).join('')}</tbody></table></div>` : '';
+            const repList = nameTable('🔁 المعيدون', repeating.map(x => [x.c.name, x.c.stage]), 'المرحلة');
+            const leftList = nameTable('🚪 غير مقيدين هذا العام', left.map(s => [s.name, s.stage]), 'كان في مرحلة');
+
+            // ── ٥) تنبيهات ──
+            const al = [];
+            if (prevYear === currYear) al.push('العام السابق المختار هو نفس العام الحالي — اختر عاماً مؤرشفاً آخر لتكون المقارنة صحيحة.');
+            if (!balanced) al.push('تعذّرت تسوية الأعداد بدقة (غالباً وجود أسماء مكررة) — راجع قوائم الطلاب قبل الاعتماد على الأرقام.');
+            allSt.forEach(st => {
+                const p = prev.filter(s => s.stage === st).length, c = curr.filter(s => s.stage === st).length;
+                if (p >= 5 && (p - c) / p >= 0.25) al.push(`انخفاض كبير في «${_rpEsc(st)}»: من ${p} إلى ${c} (${pc(p - c, p)}).`);
+                if (p > 0 && c === 0) al.push(`مرحلة «${_rpEsc(st)}» بلا طلاب هذا العام بعد أن كان بها ${p}.`);
+            });
+            if (left.length && prev.length && left.length / prev.length >= 0.1) al.push(`نسبة غير المقيدين مرتفعة: ${left.length} من ${prev.length} (${pc(left.length, prev.length)}).`);
+            if (repeating.length && prev.length && repeating.length / prev.length >= 0.1) al.push(`نسبة المعيدين مرتفعة: ${repeating.length} من ${prev.length} (${pc(repeating.length, prev.length)}).`);
+            const alerts = al.length ? al.map(t => `<div class="alert w">⚠️ ${t}</div>`).join('') : '<div class="alert g">✅ لا توجد تنبيهات — الأرقام متسقة والتسوية مطابقة.</div>';
+
             const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
-<title>🚀 الاستعداد للعام الدراسي ${currYear}</title>
-<style>
-@page { size: A4; margin: 11mm; }
-* { box-sizing: border-box; font-family: 'Cairo','Segoe UI',Tahoma,sans-serif; }
-body { margin:0; color:#1f2937; background:#fff; font-size:12px; line-height:1.55; }
-.wrap { max-width: 190mm; margin: 0 auto; padding: 8px 0 24px; }
-.hdr { background: linear-gradient(135deg,#0d2645 0%,#1e40af 100%); color:#fff; border-radius:14px; padding:18px 22px; display:flex; gap:16px; align-items:center; margin-bottom:14px; }
-.hdr img { width:64px; height:64px; border-radius:50%; background:#fff; padding:4px; object-fit:contain; }
-.hdr h1 { margin:0 0 4px; font-size:22px; }
-.hdr .sub { font-size:12.5px; opacity:.92; }
-.hdr .yrs { background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.32); padding:6px 14px; border-radius:30px; margin-top:8px; display:inline-block; font-weight:700; font-size:13px; }
-.hdr .meta { text-align:left; font-size:11px; opacity:.88; margin-right:auto; }
-.section { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:14px 16px; margin-bottom:12px; page-break-inside: avoid; }
-.section h2 { margin:0 0 12px; font-size:15px; color:#0d2645; border-right:4px solid #15803d; padding-right:10px; display:flex; align-items:center; gap:8px; }
-.kpi-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
-.kpi { display:flex; gap:10px; align-items:center; background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:9px 11px; }
-.kpi-icon { width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
-.kpi-label { font-size:10.5px; color:#6b7280; font-weight:600; }
-.kpi-value { font-size:20px; font-weight:800; line-height:1.1; }
-.kpi-sub { font-size:9.5px; color:#9ca3af; margin-top:2px; }
-table { width:100%; border-collapse:collapse; font-size:11px; }
-th,td { padding:6px 5px; text-align:center; border:1px solid #e5e7eb; }
-th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
-.phase-row td { background:#eff6ff; font-weight:800; color:#1e40af; }
-.total-row td { background:#0d2645; color:#fff; font-weight:800; }
-.pos { color:#15803d; font-weight:700; }
-.neg { color:#b91c1c; font-weight:700; }
-.neu { color:#6b7280; }
-.bar { display:inline-block; height:13px; background:linear-gradient(90deg,#3b82f6,#1e40af); border-radius:4px; vertical-align:middle; }
-.bar.f { background:linear-gradient(90deg,#ec4899,#be185d); }
-.alert-box { background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; padding:9px 14px; margin-bottom:6px; font-size:12px; color:#78350f; }
-.alert-box.ok { background:#f0fdf4; border-color:#22c55e; color:#14532d; }
-.alert-box.bad { background:#fef2f2; border-color:#ef4444; color:#7f1d1d; }
-.top-grid { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
-.top-card { border:1.5px solid #e5e7eb; border-radius:10px; padding:10px 12px; }
-.top-card.up { border-color:#86efac; background:#f0fdf4; }
-.top-card.down { border-color:#fca5a5; background:#fef2f2; }
-.top-card h3 { margin:0 0 8px; font-size:13px; }
-.top-card ul { margin:0; padding-right:18px; }
-.top-card li { margin-bottom:4px; font-size:11.5px; }
-.impact-grid { display:grid; grid-template-columns: repeat(2,1fr); gap:10px; }
-.impact { padding:14px; border-radius:10px; text-align:center; }
-.impact.a { background:#fee2e2; color:#7f1d1d; }
-.impact.b { background:#dcfce7; color:#14532d; }
-.impact .v { font-size:30px; font-weight:800; line-height:1; }
-.impact .l { font-size:11.5px; margin-top:6px; font-weight:600; }
-.sig { margin-top:24px; display:grid; grid-template-columns: repeat(3,1fr); gap:18px; }
-.sig div { border-top:2px solid #1f2937; padding-top:6px; text-align:center; font-size:11.5px; color:#4b5563; font-weight:700; }
-.names-cell { font-size:10.5px; color:#374151; text-align:right; line-height:1.7; }
-.ctrl { position:fixed; top:10px; left:10px; z-index:9999; display:flex; gap:8px; }
-.ctrl button { padding:9px 16px; border:0; border-radius:8px; font-family:'Cairo',sans-serif; font-weight:700; font-size:12.5px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.15); }
-.ctrl .p { background:#15803d; color:#fff; }
-.ctrl .c { background:#e5e7eb; color:#1f2937; }
-@media print { .ctrl { display:none !important; } body { font-size:10.5px; } .section { page-break-inside: avoid; box-shadow:none; } }
-</style></head><body>
-<div class="ctrl">
-    <button class="p" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
-    <button class="c" onclick="window.close()">✖ إغلاق</button>
-</div>
-<div class="wrap">
-    <div class="hdr">
-        ${logoSrc ? `<img src="${logoSrc}" alt="">` : ''}
-        <div>
-            <h1>🚀 الاستعداد للعام الدراسي الجديد</h1>
-            <div class="sub">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس — للألحان والطقس والقبطي</div>
-            <div class="yrs">📅 مقارنة ${prevYear} ⟸ ${currYear}</div>
-        </div>
-        <div class="meta">تاريخ الإصدار<br><strong>${today}</strong></div>
-    </div>
+<title>مقارنة ${_rpEsc(prevYear)} بـ ${_rpEsc(currYear)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>${_RP_CSS}</style></head><body><div class="bar"><button onclick="window.print()">🖨️ طباعة</button></div><div class="page-wrap">
+  <div class="hdr">
+    <div class="school">${_rpEsc((DB.settings && DB.settings.schoolShort) || 'مدرسة البابا شنودة والأرشيذياكون حبيب جرجس')}</div>
+    <h1>تقرير المقارنة بين العامين</h1>
+    <div class="badge">${_rpEsc(prevYear)} ← ${_rpEsc(currYear)}</div>
+    <div class="sub">تاريخ الإصدار: ${today}</div>
+  </div>
 
-    <div class="section">
-        <h2>📊 المؤشرات الرئيسية</h2>
-        <div class="kpi-grid">
-            ${kpi('👥', 'إجمالي العام السابق', prev.length, '#6b7280', prevYear)}
-            ${kpi('🎯', 'إجمالي العام الحالي', curr.length, '#0d2645', `${netDiff >= 0 ? '+' : ''}${netDiff} (${netPct >= 0 ? '+' : ''}${netPct.toFixed(1)}%)`)}
-            ${kpi('🔄', 'مستمرون', continuing.length + promoted.length, '#0891b2', 'من العام السابق')}
-            ${kpi('⬆️', 'تمت ترقيتهم', promoted.length, '#059669', 'لصفوف أعلى')}
-            ${kpi('🆕', 'مستجدون', newcomers.length, '#16a34a', 'لأول مرة')}
-            ${kpi('🏫', 'منقولون من مدارس', transferredIn.length, '#0d9488', 'منضمون جدد')}
-            ${kpi('🎓', 'خريجو العام الماضي', graduates.length, '#7c3aed', '')}
-            ${kpi('🚪', 'منتقلون لمدارس أخرى', transferredOut.length, '#ea580c', '')}
-            ${kpi('❌', 'منسحبون / ملغى قيدهم', withdrawn.length, '#dc2626', '')}
-            ${kpi('🔁', 'راسبون / معيدون', repeating.length, '#b45309', '')}
-            ${kpi('👦', 'بنون', genderCurr.male, '#1e40af', `سابق: ${genderPrev.male}`)}
-            ${kpi('👧', 'بنات', genderCurr.female, '#be185d', `سابق: ${genderPrev.female}`)}
-        </div>
-    </div>
+  <div class="sec"><h2>١ — المؤشرات الرئيسية</h2>
+    <table><thead><tr><th class="r">المؤشر</th><th>${_rpEsc(prevYear)}</th><th>${_rpEsc(currYear)}</th><th>الفرق</th><th>النسبة</th></tr></thead><tbody>${kpiTable}</tbody></table>
+  </div>
 
-    <div class="section">
-        <h2>📋 مقارنة تفصيلية صف-بصف</h2>
-        <table>
-            <thead><tr>
-                <th style="text-align:right">الصف / المرحلة</th><th>${prevYear}</th><th>${currYear}</th><th>الفرق</th><th>التغير %</th>
-                <th>🎓</th><th>⬆️</th><th>🆕</th><th>🏫</th><th>🚪</th><th>❌</th><th>🔁</th>
-            </tr></thead>
-            <tbody>
-            ${PHASES.map(ph => {
-                const rows = stageBreakdown.filter(b => ph.stages.includes(b.stage));
-                const pSum = rows.reduce((a, b) => a + b.prev, 0);
-                const cSum = rows.reduce((a, b) => a + b.curr, 0);
-                const dSum = cSum - pSum;
-                const pctSum = pSum ? (dSum / pSum * 100) : 0;
-                const sc = (k) => rows.reduce((a, b) => a + b[k], 0);
-                const stageRows = rows.map(b => {
-                    const dc = b.diff > 0 ? 'pos' : (b.diff < 0 ? 'neg' : 'neu');
-                    return `<tr>
-                        <td style="text-align:right;font-weight:700">${b.stage}</td>
-                        <td>${b.prev}</td><td>${b.curr}</td>
-                        <td class="${dc}">${b.diff >= 0 ? '+' : ''}${b.diff}</td>
-                        <td class="${dc}">${b.prev ? `${b.pct >= 0 ? '+' : ''}${b.pct.toFixed(1)}%` : '—'}</td>
-                        <td>${b.grad || '—'}</td><td>${b.promoTo || '—'}</td><td>${b.newc || '—'}</td>
-                        <td>${b.transIn || '—'}</td><td>${b.transOut || '—'}</td><td>${b.wd || '—'}</td><td>${b.rep || '—'}</td>
-                    </tr>`;
-                }).join('');
-                const sc2 = dSum > 0 ? 'pos' : (dSum < 0 ? 'neg' : 'neu');
-                return stageRows + `<tr class="phase-row">
-                    <td style="text-align:right">${ph.icon} مجموع ${ph.name}</td>
-                    <td>${pSum}</td><td>${cSum}</td>
-                    <td class="${sc2}">${dSum >= 0 ? '+' : ''}${dSum}</td>
-                    <td class="${sc2}">${pSum ? `${pctSum >= 0 ? '+' : ''}${pctSum.toFixed(1)}%` : '—'}</td>
-                    <td>${sc('grad')}</td><td>${sc('promoTo')}</td><td>${sc('newc')}</td>
-                    <td>${sc('transIn')}</td><td>${sc('transOut')}</td><td>${sc('wd')}</td><td>${sc('rep')}</td>
-                </tr>`;
-            }).join('')}
-            <tr class="total-row">
-                <td style="text-align:right">🏫 الإجمالي العام</td>
-                <td>${prev.length}</td><td>${curr.length}</td>
-                <td>${netDiff >= 0 ? '+' : ''}${netDiff}</td>
-                <td>${prev.length ? `${netPct >= 0 ? '+' : ''}${netPct.toFixed(1)}%` : '—'}</td>
-                <td>${graduates.length}</td><td>${promoted.length}</td><td>${newcomers.length}</td>
-                <td>${transferredIn.length}</td><td>${transferredOut.length}</td><td>${withdrawn.length}</td><td>${repeating.length}</td>
-            </tr>
-            </tbody>
-        </table>
-        <div style="margin-top:8px;font-size:10px;color:#6b7280;text-align:center">🎓 خريج · ⬆️ ترقية إليه · 🆕 مستجد · 🏫 منقول من مدرسة · 🚪 منتقل خارج · ❌ منسحب · 🔁 معيد</div>
-    </div>
+  <div class="sec"><h2>٢ — ماذا حدث لطلاب العام السابق؟</h2>
+    <table><thead><tr><th class="r">البند</th><th>العدد</th><th>من العام السابق</th></tr></thead><tbody>${flowTable}</tbody></table>
+    <div class="alert ${balanced ? 'g' : 'w'}" style="margin-top:0;border-radius:0 0 7px 7px">${balanced ? '✓ التسوية مطابقة: الترقية + المعيدون + الجدد = إجمالي هذا العام.' : '⚠️ التسوية غير مطابقة — راجع التنبيهات.'}</div>
+  </div>
 
-    <div class="section">
-        <h2>👥 توزيع الطلاب حسب النوع</h2>
-        <table>
-            <thead><tr><th>النوع</th><th>${prevYear}</th><th>${currYear}</th><th>الفرق</th><th>النسبة من الإجمالي</th><th>التمثيل البصري</th></tr></thead>
-            <tbody>
-                <tr><td style="text-align:right;font-weight:700">👦 بنون</td><td>${genderPrev.male}</td><td>${genderCurr.male}</td>
-                    <td class="${(genderCurr.male - genderPrev.male) >= 0 ? 'pos' : 'neg'}">${(genderCurr.male - genderPrev.male) >= 0 ? '+' : ''}${genderCurr.male - genderPrev.male}</td>
-                    <td>${curr.length ? ((genderCurr.male / curr.length) * 100).toFixed(1) : 0}%</td>
-                    <td style="text-align:right"><span class="bar" style="width:${Math.min(180, (genderCurr.male / Math.max(curr.length, 1)) * 200)}px"></span></td></tr>
-                <tr><td style="text-align:right;font-weight:700">👧 بنات</td><td>${genderPrev.female}</td><td>${genderCurr.female}</td>
-                    <td class="${(genderCurr.female - genderPrev.female) >= 0 ? 'pos' : 'neg'}">${(genderCurr.female - genderPrev.female) >= 0 ? '+' : ''}${genderCurr.female - genderPrev.female}</td>
-                    <td>${curr.length ? ((genderCurr.female / curr.length) * 100).toFixed(1) : 0}%</td>
-                    <td style="text-align:right"><span class="bar f" style="width:${Math.min(180, (genderCurr.female / Math.max(curr.length, 1)) * 200)}px"></span></td></tr>
-            </tbody>
-        </table>
-    </div>
+  <div class="sec"><h2>٣ — المقارنة حسب المرحلة</h2>
+    <table><thead><tr><th class="r">المرحلة</th><th>العام السابق</th><th>هذا العام</th><th>الفرق</th><th>ترقية إليها</th><th>معيدون</th><th>جدد</th><th>خرّجوا / غادروا</th></tr></thead><tbody>${stRows}${stTot}</tbody></table>
+  </div>
 
-    <div class="section">
-        <h2>🏛️ توزيع الطلاب حسب المرحلة الدراسية</h2>
-        <table>
-            <thead><tr><th>المرحلة</th><th>${prevYear}</th><th>${currYear}</th><th>النسبة من الإجمالي</th><th>نسبة النمو</th><th>التمثيل</th></tr></thead>
-            <tbody>
-            ${PHASES.map(ph => {
-                const p = ph.stages.reduce((a, s) => a + (stagePrev[s] || 0), 0);
-                const c = ph.stages.reduce((a, s) => a + (stageCurr[s] || 0), 0);
-                const pctOfTotal = curr.length ? (c / curr.length * 100) : 0;
-                const growth = p ? ((c - p) / p * 100) : (c ? 100 : 0);
-                const cls = (c - p) >= 0 ? 'pos' : 'neg';
-                return `<tr><td style="text-align:right;font-weight:700;color:${ph.color}">${ph.icon} ${ph.name}</td>
-                    <td>${p}</td><td>${c}</td>
-                    <td>${pctOfTotal.toFixed(1)}%</td>
-                    <td class="${cls}">${p ? `${(c - p) >= 0 ? '+' : ''}${growth.toFixed(1)}%` : (c ? 'جديدة' : '—')}</td>
-                    <td style="text-align:right"><span class="bar" style="width:${Math.min(180, pctOfTotal * 2)}px;background:${ph.color}"></span></td></tr>`;
-            }).join('')}
-            </tbody>
-        </table>
-    </div>
+  ${repList}${leftList}
 
-    <div class="section">
-        <h2>🔍 ماذا حدث العام الماضي وأثره على العام الحالي</h2>
-        <div class="impact-grid" style="margin-bottom:14px">
-            <div class="impact a"><div class="v">${totalGrad}</div><div class="l">🎓 مقعد شغر بسبب التخرج</div></div>
-            <div class="impact b"><div class="v">${filledByNew}</div><div class="l">🆕 مقعد شغله طلاب جدد (مستجدون + منقولون)</div></div>
-        </div>
-        <div class="top-grid">
-            <div class="top-card up">
-                <h3>📈 أكبر الصفوف زيادةً</h3>
-                ${topGainers.length ? `<ul>${topGainers.map(g => `<li><strong>${g.stage}</strong>: ${g.prev} → ${g.curr} <span class="pos">(+${g.diff}، +${g.pct.toFixed(1)}%)</span></li>`).join('')}</ul>` : '<div style="color:#6b7280;font-size:11.5px">لا توجد زيادات ملحوظة</div>'}
-            </div>
-            <div class="top-card down">
-                <h3>📉 أكبر الصفوف انخفاضًا</h3>
-                ${topLosers.length ? `<ul>${topLosers.map(g => `<li><strong>${g.stage}</strong>: ${g.prev} → ${g.curr} <span class="neg">(${g.diff}، ${g.pct.toFixed(1)}%)</span></li>`).join('')}</ul>` : '<div style="color:#6b7280;font-size:11.5px">لا توجد انخفاضات ملحوظة</div>'}
-            </div>
-        </div>
-    </div>
+  <div class="sec"><h2>٤ — تنبيهات</h2>${alerts}</div>
 
-    <div class="section">
-        <h2>🔔 تنبيهات مهمة للإدارة قبل بدء الدراسة</h2>
-        ${alerts.map(a => {
-            const cls = a.startsWith('✅') ? 'ok' : ((a.startsWith('⚠️') || a.startsWith('📉')) ? 'bad' : '');
-            return `<div class="alert-box ${cls}">${a}</div>`;
-        }).join('')}
-    </div>
-
-    ${(newcomers.length || graduates.length || withdrawn.length || transferredIn.length || transferredOut.length || repeating.length) ? `
-    <div class="section">
-        <h2>📝 قوائم مرجعية بالأسماء</h2>
-        <table>
-            <thead><tr><th style="width:25%">الفئة</th><th style="width:8%">العدد</th><th>الأسماء</th></tr></thead>
-            <tbody>
-                ${newcomers.length ? `<tr><td style="font-weight:700;color:#16a34a">🆕 المستجدون</td><td>${newcomers.length}</td><td class="names-cell">${newcomers.map(s => `${s.name} <span style="color:#9ca3af">(${s.stage})</span>`).join(' · ')}</td></tr>` : ''}
-                ${transferredIn.length ? `<tr><td style="font-weight:700;color:#0d9488">🏫 منقولون من مدارس</td><td>${transferredIn.length}</td><td class="names-cell">${transferredIn.map(s => `${s.name} <span style="color:#9ca3af">(${s.stage})</span>`).join(' · ')}</td></tr>` : ''}
-                ${graduates.length ? `<tr><td style="font-weight:700;color:#7c3aed">🎓 الخريجون</td><td>${graduates.length}</td><td class="names-cell">${graduates.map(s => `${s.name} <span style="color:#9ca3af">(${s.stage})</span>`).join(' · ')}</td></tr>` : ''}
-                ${transferredOut.length ? `<tr><td style="font-weight:700;color:#ea580c">🚪 منتقلون لمدارس أخرى</td><td>${transferredOut.length}</td><td class="names-cell">${transferredOut.map(s => `${s.name} <span style="color:#9ca3af">(${s.stage})</span>`).join(' · ')}</td></tr>` : ''}
-                ${withdrawn.length ? `<tr><td style="font-weight:700;color:#dc2626">❌ المنسحبون / ملغى قيدهم</td><td>${withdrawn.length}</td><td class="names-cell">${withdrawn.map(s => `${s.name} <span style="color:#9ca3af">(${s.stage})</span>`).join(' · ')}</td></tr>` : ''}
-                ${repeating.length ? `<tr><td style="font-weight:700;color:#b45309">🔁 الراسبون / المعيدون</td><td>${repeating.length}</td><td class="names-cell">${repeating.map(x => `${x.curr.name} <span style="color:#9ca3af">(${x.curr.stage})</span>`).join(' · ')}</td></tr>` : ''}
-            </tbody>
-        </table>
-    </div>` : ''}
-
-    <div class="sig">
-        <div>مدير المدرسة</div>
-        <div>أمين السر</div>
-        <div>تاريخ الإصدار: ${today}</div>
-    </div>
-</div>
-</body></html>`;
+  <div class="sigs"><div><i></i><span>مدير المدرسة</span></div><div><i></i><span>أمين السر</span></div><div><i></i><span>الختم الرسمي</span></div></div>
+  <div class="foot">تاريخ الإصدار: ${today} &nbsp;|&nbsp; تصميم وتطوير: ابانوب فايز</div>
+</div></body></html>`;
             w.document.open();
             w.document.write(html);
             w.document.close();
