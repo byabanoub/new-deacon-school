@@ -15063,8 +15063,8 @@ ${students.join(' | ')}
                 // ابحث عن مدرسين مناسبين
                 const autoTeachers = _findTeachersForSubject(s.name, stage);
                 let teacherBadge;
-                if (s.teacher) {
-                    teacherBadge = `<span style="background:#e8f0ff;color:#1e40af;border:1px solid #93c5fd;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700">👤 ${s.teacher}</span>`;
+                if (_visibleTeacherNames(s.teacher)) {
+                    teacherBadge = `<span style="background:#e8f0ff;color:#1e40af;border:1px solid #93c5fd;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700">👤 ${_visibleTeacherNames(s.teacher)}</span>`;
                 } else if (autoTeachers.length) {
                     const names = autoTeachers.map(t => t.name).join(' / ');
                     teacherBadge = `<span title="مكتشف تلقائياً من المدرسين المسجلين — اضغط تعديل لتأكيد" style="background:#f0fdf4;color:#166534;border:1.5px dashed #86efac;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;cursor:help">🔍 ${names}</span>`;
@@ -17888,7 +17888,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#111;fon
             subjs.forEach(s => {
                 const flds = ['behavior', 'oral', 'attendance', 'written'].filter(f => s[f] > 0);
                 if (flds.length) {
-                    thRow1 += `<th colspan="${flds.length + 1}" style="border-left:2px solid rgba(255,255,255,.25);font-size:11px">${s.name}${s.teacher ? `<span style="font-size:9px;font-weight:700;color:#fde68a;display:block;margin-top:1px">👤 ${s.teacher}</span>` : ''}<span style="font-size:9px;font-weight:400;opacity:.8"> / ${_getSubjMax(s.name, stage)}</span></th>`;
+                    thRow1 += `<th colspan="${flds.length + 1}" style="border-left:2px solid rgba(255,255,255,.25);font-size:11px">${s.name}${_visibleTeacherNames(s.teacher) ? `<span style="font-size:9px;font-weight:700;color:#fde68a;display:block;margin-top:1px">👤 ${_visibleTeacherNames(s.teacher)}</span>` : ''}<span style="font-size:9px;font-weight:400;opacity:.8"> / ${_getSubjMax(s.name, stage)}</span></th>`;
                 }
             });
             thRow1 += `<th rowspan="2" style="min-width:55px;vertical-align:middle;background:#0a1f3a;color:#fff;border-left:2px solid rgba(255,215,0,.4)">المجموع<br><span style="font-size:9px;font-weight:400;color:#fde68a">/ ${max}</span></th>
@@ -17956,14 +17956,14 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#111;fon
   </table>`;
 
             // جدول المدرسين المسؤولين
-            const subjsWithTeachers = subjs.filter(s => s.teacher);
+            const subjsWithTeachers = subjs.filter(s => _visibleTeacherNames(s.teacher));
             if (subjsWithTeachers.length) {
                 html += `<div class="sec-title" style="margin-top:18px">👤 المدرسون المسؤولون عن المواد</div>
     <table class="data-table">
       <thead><tr><th style="text-align:right">المادة</th><th style="text-align:right">المدرس المسؤول</th><th>الدرجة الكاملة</th></tr></thead>
       <tbody>${subjsWithTeachers.map(s => `<tr>
         <td style="font-weight:700;text-align:right">${s.name}</td>
-        <td style="text-align:right;color:#0d5c8a;font-weight:700">👤 ${s.teacher}</td>
+        <td style="text-align:right;color:#0d5c8a;font-weight:700">👤 ${_visibleTeacherNames(s.teacher)}</td>
         <td style="text-align:center">${_getSubjMax(s.name, stage)}</td>
       </tr>`).join('')}</tbody>
     </table>`;
@@ -18083,7 +18083,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
 
             // مجموعات: كل مادة = مجموعة حقول، كل حقل = خانات رقمية
             const groups = subjs.map((s, si) => ({
-                name: s.name, teacher: s.teacher || '', idx: si,
+                name: s.name, teacher: _visibleTeacherNames(s.teacher) || '', idx: si,
                 fields: ['behavior', 'oral', 'attendance', 'written'].filter(f => s[f] > 0).map(f => ({ key: f, label: fldNames[f], max: s[f] }))
             })).filter(g => g.fields.length);
 
@@ -18224,7 +18224,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
         <th rowspan="2" style="text-align:right;width:130px">اسم الطالب</th>
         ${subjs.map(sj => {
                 const sRec = (DB.subjects[stage] || []).find(s => s.name === sj);
-                const tName = sRec && sRec.teacher ? `<div style="font-size:9px;font-weight:700;color:#fde68a;margin-top:2px">👤 ${sRec.teacher}</div>` : '';
+                const tName = sRec && _visibleTeacherNames(sRec.teacher) ? `<div style="font-size:9px;font-weight:700;color:#fde68a;margin-top:2px">👤 ${_visibleTeacherNames(sRec.teacher)}</div>` : '';
                 return `<th colspan="${sessions + 1}" style="text-align:center;border-left:2px solid rgba(255,255,255,.3);font-size:11px">${sj}${tName}</th>`;
             }).join('')}
         <th rowspan="2" style="min-width:50px">الإجمالي</th>
@@ -18421,7 +18421,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
                     return `<td style="width:${colW}%;padding:10px 6px;text-align:center;vertical-align:top">
           <div class="subj-inner">
             <div class="subj-name">${s.name}</div>
-            ${s.teacher ? `<div style="font-size:9px;font-weight:700;color:#9a7a1a;margin-bottom:3px">👤 ${s.teacher}</div>` : ''}
+            ${_visibleTeacherNames(s.teacher) ? `<div style="font-size:9px;font-weight:700;color:#9a7a1a;margin-bottom:3px">👤 ${_visibleTeacherNames(s.teacher)}</div>` : ''}
             ${breakdownHtml}
             <div class="subj-score" style="color:${sc};font-size:${flds.length > 1 ? '17' : '20'}px;margin-top:${flds.length > 1 ? '3' : '0'}px">${t}</div>
             <div class="subj-max">من ${m}</div>
@@ -18611,10 +18611,10 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
             const pRadius = pShape === 'circle' ? '50%' : (pShape === 'rounded' ? '12px' : '4px');
             const photoHtml = (showPhoto && st.photo)
                 ? `<img src="${st.photo}" class="nac-photo" style="width:${pSize}px;height:${pSize}px;border-radius:${pRadius}">` : '';
-            const subjsWithTeacher = (DB.subjects[stage] || []).filter(s => s.teacher);
+            const subjsWithTeacher = (DB.subjects[stage] || []).filter(s => _visibleTeacherNames(s.teacher));
             const teacherStr = (typeof window !== 'undefined' && window.TEACHER_PERMS && window.TEACHER_PERMS.printTeacherName && window.IS_TEACHER_MODE && window.CURRENT_TEACHER && window.CURRENT_TEACHER.name) ? window.CURRENT_TEACHER.name : '';
             const teachersHtml = subjsWithTeacher.length
-                ? `<div class="nac-teachers"><div class="lbl">👤 المدرسون المسؤولون</div><div>${subjsWithTeacher.map(s => `<span class="nac-tchip"><b>${s.name}</b>: ${s.teacher}</span>`).join('')}</div></div>` : '';
+                ? `<div class="nac-teachers"><div class="lbl">👤 المدرسون المسؤولون</div><div>${subjsWithTeacher.map(s => `<span class="nac-tchip"><b>${s.name}</b>: ${_visibleTeacherNames(s.teacher)}</span>`).join('')}</div></div>` : '';
             const termsHtml = st.terms.map(t => {
                 const p = t.max > 0 ? t.total / t.max * 100 : 0;
                 return `<div class="nac-term"><div class="t-label">${TERM_NAMES[t.term]}</div><div class="t-score">${t.total}</div><div class="t-max">من ${t.max}</div><div class="t-pct">${p.toFixed(1)}%</div></div>`;
@@ -19147,7 +19147,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                         }
                     });
                     rows += `<tr>
-                        <td class="subject">${s.name}${s.teacher ? `<div class="teacher">👤 ${s.teacher}</div>` : ''}</td>
+                        <td class="subject">${s.name}${_visibleTeacherNames(s.teacher) ? `<div class="teacher">👤 ${_visibleTeacherNames(s.teacher)}</div>` : ''}</td>
                         ${cells}
                         <td class="total-cell">${sTotal}</td>
                         <td style="color:#666;font-weight:600">${sMax}</td>
@@ -19324,7 +19324,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                           return `<td style="color:${col}">${v}<br><span style="font-size:8.5px;color:#888;font-weight:400">/${mx}</span><br><span style="font-size:8px;color:${col};font-weight:700">${p.toFixed(0)}%</span></td>`;
                       };
                       rows += `<tr>
-                          <td class="subject">${s.name}${s.teacher ? `<span class="teacher">👤 ${s.teacher}</span>` : ''}</td>
+                          <td class="subject">${s.name}${_visibleTeacherNames(s.teacher) ? `<span class="teacher">👤 ${_visibleTeacherNames(s.teacher)}</span>` : ''}</td>
                           ${cellHtml(s1, sMax, h1)}${cellHtml(s2, sMax, h2)}${cellHtml(s3, sMax, h3)}
                           <td class="total-cell">${sTotal}</td>
                          <td style="color:#666;font-weight:600">${sAnnualMax}</td>
@@ -24284,10 +24284,10 @@ ${_fcFrame()}
             // إضافة المدرسين من DB.subjects أيضًا
             Object.entries(DB.subjects || {}).forEach(([stage, arr]) => {
                 (arr || []).forEach(s => {
-                    if (s.teacher) {
+                    if (_visibleTeacherNames(s.teacher)) {
                         if (!subjMap[s.name]) subjMap[s.name] = {};
-                        if (!subjMap[s.name][s.teacher]) subjMap[s.name][s.teacher] = { stages: new Set(), actions: 0, lastTime: '—', lastTs: 0 };
-                        subjMap[s.name][s.teacher].stages.add(stage);
+                        if (!subjMap[s.name][_visibleTeacherNames(s.teacher)]) subjMap[s.name][_visibleTeacherNames(s.teacher)] = { stages: new Set(), actions: 0, lastTime: '—', lastTs: 0 };
+                        subjMap[s.name][_visibleTeacherNames(s.teacher)].stages.add(stage);
                     }
                 });
             });
