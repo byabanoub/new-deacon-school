@@ -29229,12 +29229,14 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
         function _rpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
         // تغطية المدرسين لكل (مرحلة × مادة): المدرس المُسند للمادة أولاً، ثم المدرسون المسجلون لنفس المرحلة والمادة
         function _rpCoverage(dbx, stages) {
-            const regs = (dbx.registeredTeachers || []).filter(r => !r.disabled);
+            // المعطَّلون (كاملاً أو جزءاً من اسم مركّب) لا يُحسبون ولا يظهرون — نفس قاعدة الكشوف والجداول
+            const _vis = n => (typeof _visibleTeacherNames === 'function' && dbx === DB) ? _visibleTeacherNames(n) : n;
+            const regs = (dbx.registeredTeachers || []).filter(r => !r.disabled).map(r => ({ ...r, name: _vis(r.name) })).filter(r => r.name);
             const out = {};
             stages.forEach(st => {
                 out[st] = ((dbx.subjects && dbx.subjects[st]) || []).map(sb => {
                     const name = typeof sb === 'object' ? sb.name : sb;
-                    let t = (typeof sb === 'object' && sb.teacher ? String(sb.teacher) : '').trim();
+                    let t = _vis((typeof sb === 'object' && sb.teacher ? String(sb.teacher) : '').trim()).trim();
                     if (!t) t = regs.filter(r => (r.stages || []).includes(st) && (r.subjects || []).some(x => _rpNorm(x) === _rpNorm(name))).map(r => r.name).join(' + ');
                     return { subject: name, teacher: t };
                 }).filter(x => x.subject);
