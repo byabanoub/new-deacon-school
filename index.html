@@ -5954,6 +5954,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         class="ico">📋</span> جدول أسماء المدرسين</div>
                 <div class="nav-item" data-perm="admin" onclick="navigate('exam-files')"><span class="ico">📝</span>
                     ملفات الامتحانات</div>
+                <div class="nav-item" data-perm="admin" onclick="navigate('exam-assistant')"><span class="ico">🧠</span>
+                    مساعد الامتحانات</div>
                 <div class="nav-item" data-perm="admin" onclick="navigate('install-guide')"><span class="ico">📲</span>
                     دليل تثبيت التطبيق</div>
 
@@ -8073,6 +8075,17 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         <div id="assign-sched-view" style="overflow-x:auto;max-width:100%"></div>
                         <div id="assign-sched-edit" style="display:none;padding:16px;overflow-x:auto"></div>
                     </div>
+                </div>
+
+                <!-- مساعد الامتحانات -->
+                <div id="page-exam-assistant" class="page">
+                    <div class="ph">
+                        <div class="ph-left">
+                            <h2>🧠 مساعد الامتحانات</h2>
+                            <p>ارفع قالب الامتحان، ثم الامتحانات (صور أو نص) — يستخرج وينسّق وتنزّل Word أو PDF</p>
+                        </div>
+                    </div>
+                    <div id="xa-root"></div>
                 </div>
 
                 <!-- EXAM FILES -->
@@ -12311,7 +12324,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                 if (TEACHER_PERMS.graduation) { allowed.add('graduation-certs'); allowed.add('final-cert'); allowed.add('graduates'); }
                 if (TEACHER_PERMS.books) allowed.add('books');
                 if (TEACHER_PERMS.scheduleDetail) allowed.add('schedule-detail');
-                if (TEACHER_PERMS.examFiles) allowed.add('exam-files');
+                if (TEACHER_PERMS.examFiles) { allowed.add('exam-files'); allowed.add('exam-assistant'); }
                 if (TEACHER_PERMS.media) allowed.add('media');
                 if (TEACHER_PERMS.deacons) { allowed.add('deacons'); allowed.add('deacons-attendance'); allowed.add('deacons-services'); }
                 if (!allowed.has(page)) { showToast('⚠️ غير مسموح لك بهذه الصفحة'); return; }
@@ -12361,6 +12374,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (page === 'print') populatePrintSelects();
             if (page === 'settings') { loadSettingsForm(); checkStorageStatus(); updateBackupUI(); renderRegisteredTeachers(); }
             if (page === 'yearhistory') renderYearHistory();
+            if (page === 'exam-assistant') { try { examAsstInit(); } catch (e) { console.error(e); } }
             if (page === 'promote') initPromotePage();
             if (page === 'media') { renderMediaGallery(); _applyTeacherFileView('media'); }
             if (page === 'graduation-certs') { populateGradCertSelects(); renderGradCertTopList(); }
@@ -30724,6 +30738,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
     'teacher-schedule':  { title: 'جدول المدرسين',  parent: 'books',   icon: '👨‍🏫' },
     'assign-schedule':   { title: 'جدول أسماء المدرسين', parent: 'books', icon: '📋' },
     'exam-files':        { title: 'ملفات الامتحانات', parent: 'dashboard', icon: '📝' },
+    'exam-assistant':    { title: 'مساعد الامتحانات', parent: 'dashboard', icon: '🧠' },
     'install-guide':     { title: 'دليل تثبيت التطبيق', parent: 'settings', icon: '📲' },
   };
 
@@ -31196,6 +31211,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
       'teacher-schedule':  { title: 'جدول المدرسين',           group: 'الجداول', icon: '👨‍🏫' },
       'assign-schedule':   { title: 'جدول أسماء المدرسين',     group: 'الجداول', icon: '📋' },
       'exam-files':        { title: 'ملفات الامتحانات',        group: 'التقارير',icon: '📝' },
+      'exam-assistant':    { title: 'مساعد الامتحانات',        group: 'التقارير',icon: '🧠' },
       'media':             { title: 'امتحانات وصور',           group: 'التقارير',icon: '📋' },
       'teacher-profile':   { title: 'ملفي الشخصي',             group: 'المدرسون',icon: '👤' },
       'teacher-log':       { title: 'سجل نشاط المدرسين',       group: 'المدرسون',icon: '📋' },
@@ -32805,9 +32821,10 @@ ${readDocs}
 /* ── حفظ الملفات المُصدَّرة مباشرةً في فولدرات مدرسة الشمامسة (Edge/Chrome على الكمبيوتر) ── */
 (function () {
     if (!window.showDirectoryPicker) return;
-    const SUBS = { backup: '07-نسخ احتياطية', reports: '08-التقارير السنوية', absence: '02-كشوف الغياب', grades: '03-كشوف الدرجات', sched: '04-الجداول', staff: '06-المدرسين والخدمات', students: '05-بيانات الطلاب' };
+    const SUBS = { backup: '07-نسخ احتياطية', reports: '08-التقارير السنوية', exams: '09-الامتحانات', absence: '02-كشوف الغياب', grades: '03-كشوف الدرجات', sched: '04-الجداول', staff: '06-المدرسين والخدمات', students: '05-بيانات الطلاب' };
     function subFor(n) {
         if (/نسخة|احتياط|backup|\.json$/i.test(n)) return SUBS.backup;
+        if (/امتحان/.test(n)) return SUBS.exams;
         if (/بدء_العام|مقارنة|الاستعداد|ملخص_السنة|نهاية_السنة/.test(n)) return SUBS.reports;
         if (/غياب|رصد/.test(n)) return SUBS.absence;
         if (/درج|نتيج|شهاد|امتحان/.test(n)) return SUBS.grades;
@@ -32872,6 +32889,345 @@ ${readDocs}
         granted(false).then(ok => { if (!ok) { _askedPerm = Date.now(); granted(true).then(refresh); } });
     }, true);
     idbGet().then(h => { root = h; refresh(); });
+})();
+</script>
+<script>
+/* ═══════════════ مساعد الامتحانات: قالب + استخراج من صور/نص + تنسيق + تنزيل PDF/Word ═══════════════ */
+(function () {
+    const TPL_KEY = 'bsh_exam_tpl_v1', DRAFT_KEY = 'bsh_exam_draft_v1';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const escBr = s => esc(s).replace(/\n/g, '<br>');
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const lsg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const lss = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+    const loadJson = k => { try { return JSON.parse(lsg(k) || 'null'); } catch (e) { return null; } };
+    const toast = m => { try { showToast(m); } catch (e) { } };
+    const META_KEYS = { subject: 'المادة', stage: 'الصف', term: 'الفصل الدراسي', date: 'التاريخ', duration: 'الزمن', total: 'الدرجة', year: 'العام الدراسي' };
+    const QTYPES = { mcq: 'اختيار من متعدد', tf: 'صح / خطأ', complete: 'أكمل', essay: 'مقالي', match: 'وصّل', other: 'أخرى' };
+
+    const DEFAULT_TPL = {
+        name: 'القالب الافتراضي', headerLines: ['{schoolName}', 'امتحان {subject} — {stage}'], showLogo: true, logoSide: 'right',
+        metaFields: [{ label: 'المادة', key: 'subject' }, { label: 'الصف', key: 'stage' }, { label: 'التاريخ', key: 'date' }, { label: 'الزمن', key: 'duration' }, { label: 'الدرجة', key: 'total' }],
+        studentLine: true, font: 'Cairo', baseSize: 14, color: '#0d2645', border: 'single', headerStyle: 'banner', qStyle: 'num', choiceMarkers: 'abjd', marksPosition: 'right', answerLines: 3, footer: ''
+    };
+    const pick = (v, allowed, def) => allowed.includes(v) ? v : def;
+    function sanitizeTpl(t) {
+        t = t || {};
+        const mf = (Array.isArray(t.metaFields) ? t.metaFields : []).map(f => ({ label: String((f && f.label) || '').slice(0, 30), key: pick(f && f.key, Object.keys(META_KEYS), '') })).filter(f => f.label && f.key).slice(0, 8);
+        const al = Math.round(+t.answerLines);
+        return {
+            name: String(t.name || 'قالب مخصّص').slice(0, 60),
+            headerLines: (Array.isArray(t.headerLines) ? t.headerLines : []).map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, 6),
+            showLogo: t.showLogo !== false, logoSide: pick(t.logoSide, ['right', 'left', 'both'], 'right'),
+            metaFields: mf.length ? mf : clone(DEFAULT_TPL.metaFields), studentLine: t.studentLine !== false,
+            font: pick(t.font, ['Cairo', 'Amiri', 'Tahoma'], 'Cairo'), baseSize: clamp(+t.baseSize || 14, 11, 20),
+            color: /^#[0-9a-fA-F]{6}$/.test(t.color) ? t.color : '#0d2645', border: pick(t.border, ['none', 'single', 'double'], 'single'),
+            headerStyle: pick(t.headerStyle, ['banner', 'plain', 'boxed'], 'banner'), qStyle: pick(t.qStyle, ['num', 'arnum', 'sas'], 'num'),
+            choiceMarkers: pick(t.choiceMarkers, ['abjd', 'abc', '123'], 'abjd'), marksPosition: pick(t.marksPosition, ['right', 'none'], 'right'),
+            answerLines: isNaN(al) ? 3 : clamp(al, 0, 8), footer: String(t.footer || '').slice(0, 200)
+        };
+    }
+    const blankExam = () => ({ title: '', subject: '', stage: '', term: '', date: '', duration: '', total: '', instructions: [], sections: [{ title: '', questions: [] }] });
+    function sanitizeQ(q) {
+        q = q || {};
+        const o = { type: pick(q.type, Object.keys(QTYPES), 'other'), text: String(q.text || ''), marks: q.marks == null ? '' : String(q.marks), choices: [], left: [], right: [], lines: '' };
+        if (Array.isArray(q.choices)) o.choices = q.choices.map(x => String(x == null ? '' : x)).filter(x => x.trim()).slice(0, 8);
+        if (Array.isArray(q.left)) o.left = q.left.map(String); if (Array.isArray(q.right)) o.right = q.right.map(String);
+        if (q.lines != null && q.lines !== '') o.lines = String(clamp(Math.round(+q.lines) || 0, 0, 12));
+        return o;
+    }
+    function sanitizeExam(e) {
+        if (!e || typeof e !== 'object') return null;
+        const o = blankExam();
+        ['title', 'subject', 'stage', 'term', 'date', 'duration', 'total'].forEach(k => { o[k] = e[k] == null ? '' : String(e[k]); });
+        o.instructions = (Array.isArray(e.instructions) ? e.instructions : (e.instructions ? [e.instructions] : [])).map(String).filter(x => x.trim());
+        const secs = Array.isArray(e.sections) && e.sections.length ? e.sections : (Array.isArray(e.questions) ? [{ title: '', questions: e.questions }] : []);
+        o.sections = secs.map(s => ({ title: String((s && s.title) || ''), intro: String((s && s.intro) || ''), questions: (Array.isArray(s && s.questions) ? s.questions : []).map(sanitizeQ) }));
+        if (!o.sections.length) o.sections = [{ title: '', questions: [] }];
+        return o;
+    }
+    let tpl = loadJson(TPL_KEY) ? sanitizeTpl(loadJson(TPL_KEY)) : clone(DEFAULT_TPL);
+    let exam = sanitizeExam(loadJson(DRAFT_KEY)) || blankExam();
+    let tplImgs = [], srcImgs = [], srcFiles = [], busy = false, previewT = null, status = '';
+
+    /* ───────── الذكاء الاصطناعي ───────── */
+    function creds() {
+        const provider = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini';
+        const key = lsg('bsh_ai_' + provider + '_key') || '';
+        if (provider !== 'lovable' && !key) throw new Error('أدخل مفتاح الذكاء الاصطناعي أولاً (الخانة أعلى الصفحة)');
+        return { provider, key };
+    }
+    function parseJson(raw) {
+        const c = String(raw || '').replace(/```json|```/g, '').trim();
+        const i = c.indexOf('{'), j = c.lastIndexOf('}');
+        if (i < 0 || j < i) throw new Error('رد الذكاء الاصطناعي غير مفهوم — أعد المحاولة');
+        const body = c.slice(i, j + 1);
+        try { return JSON.parse(body); } catch (e) { }
+        try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (e) { }
+        throw new Error('تعذّر قراءة رد الذكاء الاصطناعي — أعد المحاولة');
+    }
+    async function ai(prompt, images) {
+        const { provider, key } = creds();
+        window.__llmDeadline = Date.now() + 150000;
+        try {
+            const raw = images && images.length ? await _callVision(provider, key, prompt, images.map(i => ({ b64: i.b64, mtype: i.mtype }))) : await window.__advLlm(provider, key, 'أنت مساعد دقيق في تفريغ وتنسيق ورقات الامتحانات. أعد JSON فقط.', [{ role: 'user', text: prompt }]);
+            return parseJson(raw);
+        } finally { window.__llmDeadline = 0; }
+    }
+    const TPL_PROMPT = 'هذه صورة (أو صور) قالب ورقة امتحان مدرسية. حلّل شكل الورقة (الترويسة، الحقول، الخط، الألوان، شكل ترقيم الأسئلة) وأعد JSON فقط بهذا الشكل بالضبط:\n'
+        + '{"name":"اسم قصير للقالب","headerLines":["سطور الترويسة من الأعلى للأسفل"],"showLogo":true|false,"logoSide":"right|left|both","metaFields":[{"label":"العنوان كما يظهر","key":"subject|stage|term|date|duration|total|year"}],"studentLine":true|false,"font":"Cairo|Amiri|Tahoma","baseSize":رقم بين 11 و 20,"color":"#RRGGBB اللون الأساسي","border":"none|single|double","headerStyle":"banner|plain|boxed","qStyle":"num|arnum|sas","choiceMarkers":"abjd|abc|123","marksPosition":"right|none","answerLines":عدد خطوط الإجابة المعتاد للسؤال المقالي,"footer":"نص التذييل إن وُجد"}\n'
+        + 'قواعد: استبدل في headerLines اسم المدرسة بـ {schoolName}، وعنوان الامتحان بـ {title}، والمادة بـ {subject}، والصف بـ {stage}، والفصل الدراسي بـ {term}، والعام بـ {year}، والتاريخ بـ {date}. qStyle: num = 1. ، arnum = ١- ، sas = س1: . choiceMarkers: abjd = أ ب ج د ، abc = a b c d ، 123 = أرقام. studentLine = هل يوجد سطر لاسم الطالب والفصل. لا تُضف أي نص خارج JSON.';
+    const EXAM_PROMPT = 'فرّغ الامتحان التالي (الصور و/أو النص) إلى JSON منظّم، وأعد JSON فقط بهذا الشكل:\n'
+        + '{"title":"عنوان الامتحان","subject":"المادة","stage":"الصف/المرحلة","term":"الفصل الدراسي إن ذُكر","date":"","duration":"","total":"الدرجة الكلية إن ذُكرت","instructions":["تعليمات الامتحان إن وُجدت"],"sections":[{"title":"عنوان القسم مثل: السؤال الأول: اختر الإجابة الصحيحة","intro":"","questions":[{"type":"mcq|tf|complete|essay|match|other","text":"نص السؤال بدون رقمه","choices":["الاختيارات بدون حروف الترقيم"],"left":["العمود الأول لأسئلة التوصيل"],"right":["العمود الثاني"],"marks":"الدرجة إن ظهرت","lines":عدد خطوط الإجابة إن ظهر}]}]}\n'
+        + 'قواعد صارمة: انسخ النص حرفياً كما هو بدون ترجمة أو تلخيص أو تصحيح للمحتوى، وحافظ على التشكيل والنصوص القبطية والأرقام. لا تحلّ الأسئلة ولا تضف إجابات. احذف أرقام الأسئلة وحروف الاختيارات (أ ب ج د) من النص. في أسئلة (أكمل) أبقِ الفراغ كنقاط ........ . إن كان الامتحان على عدة صور فرتّبها بترتيبها وادمجها في امتحان واحد. أي شيء غير واضح اكتبه كما تراه ولا تخمّن. لا تُضف أي نص خارج JSON.';
+
+    async function filesToImages(files) {
+        const out = [];
+        for (const f of Array.from(files || [])) {
+            if (!/^image\//.test(f.type)) continue;
+            const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
+            const im = { b64: dataUrl.split(',')[1], mtype: f.type || 'image/jpeg' };
+            const sm = typeof _shrinkImageForAI === 'function' ? await _shrinkImageForAI(im, 2000, 0.85) : im;
+            out.push({ b64: sm.b64, mtype: sm.mtype, dataUrl });
+        }
+        return out;
+    }
+    async function readTextFiles(files) {
+        let t = '';
+        for (const f of Array.from(files || [])) {
+            if (/^text\//.test(f.type) || /\.(txt|md)$/i.test(f.name)) t += '\n' + await new Promise(res => { const r = new FileReader(); r.onload = e => res(String(e.target.result || '')); r.readAsText(f, 'UTF-8'); });
+        }
+        return t.trim();
+    }
+
+    /* ───────── التصيير (HTML) ───────── */
+    function vars() { return { schoolName: (DB.settings && (DB.settings.schoolShort || DB.settings.churchName)) || 'المدرسة', title: exam.title, subject: exam.subject, stage: exam.stage, term: exam.term, year: DB.schoolYear || '', date: exam.date, duration: exam.duration, total: exam.total }; }
+    const subst = s => String(s).replace(/\{(\w+)\}/g, (m, k) => { const v = vars()[k]; return v == null ? '' : v; });
+    const toAr = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+    const MARKS = { abjd: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'], abc: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 123: ['1', '2', '3', '4', '5', '6', '7', '8'] };
+    const qNum = n => tpl.qStyle === 'arnum' ? toAr(n) + '-' : tpl.qStyle === 'sas' ? 'س' + n + ':' : n + '.';
+    const dots = s => esc(s).replace(/\n/g, '<br>').replace(/(_{3,}|\.{4,}|…{2,}|-{5,})/g, '<span class="xa-dots"></span>');
+
+    function docCss() {
+        const f = tpl.font === 'Amiri' ? "'Amiri',serif" : tpl.font === 'Tahoma' ? 'Tahoma,sans-serif' : "'Cairo',sans-serif";
+        const c = tpl.color, b = tpl.baseSize;
+        const frame = tpl.border === 'double' ? '4px double ' + c : tpl.border === 'single' ? '2px solid ' + c : 'none';
+        return `.xa-doc{font-family:${f};font-size:${b}px;color:#111;direction:rtl;line-height:1.9}
+.xa-doc table{border-collapse:collapse;width:100%}
+.xa-doc .xa-hdr td{vertical-align:middle;padding:6px 10px}
+.xa-doc .xa-hdr.banner{background:${c};color:#fff}.xa-doc .xa-hdr.banner td{color:#fff}
+.xa-doc .xa-hdr.plain{border-bottom:3px solid ${c}}.xa-doc .xa-hdr.boxed{border:${frame === 'none' ? '2px solid ' + c : frame}}
+.xa-doc .xa-hl1{font-size:${b + 5}px;font-weight:900;text-align:center}.xa-doc .xa-hl{font-size:${b + 1}px;font-weight:700;text-align:center}
+.xa-doc .xa-meta td{border:1px solid ${c};padding:4px 8px;font-size:${b - 1}px;text-align:right}
+.xa-doc .xa-stu{margin:8px 0;font-size:${b}px}.xa-doc .xa-dots{display:inline-block;min-width:110px;border-bottom:1.5px dotted #333;height:1em}
+.xa-doc .xa-inst{border:1.5px dashed ${c};padding:6px 12px;margin:8px 0;font-size:${b - 1}px}
+.xa-doc .xa-sec{background:#eef2f7;border-right:5px solid ${c};padding:4px 12px;margin:14px 0 6px;font-weight:900;font-size:${b + 1}px}
+.xa-doc .xa-q{margin:8px 0;padding:2px 0}.xa-doc .xa-qn{font-weight:900;color:${c};margin-left:6px}
+.xa-doc .xa-marks{font-size:${b - 3}px;color:#555;margin-right:8px;white-space:nowrap}
+.xa-doc .xa-ch td{padding:1px 10px;border:none;font-size:${b}px}.xa-doc .xa-line{border-bottom:1.5px dotted #555;height:${Math.round(b * 1.9)}px}
+.xa-doc .xa-match td{border:1px solid #999;padding:3px 10px;width:50%}
+.xa-doc .xa-foot{text-align:center;font-size:${b - 3}px;color:#666;margin-top:14px;border-top:1px solid #ccc;padding-top:4px}`;
+    }
+    function headerBlock(forWord) {
+        const lines = (tpl.headerLines.filter(l => String(l).trim()).length ? tpl.headerLines.filter(l => String(l).trim()) : ['{schoolName}']).map(subst);
+        const logo = !forWord && tpl.showLogo && typeof LOGO_B64 !== 'undefined' && LOGO_B64 ? `<img src="${LOGO_B64}" style="width:64px;height:64px;object-fit:contain;border-radius:50%;background:#fff;padding:3px">` : '';
+        const L = (tpl.logoSide === 'left' || tpl.logoSide === 'both') ? logo : '', R = (tpl.logoSide === 'right' || tpl.logoSide === 'both') ? logo : '';
+        const txt = lines.map((l, i) => `<div class="${i === 0 ? 'xa-hl1' : 'xa-hl'}">${esc(l)}</div>`).join('');
+        return `<table class="xa-hdr ${tpl.headerStyle}"><tr><td style="width:84px;text-align:center">${R}</td><td>${txt}</td><td style="width:84px;text-align:center">${L}</td></tr></table>`;
+    }
+    function metaBlock() {
+        const v = vars(), cells = tpl.metaFields.map(f => `<td><b>${esc(f.label)}:</b> ${esc(v[f.key] || '')}</td>`).join('');
+        return (cells ? `<table class="xa-meta" style="margin-top:8px"><tr>${cells}</tr></table>` : '')
+            + (tpl.studentLine ? `<div class="xa-stu"><b>اسم الطالب:</b> <span class="xa-dots" style="min-width:230px"></span> &nbsp;&nbsp; <b>الفصل:</b> <span class="xa-dots" style="min-width:90px"></span></div>` : '');
+    }
+    function choicesTable(chs) {
+        const mx = Math.max(...chs.map(c => c.length), 0), cols = mx <= 14 && chs.length >= 4 ? 4 : mx <= 34 && chs.length > 1 ? 2 : 1;
+        const mk = MARKS[tpl.choiceMarkers]; let rows = '';
+        for (let i = 0; i < chs.length; i += cols) {
+            rows += '<tr>' + Array.from({ length: cols }, (_, k) => { const idx = i + k; return idx < chs.length ? `<td style="width:${100 / cols}%"><b>${mk[idx] || ''}-</b> ${dots(chs[idx])}</td>` : '<td></td>'; }).join('') + '</tr>';
+        }
+        return `<table class="xa-ch">${rows}</table>`;
+    }
+    function qBlock(q, n) {
+        const marks = tpl.marksPosition === 'right' && q.marks !== '' ? `<span class="xa-marks">(${esc(q.marks)})</span>` : '';
+        let body = '', text = dots(q.text);
+        if (q.type === 'tf') text += ' &nbsp;(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)';
+        if (q.type === 'mcq' && q.choices.length) body = choicesTable(q.choices);
+        else if (q.type === 'match' && (q.left.length || q.right.length)) {
+            const n2 = Math.max(q.left.length, q.right.length);
+            body = '<table class="xa-match">' + Array.from({ length: n2 }, (_, i) => `<tr><td>${dots(q.left[i] || '')}</td><td>${dots(q.right[i] || '')}</td></tr>`).join('') + '</table>';
+        } else if (q.type === 'essay') {
+            const nl = q.lines !== '' ? +q.lines : tpl.answerLines;
+            body = Array.from({ length: nl }, () => '<div class="xa-line"></div>').join('');
+        }
+        return `<div class="xa-q section"><span class="xa-qn">${qNum(n)}</span>${text}${marks}${body}</div>`;
+    }
+    function flowHtml(forWord) {
+        let h = headerBlock(forWord) + metaBlock();
+        if (exam.instructions.length) h += `<div class="xa-inst"><b>تعليمات:</b> ${exam.instructions.map(escBr).join(' — ')}</div>`;
+        let n = 0;
+        exam.sections.forEach(s => {
+            if (s.title || s.intro) h += `<div class="xa-sec section">${esc(s.title)}${s.intro ? `<div style="font-weight:400;font-size:${tpl.baseSize - 1}px">${escBr(s.intro)}</div>` : ''}</div>`;
+            s.questions.forEach(q => { n++; h += qBlock(q, n); });
+        });
+        if (tpl.footer) h += `<div class="xa-foot">${esc(tpl.footer)}</div>`;
+        return h;
+    }
+    const FONT_LINK = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">';
+    const fileBase = () => ('امتحان_' + (exam.subject || exam.title || 'جديد') + (exam.stage ? '_' + exam.stage : '')).replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_');
+    function previewDoc() { return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">${FONT_LINK}<style>body{margin:0;background:#cbd5e1}.paper{width:794px;max-width:100%;min-height:1123px;margin:14px auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.25);padding:38px 46px;box-sizing:border-box}${docCss()}</style></head><body><div class="paper xa-doc">${flowHtml(false)}</div></body></html>`; }
+    function pdfHtml() { return FONT_LINK + `<style>${docCss()}</style><div class="xa-doc" style="padding:34px 44px;width:794px;box-sizing:border-box">${flowHtml(false)}</div>`; }
+    function wordHtml() {
+        return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(fileBase())}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>@page Section1{size:21cm 29.7cm;margin:1.6cm 1.8cm;mso-page-orientation:portrait}div.Section1{page:Section1}body{direction:rtl}${docCss()}</style></head><body dir="rtl"><div class="Section1 xa-doc" dir="rtl">${flowHtml(true)}</div></body></html>`;
+    }
+
+    /* ───────── الواجهة ───────── */
+    const PROVS = [['gemini', 'Google Gemini'], ['claude', 'Claude'], ['openai', 'ChatGPT'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']];
+    const card = (title, body, extra) => `<div class="card" style="margin-bottom:14px"><div class="card-title">${title}${extra || ''}</div>${body}</div>`;
+    const lbl = t => `<label style="font-size:11.5px;color:var(--muted);font-weight:700;display:block;margin-bottom:3px">${t}</label>`;
+    const sel = (opts, val, on) => `<select onchange="${on}" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">${opts.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    const inp = (val, on, ph, w) => `<input value="${esc(val)}" oninput="${on}" placeholder="${esc(ph || '')}" style="padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;${w ? 'width:' + w : 'width:100%'};box-sizing:border-box">`;
+    const thumbs = (arr, rm) => arr.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${arr.map((im, i) => `<div style="position:relative"><img src="${im.dataUrl}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--border)"><button onclick="${rm}(${i})" style="position:absolute;top:-6px;left:-6px;background:#dc2626;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:12px">×</button></div>`).join('')}</div>` : '';
+
+    function render() {
+        const root = $('xa-root'); if (!root) return;
+        const provider = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini';
+        const t = tpl;
+        const settings = `<div class="card" style="margin-bottom:14px;padding:10px 14px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <div>${lbl('مزوّد الذكاء الاصطناعي')}${sel(PROVS, provider, "XA.prov(this.value)")}</div>
+            <div style="flex:1;min-width:220px">${lbl('مفتاح الـ API')}<input type="password" id="xa-key" value="${esc(lsg('bsh_ai_' + provider + '_key') || '')}" oninput="XA.key(this.value)" placeholder="يُحفظ على جهازك فقط" style="padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;width:100%;box-sizing:border-box"></div></div></div>`;
+        const metaRows = Object.entries(META_KEYS).map(([k, dl]) => { const f = t.metaFields.find(x => x.key === k); return `<div style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${f ? 'checked' : ''} onchange="XA.meta('${k}',this.checked)"><input value="${esc(f ? f.label : dl)}" ${f ? '' : 'disabled'} oninput="XA.metaLabel('${k}',this.value)" style="padding:5px 8px;border:1.5px solid var(--border);border-radius:8px;width:120px"><span style="font-size:11px;color:var(--muted)">${k}</span></div>`; }).join('');
+        const tplCard = card('🎨 ١) قالب الامتحان — ' + esc(t.name), `
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.8">ارفع صورة (أو أكثر) لشكل ورقة الامتحان المعتمدة، وهيحلّل الترويسة والخط واللون وشكل الترقيم. تقدر تعدّل أي حاجة بعدها. (لو القالب ملف Word أو PDF صوّره/اعمله لقطة شاشة.)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" accept="image/*" multiple onchange="XA.tplFiles(this.files);this.value=''">
+              <button class="btn btn-primary btn-sm" onclick="XA.analyzeTpl()" ${tplImgs.length && !busy ? '' : 'disabled'}>🔍 حلّل القالب</button>
+              <button class="btn btn-outline btn-sm" onclick="XA.resetTpl()">↺ القالب الافتراضي</button></div>${thumbs(tplImgs, 'XA.rmTpl')}
+            <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:800;color:var(--navy)">⚙️ تعديل القالب</summary>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px">
+                <div style="grid-column:1/-1">${lbl('سطور الترويسة (سطر لكل خط) — متغيّرات: {schoolName} {title} {subject} {stage} {term} {year} {date}')}<textarea rows="3" oninput="XA.tp('headerLines',this.value.split('\\n'))" style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(t.headerLines.join('\n'))}</textarea></div>
+                <div>${lbl('نمط الترويسة')}${sel([['banner', 'شريط ملوّن'], ['plain', 'خط سفلي'], ['boxed', 'داخل إطار']], t.headerStyle, "XA.tp('headerStyle',this.value)")}</div>
+                <div>${lbl('اللوجو')}${sel([['right', 'يمين'], ['left', 'يسار'], ['both', 'الجهتين']], t.logoSide, "XA.tp('logoSide',this.value)")} <label style="font-size:12px"><input type="checkbox" ${t.showLogo ? 'checked' : ''} onchange="XA.tp('showLogo',this.checked)"> إظهار</label></div>
+                <div>${lbl('الخط')}${sel([['Cairo', 'Cairo'], ['Amiri', 'Amiri (نسخ)'], ['Tahoma', 'Tahoma']], t.font, "XA.tp('font',this.value)")}</div>
+                <div>${lbl('حجم الخط')}<input type="number" min="11" max="20" value="${t.baseSize}" oninput="XA.tp('baseSize',+this.value)" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>
+                <div>${lbl('اللون الأساسي')}<input type="color" value="${t.color}" oninput="XA.tp('color',this.value)" style="width:60px;height:34px;border:none;background:none"></div>
+                <div>${lbl('إطار الترويسة')}${sel([['single', 'خط واحد'], ['double', 'خط مزدوج'], ['none', 'بدون']], t.border, "XA.tp('border',this.value)")}</div>
+                <div>${lbl('ترقيم الأسئلة')}${sel([['num', '1.'], ['arnum', '١-'], ['sas', 'س1:']], t.qStyle, "XA.tp('qStyle',this.value)")}</div>
+                <div>${lbl('حروف الاختيارات')}${sel([['abjd', 'أ ب ج د'], ['abc', 'a b c d'], ['123', '1 2 3 4']], t.choiceMarkers, "XA.tp('choiceMarkers',this.value)")}</div>
+                <div>${lbl('الدرجة بجانب السؤال')}${sel([['right', 'تظهر'], ['none', 'لا تظهر']], t.marksPosition, "XA.tp('marksPosition',this.value)")}</div>
+                <div>${lbl('خطوط الإجابة (المقالي)')}<input type="number" min="0" max="8" value="${t.answerLines}" oninput="XA.tp('answerLines',+this.value)" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>
+                <div><label style="font-size:12px"><input type="checkbox" ${t.studentLine ? 'checked' : ''} onchange="XA.tp('studentLine',this.checked)"> سطر اسم الطالب والفصل</label></div>
+                <div style="grid-column:1/-1">${lbl('حقول بيانات الامتحان')}<div style="display:flex;gap:10px;flex-wrap:wrap">${metaRows}</div></div>
+                <div style="grid-column:1/-1">${lbl('تذييل (اختياري)')}${inp(t.footer, "XA.tp('footer',this.value)", 'مثال: انتهت الأسئلة — مع تمنياتنا بالتوفيق')}</div>
+              </div></details>`);
+        const srcCard = card('📥 ٢) الامتحان المُرسَل', `
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">الصق نص الامتحان أو ارفع صوره (ممكن عدة صور بالترتيب).</div>
+            <textarea id="xa-src" rows="5" placeholder="الصق هنا نص الامتحان لو مكتوب…" style="width:100%;padding:9px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(XA._srcText || '')}</textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input type="file" accept="image/*,.txt" multiple onchange="XA.srcFiles(this.files);this.value=''">
+              <button class="btn btn-success" onclick="XA.extract()" ${busy ? 'disabled' : ''}>✨ استخرج ونسّق</button>
+              <button class="btn btn-outline btn-sm" onclick="XA.clearAll()">🗑️ امتحان جديد</button>
+              <span id="xa-status" style="font-size:12.5px;color:#475569">${esc(status)}</span></div>${thumbs(srcImgs, 'XA.rmSrc')}`);
+        const e = exam;
+        const secs = e.sections.map((s, si) => `<div style="border:1.5px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:#fffdf5">
+            <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><div style="flex:1">${inp(s.title, `XA.secSet(${si},'title',this.value)`, 'عنوان القسم: السؤال الأول — اختر الإجابة الصحيحة')}</div><button class="btn btn-outline btn-sm" onclick="XA.secDel(${si})" title="حذف القسم">🗑️ القسم</button></div>
+            ${s.questions.map((q, qi) => qEditor(q, si, qi, e.sections.slice(0, si).reduce((a, x) => a + x.questions.length, 0) + qi + 1)).join('')}
+            <button class="btn btn-outline btn-sm" onclick="XA.qAdd(${si})">➕ سؤال</button></div>`).join('');
+        const edCard = card('✏️ ٣) المراجعة والتعديل', `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+              <div style="grid-column:1/-1">${lbl('عنوان الامتحان')}${inp(e.title, "XA.ex('title',this.value)")}</div>
+              <div>${lbl('المادة')}${inp(e.subject, "XA.ex('subject',this.value)")}</div><div>${lbl('الصف')}${inp(e.stage, "XA.ex('stage',this.value)")}</div>
+              <div>${lbl('الفصل الدراسي')}${inp(e.term, "XA.ex('term',this.value)")}</div><div>${lbl('التاريخ')}${inp(e.date, "XA.ex('date',this.value)")}</div>
+              <div>${lbl('الزمن')}${inp(e.duration, "XA.ex('duration',this.value)")}</div><div>${lbl('الدرجة الكلية')}${inp(e.total, "XA.ex('total',this.value)")}</div>
+              <div style="grid-column:1/-1">${lbl('تعليمات (سطر لكل تعليمة)')}<textarea rows="2" oninput="XA.ex('instructions',this.value.split('\\n').filter(x=>x.trim()))" style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(e.instructions.join('\n'))}</textarea></div></div>
+            ${secs}<button class="btn btn-outline btn-sm" onclick="XA.secAdd()">➕ قسم جديد</button>`);
+        const prCard = card('👁️ ٤) المعاينة والتنزيل', `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <button class="btn btn-primary" onclick="XA.pdf()">📄 تنزيل PDF</button><button class="btn btn-success" onclick="XA.word()">📝 تنزيل Word</button>
+              <button class="btn btn-outline" onclick="XA.print()">🖨️ طباعة</button></div>
+            <iframe id="xa-prev" style="width:100%;height:760px;border:1.5px solid var(--border);border-radius:10px;background:#cbd5e1"></iframe>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:6px">ملف Word بيتفتح ويتعدّل عادي (الشعار بيظهر في PDF والمعاينة؛ في Word ضيفه يدوي لو عايزه). الملفات بتتحفظ في فولدر «09-الامتحانات» لو فعّلت الحفظ في الفولدر.</div>`);
+        root.innerHTML = settings + tplCard + srcCard + edCard + prCard;
+        refreshPreview();
+    }
+    function qEditor(q, si, qi, n) {
+        const ta = (rows, val, on, ph) => `<textarea rows="${rows}" oninput="${on}" placeholder="${esc(ph || '')}" style="width:100%;padding:7px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(val)}</textarea>`;
+        let extra = '';
+        if (q.type === 'mcq') extra = `<div style="margin-top:4px">${lbl('الاختيارات (سطر لكل اختيار)')}${ta(3, q.choices.join('\n'), `XA.qChoices(${si},${qi},this.value)`)}</div>`;
+        if (q.type === 'match') extra = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px"><div>${lbl('العمود الأول')}${ta(3, q.left.join('\n'), `XA.qCols(${si},${qi},'left',this.value)`)}</div><div>${lbl('العمود الثاني')}${ta(3, q.right.join('\n'), `XA.qCols(${si},${qi},'right',this.value)`)}</div></div>`;
+        if (q.type === 'essay') extra = `<div style="margin-top:4px">${lbl('عدد خطوط الإجابة (فارغ = حسب القالب)')}<input type="number" min="0" max="12" value="${esc(q.lines)}" oninput="XA.qSet(${si},${qi},'lines',this.value)" style="padding:6px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>`;
+        return `<div style="border:1px dashed #d6c98f;border-radius:10px;padding:8px;margin:6px 0;background:#fff">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px"><b style="color:var(--navy)">${n}</b>
+              ${sel(Object.entries(QTYPES), q.type, `XA.qType(${si},${qi},this.value)`)}
+              <input value="${esc(q.marks)}" placeholder="الدرجة" oninput="XA.qSet(${si},${qi},'marks',this.value)" style="padding:6px;border:1.5px solid var(--border);border-radius:8px;width:70px">
+              <span style="flex:1"></span><button class="btn btn-outline btn-sm" onclick="XA.qMove(${si},${qi},-1)">▲</button><button class="btn btn-outline btn-sm" onclick="XA.qMove(${si},${qi},1)">▼</button><button class="btn btn-outline btn-sm" onclick="XA.qDel(${si},${qi})">🗑️</button></div>
+            ${ta(2, q.text, `XA.qSet(${si},${qi},'text',this.value)`, 'نص السؤال')}${extra}</div>`;
+    }
+    function setStatus(m) { status = m || ''; const el = $('xa-status'); if (el) el.textContent = status; }
+    function refreshPreview() { const f = $('xa-prev'); if (f) f.srcdoc = previewDoc(); }
+    function later() { lss(DRAFT_KEY, JSON.stringify(exam)); lss(TPL_KEY, JSON.stringify(tpl)); clearTimeout(previewT); previewT = setTimeout(refreshPreview, 450); }
+
+    const XA = window.XA = {
+        _srcText: '',
+        init() { if (typeof DB === 'undefined' || !DB) return; render(); },
+        prov(v) { lss('bsh_sai_provider', v); render(); },
+        key(v) { const p = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini'; lss('bsh_ai_' + p + '_key', v.trim()); },
+        tp(k, v) { tpl[k] = v; tpl = sanitizeTpl(tpl); if (k === 'headerLines') tpl.headerLines = v.map(String); later(); if (k === 'metaFields') render(); },
+        meta(k, on) { const has = tpl.metaFields.some(f => f.key === k); if (on && !has) tpl.metaFields.push({ label: META_KEYS[k], key: k }); if (!on) tpl.metaFields = tpl.metaFields.filter(f => f.key !== k); later(); render(); },
+        metaLabel(k, v) { const f = tpl.metaFields.find(x => x.key === k); if (f) f.label = v; later(); },
+        resetTpl() { tpl = clone(DEFAULT_TPL); later(); render(); },
+        async tplFiles(files) { tplImgs = tplImgs.concat(await filesToImages(files)).slice(0, 4); render(); },
+        rmTpl(i) { tplImgs.splice(i, 1); render(); },
+        async analyzeTpl() {
+            if (busy || !tplImgs.length) return;
+            busy = true; render(); setStatus('جاري تحليل القالب…');
+            try { const j = await ai(TPL_PROMPT, tplImgs); tpl = sanitizeTpl(j); later(); toast('✅ تم تحليل القالب — راجعه وعدّل لو لزم'); }
+            catch (e) { toast('❌ ' + (e.message || e)); }
+            busy = false; setStatus(''); render();
+        },
+        async srcFiles(files) { const t = await readTextFiles(files); if (t) { XA._srcText = (($('xa-src') && $('xa-src').value) || XA._srcText || '') + '\n' + t; } srcImgs = srcImgs.concat(await filesToImages(files)).slice(0, 10); render(); },
+        rmSrc(i) { srcImgs.splice(i, 1); render(); },
+        clearAll() { if (!confirm('بدء امتحان جديد؟ سيتم مسح الامتحان الحالي.')) return; exam = blankExam(); srcImgs = []; XA._srcText = ''; later(); render(); },
+        async extract() {
+            if (busy) return;
+            const txt = ($('xa-src') && $('xa-src').value || '').trim(); XA._srcText = txt;
+            if (!txt && !srcImgs.length) { toast('⚠️ الصق نص الامتحان أو ارفع صورة'); return; }
+            busy = true; render(); setStatus('جاري قراءة الامتحان وتنسيقه… (ممكن ياخد دقيقة)');
+            try {
+                const prompt = EXAM_PROMPT + (txt ? '\n\nنص الامتحان:\n' + txt : '');
+                const j = await ai(prompt, srcImgs);
+                const e = sanitizeExam(j); if (!e || !e.sections.some(s => s.questions.length)) throw new Error('لم أجد أسئلة في المحتوى — جرّب صورة أوضح أو نصاً');
+                exam = e; later(); toast('✅ تم استخراج ' + e.sections.reduce((a, s) => a + s.questions.length, 0) + ' سؤال — راجعهم قبل التنزيل');
+            } catch (e) { toast('❌ ' + (e.message || e)); }
+            busy = false; setStatus(''); render();
+        },
+        ex(k, v) { exam[k] = v; later(); },
+        secSet(si, k, v) { exam.sections[si][k] = v; later(); },
+        secAdd() { exam.sections.push({ title: '', questions: [] }); later(); render(); },
+        secDel(si) { if (exam.sections.length > 1 || exam.sections[0].questions.length) { if (!confirm('حذف القسم بكل أسئلته؟')) return; } exam.sections.splice(si, 1); if (!exam.sections.length) exam.sections.push({ title: '', questions: [] }); later(); render(); },
+        qAdd(si) { exam.sections[si].questions.push(sanitizeQ({ type: 'other', text: '' })); later(); render(); },
+        qDel(si, qi) { exam.sections[si].questions.splice(qi, 1); later(); render(); },
+        qMove(si, qi, d) { const a = exam.sections[si].questions, j = qi + d; if (j < 0 || j >= a.length) return; [a[qi], a[j]] = [a[j], a[qi]]; later(); render(); },
+        qType(si, qi, v) { exam.sections[si].questions[qi].type = v; later(); render(); },
+        qSet(si, qi, k, v) { exam.sections[si].questions[qi][k] = v; later(); },
+        qChoices(si, qi, v) { exam.sections[si].questions[qi].choices = v.split('\n').filter(x => x.trim()); later(); },
+        qCols(si, qi, k, v) { exam.sections[si].questions[qi][k] = v.split('\n').filter(x => x.trim()); later(); },
+        async pdf() {
+            if (!exam.sections.some(s => s.questions.length)) { toast('⚠️ لا توجد أسئلة'); return; }
+            if (typeof _exportHTMLtoPDF !== 'function') { toast('⚠️ وحدة PDF غير جاهزة'); return; }
+            await _exportHTMLtoPDF(pdfHtml(), 'portrait', fileBase());
+        },
+        word() {
+            if (!exam.sections.some(s => s.questions.length)) { toast('⚠️ لا توجد أسئلة'); return; }
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿', wordHtml()], { type: 'application/msword' })); a.download = fileBase() + '.doc'; a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('📝 جاري تنزيل ملف Word');
+        },
+        print() { const f = $('xa-prev'); if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); } },
+        _dbg: { get tpl() { return tpl; }, get exam() { return exam; }, set exam(v) { exam = sanitizeExam(v); }, wordHtml, pdfHtml, flowHtml, sanitizeExam, sanitizeTpl, parseJson }
+    };
+    window.examAsstInit = () => XA.init();
 })();
 </script>
 </body>
