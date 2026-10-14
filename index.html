@@ -32892,23 +32892,26 @@ ${readDocs}
 })();
 </script>
 <script>
-/* ═══════════════ مساعد الامتحانات: قالب + استخراج من صور/نص + تنسيق + تنزيل PDF/Word ═══════════════ */
+/* ═══════════════ مساعد الامتحانات: قالب (صورة/PDF/Word) + استخراج من صور/PDF/Word/نص + قبطي + تنسيق + تنزيل PDF/Word ═══════════════ */
 (function () {
-    const TPL_KEY = 'bsh_exam_tpl_v1', DRAFT_KEY = 'bsh_exam_draft_v1';
+    const TPL_KEY = 'bsh_exam_tpl_v1', DRAFT_KEY = 'bsh_exam_draft_v1', LEG_KEY = 'bsh_exam_legacy_v1', FONT_KEY = 'bsh_legacy_font_v1';
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const escBr = s => esc(s).replace(/\n/g, '<br>');
     const clone = o => JSON.parse(JSON.stringify(o));
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const lsg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-    const lss = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+    const lss = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
     const loadJson = k => { try { return JSON.parse(lsg(k) || 'null'); } catch (e) { return null; } };
     const toast = m => { try { showToast(m); } catch (e) { } };
     const META_KEYS = { subject: 'المادة', stage: 'الصف', term: 'الفصل الدراسي', date: 'التاريخ', duration: 'الزمن', total: 'الدرجة', year: 'العام الدراسي' };
     const QTYPES = { mcq: 'اختيار من متعدد', tf: 'صح / خطأ', complete: 'أكمل', essay: 'مقالي', match: 'وصّل', other: 'أخرى' };
+    const LEGACY_FONT_RE = /(shenouda|avva|\bcs[\s_-]?[a-z]|coptic|copt|athanasius|kamal)/i;
+    const UNI_COPTIC_FONT_RE = /(antinoou|noto|segoe|athena|unicode)/i;
+    const COP_RE = /[Ⲁ-⳿Ϣ-ϯ]+/g;
+    const COPTIC_STACK = "'Antinoou','New Athena Unicode','Noto Sans Coptic','Segoe UI Historic','Segoe UI Symbol',serif";
 
     const DEFAULT_TPL = {
-        name: 'القالب الافتراضي', headerLines: ['{schoolName}', 'امتحان {subject} — {stage}'], showLogo: true, logoSide: 'right',
+        name: 'القالب الافتراضي', headerLines: ['{schoolName}', 'امتحان {subject} — {stage}'], showLogo: true, logoSide: 'right', logoData: '',
         metaFields: [{ label: 'المادة', key: 'subject' }, { label: 'الصف', key: 'stage' }, { label: 'التاريخ', key: 'date' }, { label: 'الزمن', key: 'duration' }, { label: 'الدرجة', key: 'total' }],
         studentLine: true, font: 'Cairo', baseSize: 14, color: '#0d2645', border: 'single', headerStyle: 'banner', qStyle: 'num', choiceMarkers: 'abjd', marksPosition: 'right', answerLines: 3, footer: ''
     };
@@ -32919,8 +32922,9 @@ ${readDocs}
         const al = Math.round(+t.answerLines);
         return {
             name: String(t.name || 'قالب مخصّص').slice(0, 60),
-            headerLines: (Array.isArray(t.headerLines) ? t.headerLines : []).map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, 6),
+            headerLines: (Array.isArray(t.headerLines) ? t.headerLines : []).map(x => String(x).slice(0, 160)).slice(0, 6),
             showLogo: t.showLogo !== false, logoSide: pick(t.logoSide, ['right', 'left', 'both'], 'right'),
+            logoData: typeof t.logoData === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(t.logoData) && t.logoData.length < 400000 ? t.logoData : '',
             metaFields: mf.length ? mf : clone(DEFAULT_TPL.metaFields), studentLine: t.studentLine !== false,
             font: pick(t.font, ['Cairo', 'Amiri', 'Tahoma'], 'Cairo'), baseSize: clamp(+t.baseSize || 14, 11, 20),
             color: /^#[0-9a-fA-F]{6}$/.test(t.color) ? t.color : '#0d2645', border: pick(t.border, ['none', 'single', 'double'], 'single'),
@@ -32950,7 +32954,134 @@ ${readDocs}
     }
     let tpl = loadJson(TPL_KEY) ? sanitizeTpl(loadJson(TPL_KEY)) : clone(DEFAULT_TPL);
     let exam = sanitizeExam(loadJson(DRAFT_KEY)) || blankExam();
-    let tplImgs = [], srcImgs = [], srcFiles = [], busy = false, previewT = null, status = '';
+    let legacy = loadJson(LEG_KEY) || {};            // نصوص بخط قبطي قديم (البابا شنودة…): ⟪C1⟫ → {font,text}
+    let legacySeq = Object.keys(legacy).reduce((m, k) => Math.max(m, +k.slice(1) || 0), 0);
+    let tplImgs = [], tplDocx = null, srcImgs = [], srcNote = [], busy = false, previewT = null, status = '', fontMeta = loadJson(FONT_KEY + '_meta') || null;
+
+    /* ───────── الخط القبطي المرفوع (اختياري) ───────── */
+    function fontFaceCss() {
+        const d = lsg(FONT_KEY + '_data'); if (!d || !fontMeta || !fontMeta.family) return '';
+        return `@font-face{font-family:'${String(fontMeta.family).replace(/'/g, '')}';src:url(${d});font-display:block}`;
+    }
+    function injectFont() {
+        let st = $('xa-fontface'); const css = fontFaceCss();
+        if (!st) { st = document.createElement('style'); st.id = 'xa-fontface'; document.head.appendChild(st); }
+        st.textContent = css;
+    }
+
+    /* ───────── قراءة الملفات: ZIP / DOCX / PDF ───────── */
+    async function unzip(buf) {
+        const u8 = new Uint8Array(buf), dv = new DataView(buf), out = new Map();
+        let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+        if (e < 0) throw new Error('ملف غير صالح');
+        const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+        for (let i = 0; i < n; i++) {
+            if (dv.getUint32(p, true) !== 0x02014b50) break;
+            const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+            const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen)); p += 46 + nlen + xlen + clen;
+            const ln = dv.getUint16(lho + 26, true), lx = dv.getUint16(lho + 28, true), start = lho + 30 + ln + lx, raw = u8.subarray(start, start + csize);
+            if (/\.(xml|rels)$/.test(name) || /^word\/media\//.test(name)) {
+                if (method === 0) out.set(name, raw);
+                else if (method === 8) { const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(raw); w.close(); out.set(name, new Uint8Array(await new Response(ds.readable).arrayBuffer())); }
+            }
+        }
+        return out;
+    }
+    const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+    function newToken(font, text) { const k = 'C' + (++legacySeq); legacy[k] = { font, text }; return '⟪' + k + '⟫'; }
+    function runFont(r) { const f = r.getElementsByTagName('w:rFonts')[0]; if (!f) return ''; return f.getAttribute('w:ascii') || f.getAttribute('w:hAnsi') || f.getAttribute('w:cs') || f.getAttribute('w:eastAsia') || ''; }
+    function paraLine(p, st) {
+        let text = '', prevLegacy = null;
+        Array.from(p.getElementsByTagName('w:r')).forEach(r => {
+            const t = Array.from(r.childNodes).map(n => n.nodeName === 'w:t' ? n.textContent : n.nodeName === 'w:tab' ? '\t' : n.nodeName === 'w:br' ? '\n' : '').join('');
+            if (!t) return;
+            const f = runFont(r);
+            st.fonts[f || '—'] = (st.fonts[f || '—'] || 0) + t.length;
+            if (f && LEGACY_FONT_RE.test(f) && !UNI_COPTIC_FONT_RE.test(f) && /\S/.test(t)) {
+                st.legacyFonts.add(f);
+                if (!st.tokenize) { text += '«نص قبطي»'; return; }
+                if (prevLegacy && prevLegacy.font === f) { prevLegacy.text += t; legacy[prevLegacy.key].text = prevLegacy.text; return; }
+                const tok = newToken(f, t), key = tok.slice(1, -1); prevLegacy = { key, font: f, text: t }; text += tok;
+            } else { prevLegacy = null; text += t; }
+        });
+        const pr = p.getElementsByTagName('w:pPr')[0], jc = pr && pr.getElementsByTagName('w:jc')[0], r0 = p.getElementsByTagName('w:r')[0];
+        const sz = r0 && r0.getElementsByTagName('w:sz')[0], col = r0 && r0.getElementsByTagName('w:color')[0], bold = !!(r0 && r0.getElementsByTagName('w:b')[0]);
+        if (col && col.getAttribute('w:val') && !/^(auto|000000)$/i.test(col.getAttribute('w:val'))) st.colors[col.getAttribute('w:val')] = (st.colors[col.getAttribute('w:val')] || 0) + text.length;
+        return { text, align: jc ? jc.getAttribute('w:val') : '', size: sz ? (+sz.getAttribute('w:val') || 0) / 2 : 0, bold, color: col ? col.getAttribute('w:val') : '' };
+    }
+    function partLines(xml, st) {
+        const doc = new DOMParser().parseFromString(xml, 'application/xml'), body = doc.getElementsByTagName('w:body')[0] || doc.documentElement, out = [];
+        const walk = el => Array.from(el.childNodes).forEach(n => {
+            if (n.nodeName === 'w:p') { const l = paraLine(n, st); if (l.text.trim()) out.push(l); }
+            else if (n.nodeName === 'w:tbl') {
+                st.tables++;
+                Array.from(n.getElementsByTagName('w:tr')).forEach(tr => {
+                    const cells = Array.from(tr.childNodes).filter(c => c.nodeName === 'w:tc').map(tc => Array.from(tc.getElementsByTagName('w:p')).map(p => paraLine(p, st).text).filter(x => x.trim()).join(' / '));
+                    if (cells.some(c => c.trim())) out.push({ text: cells.join(' | '), align: '', size: 0, bold: false, color: '', table: true });
+                });
+            } else if (n.childNodes && n.childNodes.length && /^w:(body|sdt|sdtContent|customXml)$/.test(n.nodeName)) walk(n);
+        });
+        walk(body); return out;
+    }
+    async function docxParse(file, tokenize) {
+        const files = await unzip(await file.arrayBuffer());
+        if (!files.has('word/document.xml')) throw new Error('ملف Word غير مدعوم — احفظه بصيغة .docx');
+        const st = { fonts: {}, colors: {}, legacyFonts: new Set(), tables: 0, tokenize: !!tokenize }, td = n => new TextDecoder().decode(files.get(n));
+        const hdr = []; Array.from(files.keys()).filter(n => /^word\/header\d*\.xml$/.test(n)).forEach(n => hdr.push(...partLines(td(n), st)));
+        const body = partLines(td('word/document.xml'), st);
+        const ftr = []; Array.from(files.keys()).filter(n => /^word\/footer\d*\.xml$/.test(n)).forEach(n => ftr.push(...partLines(td(n), st)));
+        const docXml = td('word/document.xml');
+        const media = Array.from(files.keys()).filter(n => /^word\/media\/.+\.(png|jpe?g|gif)$/i.test(n)).sort((a, b) => files.get(b).length - files.get(a).length);
+        let logo = ''; if (media.length) { const n = media[0], ext = /png$/i.test(n) ? 'png' : /gif$/i.test(n) ? 'gif' : 'jpeg'; if (files.get(n).length < 280000) logo = 'data:image/' + ext + ';base64,' + b64(files.get(n)); }
+        const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
+        return { header: hdr, body, footer: ftr, logo, mediaCount: media.length, fonts: st.fonts, domFont: (top(st.fonts) || [''])[0], domColor: (top(st.colors) || [''])[0], tables: st.tables, pageBorder: /<w:pgBorders/.test(docXml), legacyFonts: Array.from(st.legacyFonts) };
+    }
+    const fmtLine = l => `[${l.align || 'start'}|${l.size || '?'}pt|${l.bold ? 'غامق' : 'عادي'}|${l.color || '-'}] ${l.text.replace(/⟪C\d+⟫/g, '«نص قبطي»').slice(0, 140)}`;
+    function docxOutline(d) {
+        return 'ترويسة الصفحة (Header):\n' + (d.header.map(fmtLine).join('\n') || '—') + '\n\nمحتوى الصفحة:\n' + d.body.slice(0, 45).map(fmtLine).join('\n') + '\n\nتذييل:\n' + (d.footer.map(fmtLine).join('\n') || '—')
+            + `\n\nمعلومات عامة: أكثر خط استخداماً: ${d.domFont || '—'} | أكثر لون: ${d.domColor || '—'} | عدد الجداول: ${d.tables} | عدد الصور (شعار): ${d.mediaCount} | إطار للصفحة: ${d.pageBorder ? 'نعم' : 'لا'}`;
+    }
+    function docxPlain(d) { return d.body.map(l => l.text).join('\n'); }
+    let _pdfjs = null;
+    async function loadPdfJs() {
+        if (_pdfjs) return _pdfjs;
+        const V = '3.11.174', base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + V + '/';
+        if (!window.pdfjsLib) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = base + 'pdf.min.js'; s.onload = res; s.onerror = () => rej(new Error('تعذّر تحميل مكتبة قراءة PDF — تأكد من الإنترنت')); document.head.appendChild(s); });
+        const w = await (await fetch(base + 'pdf.worker.min.js')).text();
+        pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([w], { type: 'text/javascript' }));
+        return (_pdfjs = pdfjsLib);
+    }
+    async function pdfToImages(file, maxPages) {
+        const lib = await loadPdfJs(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
+        for (let i = 1; i <= Math.min(pdf.numPages, maxPages || 6); i++) {
+            const pg = await pdf.getPage(i), vp0 = pg.getViewport({ scale: 1 }), scale = Math.min(2.2, 1800 / Math.max(vp0.width, vp0.height)), vp = pg.getViewport({ scale });
+            const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+            await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            const url = c.toDataURL('image/jpeg', 0.85); out.push({ b64: url.split(',')[1], mtype: 'image/jpeg', dataUrl: url }); c.width = 0; c.height = 0;
+        }
+        return { images: out, pages: pdf.numPages };
+    }
+    async function imageFile(f) {
+        const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
+        const im = { b64: dataUrl.split(',')[1], mtype: f.type || 'image/jpeg' };
+        const sm = typeof _shrinkImageForAI === 'function' ? await _shrinkImageForAI(im, 2000, 0.85) : im;
+        return { b64: sm.b64, mtype: sm.mtype, dataUrl };
+    }
+    // يُرجع {images, docx, text, notes} من قائمة ملفات متنوعة
+    async function ingest(files, opts) {
+        const r = { images: [], docx: null, text: '', notes: [] };
+        for (const f of Array.from(files || [])) {
+            try {
+                if (/^image\//.test(f.type)) r.images.push(await imageFile(f));
+                else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { toast('⏳ جاري قراءة ' + f.name); const p = await pdfToImages(f, opts && opts.maxPages); r.images.push(...p.images); r.notes.push(f.name + ': ' + p.images.length + (p.pages > p.images.length ? ' من ' + p.pages : '') + ' صفحة'); }
+                else if (/\.docx$/i.test(f.name)) { r.docx = await docxParse(f, opts && opts.tokenize); r.notes.push(f.name + ': Word' + (r.docx.legacyFonts.length ? ' — فيه خط قبطي خاص: ' + r.docx.legacyFonts.join('، ') : '')); }
+                else if (/\.doc$/i.test(f.name)) r.notes.push('⚠️ ' + f.name + ' ملف Word قديم (.doc) — افتحه واحفظه بصيغة .docx أو PDF');
+                else if (/^text\//.test(f.type) || /\.(txt|md)$/i.test(f.name)) r.text += '\n' + await new Promise(res => { const rd = new FileReader(); rd.onload = e => res(String(e.target.result || '')); rd.readAsText(f, 'UTF-8'); });
+                else r.notes.push('⚠️ نوع غير مدعوم: ' + f.name);
+            } catch (e) { r.notes.push('❌ ' + f.name + ': ' + (e.message || e)); }
+        }
+        return r;
+    }
 
     /* ───────── الذكاء الاصطناعي ───────── */
     function creds() {
@@ -32970,37 +33101,21 @@ ${readDocs}
     }
     async function ai(prompt, images) {
         const { provider, key } = creds();
-        window.__llmDeadline = Date.now() + 150000;
+        window.__llmDeadline = Date.now() + 170000;
         try {
             const raw = images && images.length ? await _callVision(provider, key, prompt, images.map(i => ({ b64: i.b64, mtype: i.mtype }))) : await window.__advLlm(provider, key, 'أنت مساعد دقيق في تفريغ وتنسيق ورقات الامتحانات. أعد JSON فقط.', [{ role: 'user', text: prompt }]);
             return parseJson(raw);
         } finally { window.__llmDeadline = 0; }
     }
-    const TPL_PROMPT = 'هذه صورة (أو صور) قالب ورقة امتحان مدرسية. حلّل شكل الورقة (الترويسة، الحقول، الخط، الألوان، شكل ترقيم الأسئلة) وأعد JSON فقط بهذا الشكل بالضبط:\n'
-        + '{"name":"اسم قصير للقالب","headerLines":["سطور الترويسة من الأعلى للأسفل"],"showLogo":true|false,"logoSide":"right|left|both","metaFields":[{"label":"العنوان كما يظهر","key":"subject|stage|term|date|duration|total|year"}],"studentLine":true|false,"font":"Cairo|Amiri|Tahoma","baseSize":رقم بين 11 و 20,"color":"#RRGGBB اللون الأساسي","border":"none|single|double","headerStyle":"banner|plain|boxed","qStyle":"num|arnum|sas","choiceMarkers":"abjd|abc|123","marksPosition":"right|none","answerLines":عدد خطوط الإجابة المعتاد للسؤال المقالي,"footer":"نص التذييل إن وُجد"}\n'
-        + 'قواعد: استبدل في headerLines اسم المدرسة بـ {schoolName}، وعنوان الامتحان بـ {title}، والمادة بـ {subject}، والصف بـ {stage}، والفصل الدراسي بـ {term}، والعام بـ {year}، والتاريخ بـ {date}. qStyle: num = 1. ، arnum = ١- ، sas = س1: . choiceMarkers: abjd = أ ب ج د ، abc = a b c d ، 123 = أرقام. studentLine = هل يوجد سطر لاسم الطالب والفصل. لا تُضف أي نص خارج JSON.';
+    const TPL_SCHEMA = '{"name":"اسم قصير للقالب","headerLines":["سطور الترويسة من الأعلى للأسفل"],"showLogo":true|false,"logoSide":"right|left|both","metaFields":[{"label":"العنوان كما يظهر","key":"subject|stage|term|date|duration|total|year"}],"studentLine":true|false,"font":"Cairo|Amiri|Tahoma","baseSize":رقم بين 11 و 20,"color":"#RRGGBB اللون الأساسي","border":"none|single|double","headerStyle":"banner|plain|boxed","qStyle":"num|arnum|sas","choiceMarkers":"abjd|abc|123","marksPosition":"right|none","answerLines":عدد خطوط الإجابة المعتاد للسؤال المقالي,"footer":"نص التذييل إن وُجد"}';
+    const TPL_RULES = '\nقواعد: استبدل في headerLines اسم المدرسة بـ {schoolName}، وعنوان الامتحان بـ {title}، والمادة بـ {subject}، والصف بـ {stage}، والفصل الدراسي بـ {term}، والعام بـ {year}، والتاريخ بـ {date}. qStyle: num = 1. ، arnum = ١- ، sas = س1: . choiceMarkers: abjd = أ ب ج د ، abc = a b c d ، 123 = أرقام. studentLine = هل يوجد سطر لاسم الطالب والفصل. إن كان الخط المستخدم نسخاً (مثل Traditional Arabic) فاختر Amiri، وإلا Cairo. لا تُضف أي نص خارج JSON.';
+    const TPL_IMG_PROMPT = 'هذه صورة (أو صور) قالب ورقة امتحان مدرسية. حلّل شكل الورقة (الترويسة، الحقول، الخط، الألوان، شكل ترقيم الأسئلة) وأعد JSON فقط بهذا الشكل بالضبط:\n' + TPL_SCHEMA + TPL_RULES;
+    const TPL_DOCX_PROMPT = o => 'هذا وصف نصي مستخرج من ملف Word لقالب ورقة امتحان مدرسية (كل سطر بصيغة [المحاذاة|حجم الخط|غامق|اللون] النص). حلّل منه تصميم الورقة وأعد JSON فقط بهذا الشكل بالضبط:\n' + TPL_SCHEMA + TPL_RULES + '\n\nالوصف:\n' + o;
     const EXAM_PROMPT = 'فرّغ الامتحان التالي (الصور و/أو النص) إلى JSON منظّم، وأعد JSON فقط بهذا الشكل:\n'
         + '{"title":"عنوان الامتحان","subject":"المادة","stage":"الصف/المرحلة","term":"الفصل الدراسي إن ذُكر","date":"","duration":"","total":"الدرجة الكلية إن ذُكرت","instructions":["تعليمات الامتحان إن وُجدت"],"sections":[{"title":"عنوان القسم مثل: السؤال الأول: اختر الإجابة الصحيحة","intro":"","questions":[{"type":"mcq|tf|complete|essay|match|other","text":"نص السؤال بدون رقمه","choices":["الاختيارات بدون حروف الترقيم"],"left":["العمود الأول لأسئلة التوصيل"],"right":["العمود الثاني"],"marks":"الدرجة إن ظهرت","lines":عدد خطوط الإجابة إن ظهر}]}]}\n'
-        + 'قواعد صارمة: انسخ النص حرفياً كما هو بدون ترجمة أو تلخيص أو تصحيح للمحتوى، وحافظ على التشكيل والنصوص القبطية والأرقام. لا تحلّ الأسئلة ولا تضف إجابات. احذف أرقام الأسئلة وحروف الاختيارات (أ ب ج د) من النص. في أسئلة (أكمل) أبقِ الفراغ كنقاط ........ . إن كان الامتحان على عدة صور فرتّبها بترتيبها وادمجها في امتحان واحد. أي شيء غير واضح اكتبه كما تراه ولا تخمّن. لا تُضف أي نص خارج JSON.';
-
-    async function filesToImages(files) {
-        const out = [];
-        for (const f of Array.from(files || [])) {
-            if (!/^image\//.test(f.type)) continue;
-            const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
-            const im = { b64: dataUrl.split(',')[1], mtype: f.type || 'image/jpeg' };
-            const sm = typeof _shrinkImageForAI === 'function' ? await _shrinkImageForAI(im, 2000, 0.85) : im;
-            out.push({ b64: sm.b64, mtype: sm.mtype, dataUrl });
-        }
-        return out;
-    }
-    async function readTextFiles(files) {
-        let t = '';
-        for (const f of Array.from(files || [])) {
-            if (/^text\//.test(f.type) || /\.(txt|md)$/i.test(f.name)) t += '\n' + await new Promise(res => { const r = new FileReader(); r.onload = e => res(String(e.target.result || '')); r.readAsText(f, 'UTF-8'); });
-        }
-        return t.trim();
-    }
+        + 'قواعد صارمة: انسخ النص حرفياً كما هو بدون ترجمة أو تلخيص أو تصحيح للمحتوى، وحافظ على التشكيل والأرقام. لا تحلّ الأسئلة ولا تضف إجابات. احذف أرقام الأسئلة وحروف الاختيارات (أ ب ج د) من النص. في أسئلة (أكمل) أبقِ الفراغ كنقاط ........ . إن كان الامتحان على عدة صور فرتّبها بترتيبها وادمجها في امتحان واحد. أي شيء غير واضح اكتبه كما تراه ولا تخمّن.\n'
+        + 'النصوص القبطية: قد تظهر في الصور بخط «البابا شنودة» (حروف قبطية بشكل مخصوص). اكتبها بحروف قبطية Unicode (ⲁ ⲃ ⲅ ⲇ ⲉ ⲋ ⲍ ⲏ ⲑ ⲓ ⲕ ⲗ ⲙ ⲛ ⲝ ⲟ ⲡ ⲣ ⲥ ⲧ ⲩ ⲫ ⲭ ⲯ ⲱ ϣ ϥ ϧ ϩ ϫ ϭ ϯ) حرفاً بحرف كما هي بالضبط، بما فيها العلامات فوق الحروف إن وُجدت؛ لا تترجمها ولا تحوّلها لحروف عربية أو لاتينية، وإن لم تتضح اكتب أقرب قراءة ولا تحذف النص.\n'
+        + 'الرموز بين ⟪ ⟫ (مثل ⟪C1⟫) هي نصوص قبطية محمية: أبقها كما هي حرفياً في نفس موضعها داخل النص ولا تغيّرها ولا تحذفها ولا تضف داخلها شيئاً. لا تُضف أي نص خارج JSON.';
 
     /* ───────── التصيير (HTML) ───────── */
     function vars() { return { schoolName: (DB.settings && (DB.settings.schoolShort || DB.settings.churchName)) || 'المدرسة', title: exam.title, subject: exam.subject, stage: exam.stage, term: exam.term, year: DB.schoolYear || '', date: exam.date, duration: exam.duration, total: exam.total }; }
@@ -33008,13 +33123,21 @@ ${readDocs}
     const toAr = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
     const MARKS = { abjd: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'], abc: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 123: ['1', '2', '3', '4', '5', '6', '7', '8'] };
     const qNum = n => tpl.qStyle === 'arnum' ? toAr(n) + '-' : tpl.qStyle === 'sas' ? 'س' + n + ':' : n + '.';
-    const dots = s => esc(s).replace(/\n/g, '<br>').replace(/(_{3,}|\.{4,}|…{2,}|-{5,})/g, '<span class="xa-dots"></span>');
+    // نص غني: هروب HTML + نقاط الفراغ + نصوص قبطية بخط قديم (محمية) + حروف قبطية Unicode بخط مناسب
+    function rich(s) {
+        let h = esc(s).replace(/\n/g, '<br>').replace(/(_{3,}|\.{4,}|…{2,}|-{5,})/g, '<span class="xa-dots"></span>');
+        h = h.replace(/⟪(C\d+)⟫/g, (m, k) => { const L = legacy[k]; return L ? `<span class="xa-leg" style="font-family:'${String(L.font).replace(/['"<>]/g, '')}',serif">${esc(L.text)}</span>` : ''; });
+        return h.replace(COP_RE, m => `<span class="xa-cop">${m}</span>`);
+    }
+    const dots = rich;
 
     function docCss() {
         const f = tpl.font === 'Amiri' ? "'Amiri',serif" : tpl.font === 'Tahoma' ? 'Tahoma,sans-serif' : "'Cairo',sans-serif";
         const c = tpl.color, b = tpl.baseSize;
         const frame = tpl.border === 'double' ? '4px double ' + c : tpl.border === 'single' ? '2px solid ' + c : 'none';
-        return `.xa-doc{font-family:${f};font-size:${b}px;color:#111;direction:rtl;line-height:1.9}
+        return `${fontFaceCss()}
+.xa-doc{font-family:${f};font-size:${b}px;color:#111;direction:rtl;line-height:1.9}
+.xa-doc .xa-cop{font-family:${COPTIC_STACK};font-size:${b + 1}px;direction:ltr;unicode-bidi:embed}.xa-doc .xa-leg{font-size:${b + 3}px;direction:ltr;unicode-bidi:embed;line-height:1.4}
 .xa-doc table{border-collapse:collapse;width:100%}
 .xa-doc .xa-hdr td{vertical-align:middle;padding:6px 10px}
 .xa-doc .xa-hdr.banner{background:${c};color:#fff}.xa-doc .xa-hdr.banner td{color:#fff}
@@ -33031,19 +33154,21 @@ ${readDocs}
 .xa-doc .xa-foot{text-align:center;font-size:${b - 3}px;color:#666;margin-top:14px;border-top:1px solid #ccc;padding-top:4px}`;
     }
     function headerBlock(forWord) {
-        const lines = (tpl.headerLines.filter(l => String(l).trim()).length ? tpl.headerLines.filter(l => String(l).trim()) : ['{schoolName}']).map(subst);
-        const logo = !forWord && tpl.showLogo && typeof LOGO_B64 !== 'undefined' && LOGO_B64 ? `<img src="${LOGO_B64}" style="width:64px;height:64px;object-fit:contain;border-radius:50%;background:#fff;padding:3px">` : '';
+        const raw = tpl.headerLines.filter(l => String(l).trim()), lines = (raw.length ? raw : ['{schoolName}']).map(subst);
+        const src = tpl.logoData || (typeof LOGO_B64 !== 'undefined' && LOGO_B64 ? LOGO_B64 : '');
+        const logo = !forWord && tpl.showLogo && src ? `<img src="${src}" style="width:64px;height:64px;object-fit:contain;border-radius:50%;background:#fff;padding:3px">` : '';
         const L = (tpl.logoSide === 'left' || tpl.logoSide === 'both') ? logo : '', R = (tpl.logoSide === 'right' || tpl.logoSide === 'both') ? logo : '';
-        const txt = lines.map((l, i) => `<div class="${i === 0 ? 'xa-hl1' : 'xa-hl'}">${esc(l)}</div>`).join('');
+        const txt = lines.map((l, i) => `<div class="${i === 0 ? 'xa-hl1' : 'xa-hl'}">${rich(l)}</div>`).join('');
         return `<table class="xa-hdr ${tpl.headerStyle}"><tr><td style="width:84px;text-align:center">${R}</td><td>${txt}</td><td style="width:84px;text-align:center">${L}</td></tr></table>`;
     }
     function metaBlock() {
-        const v = vars(), cells = tpl.metaFields.map(f => `<td><b>${esc(f.label)}:</b> ${esc(v[f.key] || '')}</td>`).join('');
+        const v = vars(), cells = tpl.metaFields.map(f => `<td><b>${esc(f.label)}:</b> ${rich(v[f.key] || '')}</td>`).join('');
         return (cells ? `<table class="xa-meta" style="margin-top:8px"><tr>${cells}</tr></table>` : '')
             + (tpl.studentLine ? `<div class="xa-stu"><b>اسم الطالب:</b> <span class="xa-dots" style="min-width:230px"></span> &nbsp;&nbsp; <b>الفصل:</b> <span class="xa-dots" style="min-width:90px"></span></div>` : '');
     }
     function choicesTable(chs) {
-        const mx = Math.max(...chs.map(c => c.length), 0), cols = mx <= 14 && chs.length >= 4 ? 4 : mx <= 34 && chs.length > 1 ? 2 : 1;
+        const plain = c => c.replace(/⟪C\d+⟫/g, m => (legacy[m.slice(1, -1)] || { text: '' }).text);
+        const mx = Math.max(...chs.map(c => plain(c).length), 0), cols = mx <= 14 && chs.length >= 4 ? 4 : mx <= 34 && chs.length > 1 ? 2 : 1;
         const mk = MARKS[tpl.choiceMarkers]; let rows = '';
         for (let i = 0; i < chs.length; i += cols) {
             rows += '<tr>' + Array.from({ length: cols }, (_, k) => { const idx = i + k; return idx < chs.length ? `<td style="width:${100 / cols}%"><b>${mk[idx] || ''}-</b> ${dots(chs[idx])}</td>` : '<td></td>'; }).join('') + '</tr>';
@@ -33066,33 +33191,51 @@ ${readDocs}
     }
     function flowHtml(forWord) {
         let h = headerBlock(forWord) + metaBlock();
-        if (exam.instructions.length) h += `<div class="xa-inst"><b>تعليمات:</b> ${exam.instructions.map(escBr).join(' — ')}</div>`;
+        if (exam.instructions.length) h += `<div class="xa-inst"><b>تعليمات:</b> ${exam.instructions.map(rich).join(' — ')}</div>`;
         let n = 0;
         exam.sections.forEach(s => {
-            if (s.title || s.intro) h += `<div class="xa-sec section">${esc(s.title)}${s.intro ? `<div style="font-weight:400;font-size:${tpl.baseSize - 1}px">${escBr(s.intro)}</div>` : ''}</div>`;
+            if (s.title || s.intro) h += `<div class="xa-sec section">${rich(s.title)}${s.intro ? `<div style="font-weight:400;font-size:${tpl.baseSize - 1}px">${rich(s.intro)}</div>` : ''}</div>`;
             s.questions.forEach(q => { n++; h += qBlock(q, n); });
         });
-        if (tpl.footer) h += `<div class="xa-foot">${esc(tpl.footer)}</div>`;
+        if (tpl.footer) h += `<div class="xa-foot">${rich(tpl.footer)}</div>`;
         return h;
     }
-    const FONT_LINK = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">';
-    const fileBase = () => ('امتحان_' + (exam.subject || exam.title || 'جديد') + (exam.stage ? '_' + exam.stage : '')).replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_');
+    const FONT_LINK = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Amiri:wght@400;700&family=Noto+Sans+Coptic&display=swap" rel="stylesheet">';
+    const fileBase = () => ('امتحان_' + (exam.subject || exam.title || 'جديد') + (exam.stage ? '_' + exam.stage : '')).replace(/[\\/:*?"<>|⟪⟫]/g, '_').replace(/\s+/g, '_');
     function previewDoc() { return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">${FONT_LINK}<style>body{margin:0;background:#cbd5e1}.paper{width:794px;max-width:100%;min-height:1123px;margin:14px auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.25);padding:38px 46px;box-sizing:border-box}${docCss()}</style></head><body><div class="paper xa-doc">${flowHtml(false)}</div></body></html>`; }
     function pdfHtml() { return FONT_LINK + `<style>${docCss()}</style><div class="xa-doc" style="padding:34px 44px;width:794px;box-sizing:border-box">${flowHtml(false)}</div>`; }
     function wordHtml() {
+        const css = docCss().replace(/@font-face\{[^}]*\}/g, '');
         return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(fileBase())}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page Section1{size:21cm 29.7cm;margin:1.6cm 1.8cm;mso-page-orientation:portrait}div.Section1{page:Section1}body{direction:rtl}${docCss()}</style></head><body dir="rtl"><div class="Section1 xa-doc" dir="rtl">${flowHtml(true)}</div></body></html>`;
+<style>@page Section1{size:21cm 29.7cm;margin:1.6cm 1.8cm;mso-page-orientation:portrait}div.Section1{page:Section1}body{direction:rtl}${css}</style></head><body dir="rtl"><div class="Section1 xa-doc" dir="rtl">${flowHtml(true)}</div></body></html>`;
     }
 
     /* ───────── الواجهة ───────── */
     const PROVS = [['gemini', 'Google Gemini'], ['claude', 'Claude'], ['openai', 'ChatGPT'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']];
-    const card = (title, body, extra) => `<div class="card" style="margin-bottom:14px"><div class="card-title">${title}${extra || ''}</div>${body}</div>`;
+    const card = (title, body) => `<div class="card" style="margin-bottom:14px"><div class="card-title">${title}</div>${body}</div>`;
     const lbl = t => `<label style="font-size:11.5px;color:var(--muted);font-weight:700;display:block;margin-bottom:3px">${t}</label>`;
     const sel = (opts, val, on) => `<select onchange="${on}" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">${opts.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
     const inp = (val, on, ph, w) => `<input value="${esc(val)}" oninput="${on}" placeholder="${esc(ph || '')}" style="padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;${w ? 'width:' + w : 'width:100%'};box-sizing:border-box">`;
     const thumbs = (arr, rm) => arr.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${arr.map((im, i) => `<div style="position:relative"><img src="${im.dataUrl}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--border)"><button onclick="${rm}(${i})" style="position:absolute;top:-6px;left:-6px;background:#dc2626;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:12px">×</button></div>`).join('')}</div>` : '';
+    const notes = arr => arr.length ? `<div style="font-size:12px;color:#475569;margin-top:6px;line-height:1.8">${arr.map(esc).join('<br>')}</div>` : '';
+    const fontOk = f => {
+        try {
+            const ctx = document.createElement('canvas').getContext('2d'), name = String(f).replace(/['"]/g, ''), s = 'abcdefghijklmnopqrstuvwxyz ABCDEF 0123456789';
+            return ['monospace', 'serif'].some(fb => { ctx.font = '60px ' + fb; const a = ctx.measureText(s).width; ctx.font = "60px '" + name + "'," + fb; return ctx.measureText(s).width !== a; });
+        } catch (e) { return false; }
+    };
 
+    function legacyCard() {
+        const keys = Object.keys(legacy); if (!keys.length) return '';
+        const fonts = [...new Set(keys.map(k => legacy[k].font))];
+        const fam = fontMeta && fontMeta.family;
+        return card('🔤 نصوص قبطية بخط خاص (محمية)', `<div style="font-size:12.5px;line-height:1.9;color:#475569;margin-bottom:8px">اتلقطت من ملف Word كما هي (بدون تحويل) عشان تفضل بنفس الخط. بتظهر في الأسئلة كرموز <b>⟪C1⟫</b> — متشيلهاش ولا تغيّرها.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">${fonts.map(f => `<span style="padding:4px 10px;border-radius:14px;font-size:12px;font-weight:700;${fontOk(f) || (fam && fam === f && lsg(FONT_KEY + '_data')) ? 'background:#dcfce7;color:#166534' : 'background:#fef2f2;color:#991b1b'}">${esc(f)} ${fontOk(f) || (fam && fam === f && lsg(FONT_KEY + '_data')) ? '✅ متاح' : '⚠️ غير مثبّت على الجهاز'}</span>`).join('')}</div>
+            <div style="max-height:150px;overflow:auto;border:1px dashed var(--border);border-radius:8px;padding:6px 10px;background:#fff">${keys.map(k => `<div style="display:flex;gap:10px;align-items:center;font-size:12px"><b>⟪${k}⟫</b><span style="font-family:'${String(legacy[k].font).replace(/'/g, '')}',serif;font-size:20px;direction:ltr">${esc(legacy[k].text)}</span></div>`).join('')}</div>
+            <div style="margin-top:10px">${lbl('لو الخط مش مثبّت على الجهاز: ارفع ملف الخط (.ttf / .otf / .woff) عشان يظهر صح في المعاينة وPDF')}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" accept=".ttf,.otf,.woff,.woff2" onchange="XA.fontFile(this.files);this.value=''"><input id="xa-fontfam" value="${esc(fam || fonts[0] || '')}" placeholder="اسم الخط" style="padding:6px 9px;border:1.5px solid var(--border);border-radius:8px;width:200px"></div></div>`);
+    }
     function render() {
         const root = $('xa-root'); if (!root) return;
         const provider = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini';
@@ -33102,15 +33245,15 @@ ${readDocs}
             <div style="flex:1;min-width:220px">${lbl('مفتاح الـ API')}<input type="password" id="xa-key" value="${esc(lsg('bsh_ai_' + provider + '_key') || '')}" oninput="XA.key(this.value)" placeholder="يُحفظ على جهازك فقط" style="padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;width:100%;box-sizing:border-box"></div></div></div>`;
         const metaRows = Object.entries(META_KEYS).map(([k, dl]) => { const f = t.metaFields.find(x => x.key === k); return `<div style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${f ? 'checked' : ''} onchange="XA.meta('${k}',this.checked)"><input value="${esc(f ? f.label : dl)}" ${f ? '' : 'disabled'} oninput="XA.metaLabel('${k}',this.value)" style="padding:5px 8px;border:1.5px solid var(--border);border-radius:8px;width:120px"><span style="font-size:11px;color:var(--muted)">${k}</span></div>`; }).join('');
         const tplCard = card('🎨 ١) قالب الامتحان — ' + esc(t.name), `
-            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.8">ارفع صورة (أو أكثر) لشكل ورقة الامتحان المعتمدة، وهيحلّل الترويسة والخط واللون وشكل الترقيم. تقدر تعدّل أي حاجة بعدها. (لو القالب ملف Word أو PDF صوّره/اعمله لقطة شاشة.)</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" accept="image/*" multiple onchange="XA.tplFiles(this.files);this.value=''">
-              <button class="btn btn-primary btn-sm" onclick="XA.analyzeTpl()" ${tplImgs.length && !busy ? '' : 'disabled'}>🔍 حلّل القالب</button>
-              <button class="btn btn-outline btn-sm" onclick="XA.resetTpl()">↺ القالب الافتراضي</button></div>${thumbs(tplImgs, 'XA.rmTpl')}
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.8">ارفع قالب الامتحان المعتمد: <b>صورة أو PDF أو Word (.docx)</b>. بيتحلّل الشكل (الترويسة، الخط، اللون، الترقيم، الشعار) وتقدر تعدّل بعدها.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" accept="image/*,.pdf,.docx" multiple onchange="XA.tplFiles(this.files);this.value=''">
+              <button class="btn btn-primary btn-sm" onclick="XA.analyzeTpl()" ${(tplImgs.length || tplDocx) && !busy ? '' : 'disabled'}>🔍 حلّل القالب</button>
+              <button class="btn btn-outline btn-sm" onclick="XA.resetTpl()">↺ القالب الافتراضي</button></div>${thumbs(tplImgs, 'XA.rmTpl')}${tplDocx ? `<div style="font-size:12px;margin-top:6px;color:#166534">📄 ملف Word جاهز للتحليل${tplDocx.logo ? ' (فيه شعار)' : ''}${tplDocx.domFont ? ' — الخط: ' + esc(tplDocx.domFont) : ''} <button class="btn btn-outline btn-sm" onclick="XA.rmDocx()">×</button></div>` : ''}${notes(srcNote.filter(n => n.startsWith('T:')).map(n => n.slice(2)))}
             <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:800;color:var(--navy)">⚙️ تعديل القالب</summary>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px">
                 <div style="grid-column:1/-1">${lbl('سطور الترويسة (سطر لكل خط) — متغيّرات: {schoolName} {title} {subject} {stage} {term} {year} {date}')}<textarea rows="3" oninput="XA.tp('headerLines',this.value.split('\\n'))" style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(t.headerLines.join('\n'))}</textarea></div>
                 <div>${lbl('نمط الترويسة')}${sel([['banner', 'شريط ملوّن'], ['plain', 'خط سفلي'], ['boxed', 'داخل إطار']], t.headerStyle, "XA.tp('headerStyle',this.value)")}</div>
-                <div>${lbl('اللوجو')}${sel([['right', 'يمين'], ['left', 'يسار'], ['both', 'الجهتين']], t.logoSide, "XA.tp('logoSide',this.value)")} <label style="font-size:12px"><input type="checkbox" ${t.showLogo ? 'checked' : ''} onchange="XA.tp('showLogo',this.checked)"> إظهار</label></div>
+                <div>${lbl('اللوجو')}${sel([['right', 'يمين'], ['left', 'يسار'], ['both', 'الجهتين']], t.logoSide, "XA.tp('logoSide',this.value)")} <label style="font-size:12px"><input type="checkbox" ${t.showLogo ? 'checked' : ''} onchange="XA.tp('showLogo',this.checked)"> إظهار</label>${t.logoData ? ' <button class="btn btn-outline btn-sm" onclick="XA.tp(\'logoData\',\'\');XA.refresh()">شعار القالب ×</button>' : ''}</div>
                 <div>${lbl('الخط')}${sel([['Cairo', 'Cairo'], ['Amiri', 'Amiri (نسخ)'], ['Tahoma', 'Tahoma']], t.font, "XA.tp('font',this.value)")}</div>
                 <div>${lbl('حجم الخط')}<input type="number" min="11" max="20" value="${t.baseSize}" oninput="XA.tp('baseSize',+this.value)" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>
                 <div>${lbl('اللون الأساسي')}<input type="color" value="${t.color}" oninput="XA.tp('color',this.value)" style="width:60px;height:34px;border:none;background:none"></div>
@@ -33124,12 +33267,12 @@ ${readDocs}
                 <div style="grid-column:1/-1">${lbl('تذييل (اختياري)')}${inp(t.footer, "XA.tp('footer',this.value)", 'مثال: انتهت الأسئلة — مع تمنياتنا بالتوفيق')}</div>
               </div></details>`);
         const srcCard = card('📥 ٢) الامتحان المُرسَل', `
-            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">الصق نص الامتحان أو ارفع صوره (ممكن عدة صور بالترتيب).</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.8">الصق النص أو ارفع <b>صور / PDF / Word (.docx) / .txt</b> (ممكن أكتر من ملف بالترتيب). النصوص القبطية: من الصور بتتحوّل لحروف قبطية Unicode، ومن Word بتفضل بخطها الأصلي (خط البابا شنودة) كما هي.</div>
             <textarea id="xa-src" rows="5" placeholder="الصق هنا نص الامتحان لو مكتوب…" style="width:100%;padding:9px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(XA._srcText || '')}</textarea>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input type="file" accept="image/*,.txt" multiple onchange="XA.srcFiles(this.files);this.value=''">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input type="file" accept="image/*,.pdf,.docx,.txt" multiple onchange="XA.srcFiles(this.files);this.value=''">
               <button class="btn btn-success" onclick="XA.extract()" ${busy ? 'disabled' : ''}>✨ استخرج ونسّق</button>
               <button class="btn btn-outline btn-sm" onclick="XA.clearAll()">🗑️ امتحان جديد</button>
-              <span id="xa-status" style="font-size:12.5px;color:#475569">${esc(status)}</span></div>${thumbs(srcImgs, 'XA.rmSrc')}`);
+              <span id="xa-status" style="font-size:12.5px;color:#475569">${esc(status)}</span></div>${thumbs(srcImgs, 'XA.rmSrc')}${notes(srcNote.filter(n => !n.startsWith('T:')))}`);
         const e = exam;
         const secs = e.sections.map((s, si) => `<div style="border:1.5px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:#fffdf5">
             <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><div style="flex:1">${inp(s.title, `XA.secSet(${si},'title',this.value)`, 'عنوان القسم: السؤال الأول — اختر الإجابة الصحيحة')}</div><button class="btn btn-outline btn-sm" onclick="XA.secDel(${si})" title="حذف القسم">🗑️ القسم</button></div>
@@ -33148,8 +33291,9 @@ ${readDocs}
               <button class="btn btn-primary" onclick="XA.pdf()">📄 تنزيل PDF</button><button class="btn btn-success" onclick="XA.word()">📝 تنزيل Word</button>
               <button class="btn btn-outline" onclick="XA.print()">🖨️ طباعة</button></div>
             <iframe id="xa-prev" style="width:100%;height:760px;border:1.5px solid var(--border);border-radius:10px;background:#cbd5e1"></iframe>
-            <div style="font-size:11.5px;color:var(--muted);margin-top:6px">ملف Word بيتفتح ويتعدّل عادي (الشعار بيظهر في PDF والمعاينة؛ في Word ضيفه يدوي لو عايزه). الملفات بتتحفظ في فولدر «09-الامتحانات» لو فعّلت الحفظ في الفولدر.</div>`);
-        root.innerHTML = settings + tplCard + srcCard + edCard + prCard;
+            <div style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.8">ملف Word بيتفتح ويتعدّل عادي (الشعار بيظهر في PDF والمعاينة؛ في Word ضيفه يدوي). النص القبطي بخط البابا شنودة في Word بيظهر صح لو الخط مثبّت على الجهاز اللي هيفتح الملف. الملفات بتتحفظ في «09-الامتحانات» لو فعّلت الحفظ في الفولدر.</div>`);
+        injectFont();
+        root.innerHTML = settings + tplCard + srcCard + legacyCard() + edCard + prCard;
         refreshPreview();
     }
     function qEditor(q, si, qi, n) {
@@ -33167,38 +33311,61 @@ ${readDocs}
     }
     function setStatus(m) { status = m || ''; const el = $('xa-status'); if (el) el.textContent = status; }
     function refreshPreview() { const f = $('xa-prev'); if (f) f.srcdoc = previewDoc(); }
-    function later() { lss(DRAFT_KEY, JSON.stringify(exam)); lss(TPL_KEY, JSON.stringify(tpl)); clearTimeout(previewT); previewT = setTimeout(refreshPreview, 450); }
+    function later() { lss(DRAFT_KEY, JSON.stringify(exam)); lss(TPL_KEY, JSON.stringify(tpl)); lss(LEG_KEY, JSON.stringify(legacy)); clearTimeout(previewT); previewT = setTimeout(refreshPreview, 450); }
 
     const XA = window.XA = {
         _srcText: '',
-        init() { if (typeof DB === 'undefined' || !DB) return; render(); },
+        init() { if (typeof DB === 'undefined' || !DB) return; injectFont(); render(); },
+        refresh() { later(); render(); },
         prov(v) { lss('bsh_sai_provider', v); render(); },
         key(v) { const p = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini'; lss('bsh_ai_' + p + '_key', v.trim()); },
-        tp(k, v) { tpl[k] = v; tpl = sanitizeTpl(tpl); if (k === 'headerLines') tpl.headerLines = v.map(String); later(); if (k === 'metaFields') render(); },
+        tp(k, v) { tpl[k] = v; const keepLines = k === 'headerLines' ? v.map(String) : null; tpl = sanitizeTpl(tpl); if (keepLines) tpl.headerLines = keepLines; later(); },
         meta(k, on) { const has = tpl.metaFields.some(f => f.key === k); if (on && !has) tpl.metaFields.push({ label: META_KEYS[k], key: k }); if (!on) tpl.metaFields = tpl.metaFields.filter(f => f.key !== k); later(); render(); },
         metaLabel(k, v) { const f = tpl.metaFields.find(x => x.key === k); if (f) f.label = v; later(); },
         resetTpl() { tpl = clone(DEFAULT_TPL); later(); render(); },
-        async tplFiles(files) { tplImgs = tplImgs.concat(await filesToImages(files)).slice(0, 4); render(); },
-        rmTpl(i) { tplImgs.splice(i, 1); render(); },
+        async tplFiles(files) {
+            const r = await ingest(files, { maxPages: 3 });
+            tplImgs = tplImgs.concat(r.images).slice(0, 4); if (r.docx) tplDocx = r.docx;
+            srcNote = srcNote.filter(n => !n.startsWith('T:')).concat(r.notes.map(n => 'T:' + n)); render();
+        },
+        rmTpl(i) { tplImgs.splice(i, 1); render(); }, rmDocx() { tplDocx = null; render(); },
         async analyzeTpl() {
-            if (busy || !tplImgs.length) return;
+            if (busy || (!tplImgs.length && !tplDocx)) return;
             busy = true; render(); setStatus('جاري تحليل القالب…');
-            try { const j = await ai(TPL_PROMPT, tplImgs); tpl = sanitizeTpl(j); later(); toast('✅ تم تحليل القالب — راجعه وعدّل لو لزم'); }
-            catch (e) { toast('❌ ' + (e.message || e)); }
+            try {
+                const prompt = tplDocx ? TPL_DOCX_PROMPT(docxOutline(tplDocx)) + (tplImgs.length ? '\n(مرفق أيضاً صور للقالب)' : '') : TPL_IMG_PROMPT;
+                const j = await ai(prompt, tplImgs);
+                tpl = sanitizeTpl(j);
+                if (tplDocx && tplDocx.logo) { tpl.logoData = tplDocx.logo; tpl.showLogo = true; }
+                later(); toast('✅ تم تحليل القالب — راجعه وعدّل لو لزم');
+            } catch (e) { toast('❌ ' + (e.message || e)); }
             busy = false; setStatus(''); render();
         },
-        async srcFiles(files) { const t = await readTextFiles(files); if (t) { XA._srcText = (($('xa-src') && $('xa-src').value) || XA._srcText || '') + '\n' + t; } srcImgs = srcImgs.concat(await filesToImages(files)).slice(0, 10); render(); },
+        async srcFiles(files) {
+            const r = await ingest(files, { maxPages: 8, tokenize: true });
+            let add = r.text.trim();
+            if (r.docx) { add += '\n' + docxPlain(r.docx); }
+            if (add.trim()) XA._srcText = (($('xa-src') && $('xa-src').value) || XA._srcText || '').trim() + '\n' + add.trim();
+            srcImgs = srcImgs.concat(r.images).slice(0, 12); srcNote = srcNote.filter(n => n.startsWith('T:')).concat(r.notes); later(); render();
+        },
         rmSrc(i) { srcImgs.splice(i, 1); render(); },
-        clearAll() { if (!confirm('بدء امتحان جديد؟ سيتم مسح الامتحان الحالي.')) return; exam = blankExam(); srcImgs = []; XA._srcText = ''; later(); render(); },
+        clearAll() { if (!confirm('بدء امتحان جديد؟ سيتم مسح الامتحان الحالي.')) return; exam = blankExam(); srcImgs = []; XA._srcText = ''; legacy = {}; legacySeq = 0; srcNote = srcNote.filter(n => n.startsWith('T:')); later(); render(); },
+        async fontFile(files) {
+            const f = files && files[0]; if (!f) return;
+            const data = await new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
+            const fam = (($('xa-fontfam') && $('xa-fontfam').value) || '').trim() || Object.values(legacy).map(l => l.font)[0] || f.name.replace(/\.\w+$/, '');
+            if (!lss(FONT_KEY + '_data', data)) { toast('⚠️ الملف كبير على التخزين المحلي — الخط هيشتغل في هذه الجلسة فقط'); XA._memFont = data; }
+            fontMeta = { family: fam }; lss(FONT_KEY + '_meta', JSON.stringify(fontMeta)); injectFont(); toast('✅ تم تحميل الخط: ' + fam); setTimeout(render, 400);
+        },
         async extract() {
             if (busy) return;
             const txt = ($('xa-src') && $('xa-src').value || '').trim(); XA._srcText = txt;
-            if (!txt && !srcImgs.length) { toast('⚠️ الصق نص الامتحان أو ارفع صورة'); return; }
+            if (!txt && !srcImgs.length) { toast('⚠️ الصق نص الامتحان أو ارفع ملفاً'); return; }
             busy = true; render(); setStatus('جاري قراءة الامتحان وتنسيقه… (ممكن ياخد دقيقة)');
             try {
                 const prompt = EXAM_PROMPT + (txt ? '\n\nنص الامتحان:\n' + txt : '');
                 const j = await ai(prompt, srcImgs);
-                const e = sanitizeExam(j); if (!e || !e.sections.some(s => s.questions.length)) throw new Error('لم أجد أسئلة في المحتوى — جرّب صورة أوضح أو نصاً');
+                const e = sanitizeExam(j); if (!e || !e.sections.some(s => s.questions.length)) throw new Error('لم أجد أسئلة في المحتوى — جرّب ملفاً أوضح أو نصاً');
                 exam = e; later(); toast('✅ تم استخراج ' + e.sections.reduce((a, s) => a + s.questions.length, 0) + ' سؤال — راجعهم قبل التنزيل');
             } catch (e) { toast('❌ ' + (e.message || e)); }
             busy = false; setStatus(''); render();
@@ -33225,7 +33392,7 @@ ${readDocs}
             setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('📝 جاري تنزيل ملف Word');
         },
         print() { const f = $('xa-prev'); if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); } },
-        _dbg: { get tpl() { return tpl; }, get exam() { return exam; }, set exam(v) { exam = sanitizeExam(v); }, wordHtml, pdfHtml, flowHtml, sanitizeExam, sanitizeTpl, parseJson }
+        _dbg: { get tpl() { return tpl; }, get exam() { return exam; }, set exam(v) { exam = sanitizeExam(v); }, get legacy() { return legacy; }, set legacy(v) { legacy = v; }, get tplDocx() { return tplDocx; }, wordHtml, pdfHtml, flowHtml, sanitizeExam, sanitizeTpl, parseJson, docxParse, ingest, rich, pdfToImages, docxOutline, docxPlain }
     };
     window.examAsstInit = () => XA.init();
 })();
