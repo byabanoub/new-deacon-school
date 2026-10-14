@@ -19796,7 +19796,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
 
                 // صفحة غلاف
                 chunks.push({ orientation: 'portrait', html:
-                    '<div dir="rtl" style="page-break-after:always;font-family:Cairo,sans-serif;text-align:center;padding:60px 20px;background:linear-gradient(160deg,#091d38,#0d2645);min-height:1000px;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+                    '<div dir="rtl" style="page-break-after:always;font-family:Cairo,sans-serif;text-align:center;padding:60px 20px;background:linear-gradient(160deg,#091d38,#0d2645);min-height:1123px;height:1123px;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
                     + '<div style="color:#c9a227;font-size:28px;font-weight:900;margin-bottom:10px">مدرسة البابا شنودة</div>'
                     + '<div style="color:rgba(255,255,255,.7);font-size:14px;margin-bottom:30px">العام الدراسي: ' + DB.schoolYear + '</div>'
                     + '<div style="background:rgba(201,162,39,.15);border:1px solid rgba(201,162,39,.4);border-radius:16px;padding:24px 30px;display:inline-block;text-align:right">'
@@ -21041,9 +21041,8 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                         + '.nac-corner.bl{bottom:28px!important;right:28px!important;}'
                         + '.nac-corner.br{bottom:28px!important;left:28px!important;}'
                         + '</style>';
-                    chunks = [];
                     for (let i = 0; i < annualCerts.length; i++) {
-                        chunks.push(cssHtml + _acFix + annualCerts[i].outerHTML);
+                        out.push({ html: cssHtml + _acFix + annualCerts[i].outerHTML, orientation: ori });
                     }
                 } else {
                     const certWraps = tmpDoc.querySelectorAll('.cert-wrap');
@@ -21130,12 +21129,6 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                             pdf.setTextColor(160, 140, 90); // لون ذهبي خفيف
                             // رقم الصفحة في المنتصف
                             pdf.text(p + ' / ' + totalPgs, pgW / 2, pgH - 6, { align: 'center' });
-                            // نص تنويه لو مش آخر صفحة
-                            if (p < totalPgs) {
-                                pdf.setFontSize(8);
-                                pdf.setTextColor(180, 160, 100);
-                                pdf.text('...', pgW / 2, pgH - 10, { align: 'center' });
-                            }
                         }
                     }
                 } catch (pgErr) { console.warn('ترقيم الصفحات:', pgErr); }
