@@ -29379,14 +29379,16 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
         }
 
         // عرض التقرير داخل الصفحة (طبقة فوق الشاشة) بدل نافذة منبثقة — لا يتأثر بمانع النوافذ المنبثقة
-        function _rpShowOverlay(html, title) {
+        function _rpShowOverlay(html, title, pdfName) {
             const old = document.getElementById('rp-overlay'); if (old) old.remove();
             const ov = document.createElement('div');
             ov.id = 'rp-overlay';
             ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.92);display:flex;flex-direction:column';
-            ov.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:8px 14px;background:#0d2645;color:#fff;font:700 13px Cairo,sans-serif;direction:rtl"><span style="flex:1">' + _rpEsc(title) + '</span><button id="rp-close" style="font:700 13px Cairo,sans-serif;padding:6px 16px;border:0;border-radius:7px;background:#dc2626;color:#fff;cursor:pointer">✖ إغلاق</button></div><iframe id="rp-frame" style="flex:1;border:0;background:#fff;width:100%"></iframe>';
+            ov.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:8px 14px;background:#0d2645;color:#fff;font:700 13px Cairo,sans-serif;direction:rtl"><span style="flex:1">' + _rpEsc(title) + '</span>' + (pdfName ? '<button id="rp-pdf" style="font:700 13px Cairo,sans-serif;padding:6px 16px;border:0;border-radius:7px;background:#15803d;color:#fff;cursor:pointer">💾 حفظ PDF</button>' : '') + '<button id="rp-close" style="font:700 13px Cairo,sans-serif;padding:6px 16px;border:0;border-radius:7px;background:#dc2626;color:#fff;cursor:pointer">✖ إغلاق</button></div><iframe id="rp-frame" style="flex:1;border:0;background:#fff;width:100%"></iframe>';
             document.body.appendChild(ov);
             ov.querySelector('#rp-close').onclick = () => ov.remove();
+            const pb = ov.querySelector('#rp-pdf');
+            if (pb) pb.onclick = () => setPrint(html.replace(/<div class="bar">[\s\S]*?<\/div>/, ''), pdfName);
             ov.querySelector('#rp-frame').srcdoc = html;
         }
 
@@ -29524,7 +29526,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
   <div class="sigs"><div><i></i><span>مدير المدرسة</span></div><div><i></i><span>أمين السر</span></div><div><i></i><span>الختم الرسمي</span></div></div>
   <div class="foot">تاريخ الإصدار: ${today} &nbsp;|&nbsp; تصميم وتطوير: ابانوب فايز</div>
 </div></body></html>`;
-            _rpShowOverlay(html, 'تقرير المقارنة: ' + prevYear + ' ← ' + currYear);
+            _rpShowOverlay(html, 'تقرير المقارنة: ' + prevYear + ' ← ' + currYear, 'مقارنة_' + prevYear.replace(/\//g, '-') + '_مع_' + currYear.replace(/\//g, '-'));
         }
 
         function printYearSummary() {
@@ -32753,9 +32755,10 @@ ${readDocs}
 /* ── حفظ الملفات المُصدَّرة مباشرةً في فولدرات مدرسة الشمامسة (Edge/Chrome على الكمبيوتر) ── */
 (function () {
     if (!window.showDirectoryPicker) return;
-    const SUBS = { backup: '07-نسخ احتياطية', absence: '02-كشوف الغياب', grades: '03-كشوف الدرجات', sched: '04-الجداول', staff: '06-المدرسين والخدمات', students: '05-بيانات الطلاب' };
+    const SUBS = { backup: '07-نسخ احتياطية', reports: '08-التقارير السنوية', absence: '02-كشوف الغياب', grades: '03-كشوف الدرجات', sched: '04-الجداول', staff: '06-المدرسين والخدمات', students: '05-بيانات الطلاب' };
     function subFor(n) {
         if (/نسخة|احتياط|backup|\.json$/i.test(n)) return SUBS.backup;
+        if (/بدء_العام|مقارنة|الاستعداد|ملخص_السنة|نهاية_السنة/.test(n)) return SUBS.reports;
         if (/غياب|رصد/.test(n)) return SUBS.absence;
         if (/درج|نتيج|شهاد|امتحان/.test(n)) return SUBS.grades;
         if (/جدول|حصص/.test(n)) return SUBS.sched;
@@ -32768,7 +32771,7 @@ ${readDocs}
     async function idbGet() { try { const d = await idb(); return await new Promise(res => { const q = d.transaction('h').objectStore('h').get('root'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
     async function idbSet(h) { try { const d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(h, 'root'); } catch (e) { } }
     let root = null;
-    const granted = async ask => { if (!root) return false; try { if ((await root.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return ask && (await root.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { return false; } };
+    const granted = async ask => { if (!root) return false; if (typeof root.queryPermission !== 'function') return true; try { if ((await root.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return ask && (await root.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { return false; } };
     async function uniqueName(dir, name) {
         const m = /^(.*?)(\.[^.]+)?$/.exec(name); let n = name, i = 1;
         for (; ;) { try { await dir.getFileHandle(n); i++; n = m[1] + ' (' + i + ')' + (m[2] || ''); } catch (e) { return n; } }
@@ -32810,6 +32813,14 @@ ${readDocs}
         } catch (e) { if (e && e.name !== 'AbortError') toast('⚠️ ' + (e.message || e)); }
     };
     document.body.appendChild(btn);
+    window.__bshSetRoot = h => { root = h; refresh(); };
+    // طلب إذن الكتابة داخل ضغطة المستخدم (إجراء التصدير يبدأ بضغطة زر) — وإلا يسقط الإذن بعد انتهاء توليد الملف ويرجع التنزيل للتحميلات
+    let _askedPerm = 0;
+    document.addEventListener('click', e => {
+        if (!root || e.target === btn || !(e.target.closest && e.target.closest('button,.btn,[onclick]'))) return;
+        if (Date.now() - _askedPerm < 60000) return;
+        granted(false).then(ok => { if (!ok) { _askedPerm = Date.now(); granted(true).then(refresh); } });
+    }, true);
     idbGet().then(h => { root = h; refresh(); });
 })();
 </script>
