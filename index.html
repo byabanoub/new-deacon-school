@@ -29290,7 +29290,9 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             const male = act.filter(s => s.gender === 'ذكر').length;
             const female = act.filter(s => s.gender === 'أنثى').length;
             const isRep = s => s.status === 'راسب' || s.status === 'مكرر';
-            const newCnt = act.filter(s => s.status === 'جديد').length;
+            // الطالب "جديد" = سنة قيده هي العام الحالي (الحالة قد لا تكون مضبوطة يدوياً)؛ وإن لم تُسجَّل سنة القيد نعتمد حالة «جديد»
+            const isNew = s => { const y = s.enrollmentYear || s.year; return y ? y === year : s.status === 'جديد'; };
+            const newCnt = act.filter(isNew).length;
             const repCnt = act.filter(isRep).length;
             const stages = STAGES.filter(st => act.some(s => s.stage === st));
             const cov = _rpCoverage(DB, stages);
@@ -29302,7 +29304,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
                 const ss = act.filter(s => s.stage === st);
                 const lack = cov[st].filter(x => !x.teacher).map(x => x.subject);
                 const covCell = !cov[st].length ? '<span class="mut">لا توجد مواد</span>' : lack.length ? `<span class="bad">ينقص: ${_rpEsc(lack.join('، '))}</span>` : '<span class="ok">✓ مكتملة</span>';
-                return `<tr><td class="r" style="font-weight:800">${_rpEsc(st)}</td><td style="font-weight:900">${ss.length}</td><td>${ss.filter(s => s.gender === 'ذكر').length}</td><td>${ss.filter(s => s.gender === 'أنثى').length}</td><td>${ss.filter(s => s.status === 'جديد').length || '<span class="mut">—</span>'}</td><td>${ss.filter(isRep).length || '<span class="mut">—</span>'}</td><td class="r">${covCell}</td></tr>`;
+                return `<tr><td class="r" style="font-weight:800">${_rpEsc(st)}</td><td style="font-weight:900">${ss.length}</td><td>${ss.filter(s => s.gender === 'ذكر').length}</td><td>${ss.filter(s => s.gender === 'أنثى').length}</td><td>${ss.filter(isNew).length || '<span class="mut">—</span>'}</td><td>${ss.filter(isRep).length || '<span class="mut">—</span>'}</td><td class="r">${covCell}</td></tr>`;
             }).join('');
             const totRow = `<tr class="tot"><td class="r">الإجمالي</td><td>${total}</td><td>${male}</td><td>${female}</td><td>${newCnt}</td><td>${repCnt}</td><td class="r">${missing ? `<span class="bad">${missing} مادة بدون مدرس</span>` : '<span class="ok">✓ كل المواد مسندة</span>'}</td></tr>`;
 
