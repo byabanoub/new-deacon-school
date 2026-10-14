@@ -33283,5 +33283,69 @@ ${readDocs}
     if (!online) { online = true; set(false); } else setTimeout(probe, 3000);
 })();
 </script>
+<script>
+/* ── حفظ الملفات المُصدَّرة مباشرةً في فولدرات مدرسة الشمامسة (Edge/Chrome على الكمبيوتر) ── */
+(function () {
+    if (!window.showDirectoryPicker) return;
+    const SUBS = { backup: '07-نسخ احتياطية', absence: '02-كشوف الغياب', grades: '03-كشوف الدرجات', sched: '04-الجداول', staff: '06-المدرسين والخدمات', students: '05-بيانات الطلاب' };
+    function subFor(n) {
+        if (/نسخة|احتياط|backup|\.json$/i.test(n)) return SUBS.backup;
+        if (/غياب|رصد/.test(n)) return SUBS.absence;
+        if (/درج|نتيج|شهاد|امتحان/.test(n)) return SUBS.grades;
+        if (/جدول|حصص/.test(n)) return SUBS.sched;
+        if (/مدرس|خدم|شمامسة|شماس/.test(n)) return SUBS.staff;
+        if (/طلاب|طالب|قائمة|قوائم/.test(n)) return SUBS.students;
+        return '';
+    }
+    const toast = m => { try { showToast(m); } catch (e) { } };
+    const idb = () => new Promise((res, rej) => { const r = indexedDB.open('bsh_savedir', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    async function idbGet() { try { const d = await idb(); return await new Promise(res => { const q = d.transaction('h').objectStore('h').get('root'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+    async function idbSet(h) { try { const d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(h, 'root'); } catch (e) { } }
+    let root = null;
+    const granted = async ask => { if (!root) return false; try { if ((await root.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return ask && (await root.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { return false; } };
+    async function uniqueName(dir, name) {
+        const m = /^(.*?)(\.[^.]+)?$/.exec(name); let n = name, i = 1;
+        for (; ;) { try { await dir.getFileHandle(n); i++; n = m[1] + ' (' + i + ')' + (m[2] || ''); } catch (e) { return n; } }
+    }
+    async function saveBlob(name, blob) {
+        let dir = root; const s = subFor(name);
+        if (s) dir = await root.getDirectoryHandle(s, { create: true });
+        const fn = await uniqueName(dir, name.replace(/[\/:*?"<>|]/g, '_'));
+        const w = await (await dir.getFileHandle(fn, { create: true })).createWritable();
+        await w.write(blob); await w.close();
+        return (s ? s + '/' : '') + fn;
+    }
+    function intercept(a, fallback) {
+        if (!root || !a.hasAttribute('download') || !/^(blob:|data:)/.test(a.href)) return false;
+        const href = a.href, name = a.download || 'file';
+        (async () => {
+            try {
+                if (!(await granted(true))) throw new Error('perm');
+                const blob = await (await fetch(href)).blob();
+                toast('✅ تم الحفظ في: ' + await saveBlob(name, blob));
+            } catch (e) { console.warn('savedir', e); toast('⚠️ تعذّر الحفظ في الفولدر — اضغط زر 📁 لتفعيله. نُزّل الملف في التحميلات.'); fallback(); }
+        })();
+        return true;
+    }
+    const oc = HTMLAnchorElement.prototype.click, od = HTMLAnchorElement.prototype.dispatchEvent;
+    HTMLAnchorElement.prototype.click = function () { if (!intercept(this, () => oc.call(this))) oc.call(this); };
+    HTMLAnchorElement.prototype.dispatchEvent = function (ev) { if (ev && ev.type === 'click' && intercept(this, () => od.call(this, ev))) return true; return od.call(this, ev); };
+
+    const btn = document.createElement('button');
+    btn.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:99999;padding:7px 12px;border-radius:10px;border:1px solid #c9a227;background:#0d2645;color:#fff;font:700 12px Cairo,sans-serif;cursor:pointer;opacity:.92';
+    async function refresh() { btn.textContent = !root ? '📁 اختر فولدر الحفظ' : (await granted(false)) ? '📁 الحفظ التلقائي: مفعّل' : '📁 فعّل الحفظ (اضغط)'; }
+    btn.onclick = async () => {
+        try {
+            if (root && !(await granted(false))) { if (await granted(true)) { await refresh(); toast('✅ تم تفعيل الحفظ في الفولدر'); return; } }
+            else if (root && !confirm('الحفظ مفعّل. تغيير الفولدر الرئيسي؟')) return;
+            root = await showDirectoryPicker({ mode: 'readwrite', id: 'bsh-root' }); await idbSet(root);
+            for (const s of Object.values(SUBS)) await root.getDirectoryHandle(s, { create: true });
+            await refresh(); toast('✅ سيتم حفظ الملفات في: ' + root.name);
+        } catch (e) { if (e && e.name !== 'AbortError') toast('⚠️ ' + (e.message || e)); }
+    };
+    document.body.appendChild(btn);
+    idbGet().then(h => { root = h; refresh(); });
+})();
+</script>
 </body>
 </html>
