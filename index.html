@@ -17740,62 +17740,44 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#111;fon
             const by = {};
             list.forEach(s => { if (!by[s.stage]) by[s.stage] = []; by[s.stage].push(s); });
             let _stageIdx = 0;
+            // ترتيب المراحل كما في النظام (حضانة أولاً ثم الابتدائي...) وأي مرحلة غير معروفة في الآخر
+            const _stOrder = st => { const k = (typeof STAGES !== 'undefined' ? STAGES : []).indexOf(st); return k < 0 ? 999 : k; };
+            const _has = v => v != null && String(v).trim() !== '' && String(v).trim() !== '—';
 
-            Object.entries(by).forEach(([st, stsRaw]) => {
+            Object.entries(by).sort((a, b) => _stOrder(a[0]) - _stOrder(b[0])).forEach(([st, stsRaw]) => {
                 const sts = _sortStudentsForPrint(stsRaw, st, '1');
                 const _stM = sts.filter(x => x.gender === 'ذكر').length, _stF = sts.filter(x => x.gender === 'أنثى').length, _stD = sts.filter(x => x.deacon).length;
-                html += `<div class="stu-stage${_stageIdx++ > 0 ? ' brk' : ''}">`;
-                html += `<div class="sec-title">🏫 ${st} — ${sts.length} طالب</div>`;
-                html += `<div class="stu-sub">ذكور: ${_stM} &nbsp;•&nbsp; إناث: ${_stF} &nbsp;•&nbsp; شمامسة: ${_stD}</div>`;
-                html += `<table class="data-table stu-table">
-      <colgroup><col style="width:3%"><col style="width:7.5%"><col style="width:4%"><col style="width:15%"><col style="width:4.5%"><col style="width:4%"><col style="width:7.5%"><col style="width:3.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10%"><col style="width:4.5%"><col style="width:5%"><col style="width:5.5%"></colgroup>
-      <thead><tr>
-        <th>#</th>
-        <th>الكود</th>
-        <th>الصورة</th>
-        <th style="text-align:right">اسم الطالب</th>
-        <th>النوع</th>
-        <th>شماس</th>
-        <th>تاريخ الميلاد</th>
-        <th>السن</th>
-        <th>موبايل 1</th>
-        <th>موبايل 2</th>
-        <th style="text-align:right">أب الاعتراف</th>
-        <th style="text-align:right">العنوان</th>
-        <th>سنة الالتحاق</th>
-        <th>المصروفات</th>
-        <th>الحالة</th>
-      </tr></thead>
-      <tbody>${sts.map((s, i) => {
+                const photoCell = s => {
                     const initial = (s.name || '؟').trim().charAt(0);
-                    const photoCell = s.photo
+                    return s.photo
                         ? `<img src="${s.photo}" style="width:28px;height:28px;object-fit:cover;border-radius:50%;border:1.5px solid #c9a227;display:block;margin:0 auto;-webkit-print-color-adjust:exact">`
                         : `<div style="width:28px;height:28px;border-radius:50%;background:#e8e2cf;color:#7a5d00;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:13px;-webkit-print-color-adjust:exact">${initial}</div>`;
-                    const paidVal = (s.paid && String(s.paid).trim()) ? String(s.paid) : '';
-                    const paidCell = paidVal
-                        ? `<span style="color:#155724;font-weight:900">${paidVal}</span>`
-                        : `<span style="color:#c0392b;font-weight:700">—</span>`;
-                    const deaconCell = s.gender === 'ذكر' && s.deacon
-                        ? `<span style="color:#7a4a00;font-weight:900">✓</span>`
-                        : `<span style="color:#bbb">—</span>`;
-                    return `<tr>
-        <td class="num">${i + 1}</td>
-        <td class="ltr" style="font-weight:700;color:#0d2645">${s.code || s.id || '—'}</td>
-        <td style="text-align:center;padding:2px">${photoCell}</td>
-        <td class="name">${s.name}</td>
-        <td>${s.gender || '—'}</td>
-        <td style="text-align:center">${deaconCell}</td>
-        <td class="small" style="white-space:nowrap">${_fmtDob(s.dob)}</td>
-        <td style="text-align:center">${_ageFromDob(s.dob) || '—'}</td>
-        <td class="ltr">${s.phone || '—'}</td>
-        <td class="ltr">${s.phone2 || '—'}</td>
-        <td class="small" style="text-align:right;padding-right:5px">${s.father || '—'}</td>
-        <td class="small" style="text-align:right;padding-right:5px">${s.address || '—'}</td>
-        <td style="text-align:center">${s.year || '—'}</td>
-        <td style="text-align:center">${paidCell}</td>
-        <td><span class="badge ${s.status === 'منتقل' ? 'b-s' : s.status === 'راسب' ? 'b-d' : 'b-w'}">${s.status || 'جديد'}</span></td>
-      </tr>`;
-                }).join('')}</tbody>
+                };
+                // الأعمدة: w = وزن العرض النسبي، show = هل فيها بيانات لأحد طلاب المرحلة (الأعمدة الفاضية تُحذف وتُوزَّع مساحتها على الباقي)
+                const cols = [
+                    { h: '#', w: 3, show: true, td: (s, i) => `<td class="num">${i + 1}</td>` },
+                    { h: 'الكود', w: 8, show: sts.some(s => _has(s.code || s.id)), td: s => `<td class="ltr" style="font-weight:700;color:#0d2645">${s.code || s.id || '—'}</td>` },
+                    { h: 'الصورة', w: 4, show: sts.some(s => s.photo), td: s => `<td style="text-align:center;padding:2px">${photoCell(s)}</td>` },
+                    { h: 'اسم الطالب', w: 20, left: true, show: true, td: s => `<td class="name">${s.name}</td>` },
+                    { h: 'النوع', w: 4.5, show: sts.some(s => _has(s.gender)), td: s => `<td>${s.gender || '—'}</td>` },
+                    { h: 'شماس', w: 4, show: sts.some(s => s.gender === 'ذكر' && s.deacon), td: s => `<td style="text-align:center">${s.gender === 'ذكر' && s.deacon ? '<span style="color:#7a4a00;font-weight:900">✓</span>' : '<span style="color:#bbb">—</span>'}</td>` },
+                    { h: 'تاريخ الميلاد', w: 8, show: sts.some(s => _has(s.dob)), td: s => `<td class="small" style="white-space:nowrap">${_fmtDob(s.dob)}</td>` },
+                    { h: 'السن', w: 3.5, show: sts.some(s => _ageFromDob(s.dob) !== ''), td: s => `<td style="text-align:center">${_ageFromDob(s.dob) || '—'}</td>` },
+                    { h: 'موبايل 1', w: 9, show: sts.some(s => _has(s.phone)), td: s => `<td class="ltr">${s.phone || '—'}</td>` },
+                    { h: 'موبايل 2', w: 9, show: sts.some(s => _has(s.phone2)), td: s => `<td class="ltr">${s.phone2 || '—'}</td>` },
+                    { h: 'أب الاعتراف', w: 10, left: true, show: sts.some(s => _has(s.father)), td: s => `<td class="small" style="text-align:right;padding-right:5px">${s.father || '—'}</td>` },
+                    { h: 'العنوان', w: 14, left: true, show: sts.some(s => _has(s.address)), td: s => `<td class="small" style="text-align:right;padding-right:5px">${s.address || '—'}</td>` },
+                    { h: 'سنة الالتحاق', w: 6, show: sts.some(s => _has(s.year)), td: s => `<td style="text-align:center">${s.year || '—'}</td>` },
+                    { h: 'المصروفات', w: 6, show: sts.some(s => _has(s.paid)), td: s => { const v = _has(s.paid) ? String(s.paid) : ''; return `<td style="text-align:center">${v ? `<span style="color:#155724;font-weight:900">${v}</span>` : '<span style="color:#c0392b;font-weight:700">—</span>'}</td>`; } },
+                    { h: 'الحالة', w: 6.5, show: true, td: s => `<td><span class="badge ${s.status === 'منتقل' ? 'b-s' : s.status === 'راسب' ? 'b-d' : 'b-w'}">${s.status || 'جديد'}</span></td>` }
+                ].filter(c => c.show);
+                const totalW = cols.reduce((a, c) => a + c.w, 0);
+                const colgroup = '<colgroup>' + cols.map(c => `<col style="width:${(c.w * 100 / totalW).toFixed(2)}%">`).join('') + '</colgroup>';
+                html += `<div class="stu-stage${_stageIdx++ > 0 ? ' brk' : ''}">`;
+                html += `<div class="sec-title">🏫 ${st} — ${sts.length} طالب</div>`;
+                html += `<div class="stu-sub">ذكور: ${_stM} &nbsp;•&nbsp; إناث: ${_stF}${_stD ? ' &nbsp;•&nbsp; شمامسة: ' + _stD : ''}</div>`;
+                html += `<table class="data-table stu-table">${colgroup}<thead><tr>${cols.map(c => `<th${c.left ? ' style="text-align:right"' : ''}>${c.h}</th>`).join('')}</tr></thead>
+      <tbody>${sts.map((s, i) => '<tr>' + cols.map(c => c.td(s, i)).join('') + '</tr>').join('')}</tbody>
     </table></div>`;
             });
             html += _buildPrintFooter('');
