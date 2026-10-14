@@ -32277,7 +32277,21 @@ th { background:#0d2645; color:#fff; font-weight:700; font-size:10.5px; }
         const c = String(txt || '').replace(/```json|```/g, '').trim();
         const i = c.indexOf('{'), j = c.lastIndexOf('}');
         if (i < 0 || j < i) return null;
-        try { return JSON.parse(c.slice(i, j + 1)); } catch (e) { return null; }
+        const body = c.slice(i, j + 1);
+        try { return JSON.parse(body); } catch (e) { }
+        // إصلاح أخطاء شائعة من النموذج: مفاتيح بلا علامات اقتباس، "args" مفقودة، فواصل زائدة
+        try {
+            return JSON.parse(body
+                .replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":')
+                .replace(/,\s*"(\{[^"]*\})"/g, ',"args":$1')
+                .replace(/,\s*([}\]])/g, '$1'));
+        } catch (e) { }
+        // آخر محاولة: استخراج أسماء الأدوات فقط إن بدا الرد كطلب أدوات
+        if (/"?calls"?\s*:/.test(body)) {
+            const calls = [...body.matchAll(/"tool"\s*:\s*"([^"]+)"/g)].map(m => ({ tool: m[1], args: {} }));
+            if (calls.length) return { calls };
+        }
+        return null;
     }
     async function timedFetch(url, opts, ms) {
         const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
@@ -32960,8 +32974,24 @@ ${toolDocs}
 
     // ───────── الاتصال بالنموذج ─────────
     function parseJSON(txt) {
-        const c = String(txt || '').replace(/```json|```/g, '').trim(), i = c.indexOf('{'), j = c.lastIndexOf('}');
-        if (i < 0 || j < i) return null; try { return JSON.parse(c.slice(i, j + 1)); } catch (e) { return null; }
+        const c = String(txt || '').replace(/```json|```/g, '').trim();
+        const i = c.indexOf('{'), j = c.lastIndexOf('}');
+        if (i < 0 || j < i) return null;
+        const body = c.slice(i, j + 1);
+        try { return JSON.parse(body); } catch (e) { }
+        // إصلاح أخطاء شائعة من النموذج: مفاتيح بلا علامات اقتباس، "args" مفقودة، فواصل زائدة
+        try {
+            return JSON.parse(body
+                .replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":')
+                .replace(/,\s*"(\{[^"]*\})"/g, ',"args":$1')
+                .replace(/,\s*([}\]])/g, '$1'));
+        } catch (e) { }
+        // آخر محاولة: استخراج أسماء الأدوات فقط إن بدا الرد كطلب أدوات
+        if (/"?calls"?\s*:/.test(body)) {
+            const calls = [...body.matchAll(/"tool"\s*:\s*"([^"]+)"/g)].map(m => ({ tool: m[1], args: {} }));
+            if (calls.length) return { calls };
+        }
+        return null;
     }
     function curPage() { const p = document.querySelector('.page.active'); return p ? p.id.replace(/^page-/, '') : ''; }
     const PAGE_NAMES = { 'schedule-detail': 'جدول الحصص التفصيلي', 'assign-schedule': 'جدول أسماء المدرسين (توزيع المدرسين)', students: 'الطلاب', absence: 'الغياب', dashboard: 'الرئيسية', deacons: 'الشمامسة', services: 'توزيع الخدمات', exams: 'رصد الدرجات', 'grades-report': 'تقرير الدرجات', 'deacons-services': 'توزيع خدمات الشمامسة' };
