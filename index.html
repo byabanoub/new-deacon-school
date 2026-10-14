@@ -10485,6 +10485,67 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             } catch (e) { return null; }
         }
 
+        // ── الأرشيف السنوي على Firebase (عقدة yrarchive) — نخزّن النص كما هو (String) بلا أي فقد للبيانات ──
+        const ARC_RE = /^(school_yr_.+|school_yrs_idx)$/;
+        let _arcBackfilled = false;
+        function _arcUrl(k) { return FIREBASE_URL.replace(/\/+$/, '') + '/yrarchive/' + encodeURIComponent(k) + '.json' + (FIREBASE_SECRET ? '?auth=' + FIREBASE_SECRET : ''); }
+        async function arcCloudSave(key, str) {
+            if (!FIREBASE_URL) return false;
+            try { const r = await fetch(_arcUrl(key), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(str) }); return r.ok; } catch (e) { return false; }
+        }
+        async function arcCloudLoad(key) {
+            if (!FIREBASE_URL) return null;
+            try {
+                const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+                let r; try { r = await fetch(_arcUrl(key), { signal: c.signal }); } finally { clearTimeout(t); }
+                if (!r.ok) return null;
+                const d = await r.json();
+                return typeof d === 'string' ? d : null;
+            } catch (e) { return null; }
+        }
+        async function arcCloudDel(key) {
+            if (!FIREBASE_URL) return false;
+            try { const r = await fetch(_arcUrl(key), { method: 'DELETE' }); return r.ok; } catch (e) { return false; }
+        }
+        async function arcLoad(key) {
+            let local = null; try { local = await idbGet(key); } catch (e) { }
+            if (local == null) local = lsGet(key);
+            if (key !== 'school_yrs_idx') {
+                if (local != null) { MEM[key] = local; return local; }
+                const cl = await arcCloudLoad(key);
+                if (cl != null) { MEM[key] = cl; idbSet(key, cl).catch(() => { }); lsSet(key, cl); return cl; }
+                return null;
+            }
+            const cl = await arcCloudLoad(key);
+            let a = [], b = [];
+            try { a = JSON.parse(local || '[]'); } catch (e) { }
+            try { b = JSON.parse(cl || '[]'); } catch (e) { }
+            if (!Array.isArray(a)) a = []; if (!Array.isArray(b)) b = [];
+            const u = [...new Set([...a, ...b])];
+            if (!u.length) return local;
+            const str = JSON.stringify(u);
+            if (str !== local) { MEM[key] = str; idbSet(key, str).catch(() => { }); lsSet(key, str); }
+            // نسخ احتياطي لمرة واحدة: ارفع للسحابة أي عام موجود محلياً وغير موجود هناك
+            if (!_arcBackfilled && cl != null) {
+                _arcBackfilled = true;
+                (async () => {
+                    let pushed = false;
+                    for (const y of a.filter(y => !b.includes(y))) {
+                        const k = getYrDBKey(y); let d = null; try { d = await idbGet(k); } catch (e) { } if (d == null) d = lsGet(k);
+                        if (d != null && await arcCloudSave(k, d)) pushed = true;
+                    }
+                    if (pushed || b.length !== u.length) await arcCloudSave(key, str);
+                })();
+            } else if (!_arcBackfilled && cl == null && a.length) {
+                _arcBackfilled = true;
+                (async () => {
+                    for (const y of a) { const k = getYrDBKey(y); let d = null; try { d = await idbGet(k); } catch (e) { } if (d == null) d = lsGet(k); if (d != null) await arcCloudSave(k, d); }
+                    await arcCloudSave(key, str);
+                })();
+            }
+            return str;
+        }
+
         async function storeSave(key, val) {
             // ✅ أضف timestamp لكل الـ CLOUD_KEYS عشان نقدر نقارن أي نسخة أحدث
             const CLOUD_KEYS = [DB_KEY, 'school_books_v1', 'school_exam_files_v1', 'school_detailed_schedule_v2', 'school_detailed_schedule_v3'];
@@ -10511,10 +10572,15 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (CLOUD_KEYS.includes(key) && FIREBASE_URL) {
                 try { cloudSave(val, key); } catch (e) { }  // non-blocking cloud backup
             }
+            if (ARC_RE.test(key) && FIREBASE_URL) {
+                const okc = await arcCloudSave(key, str);
+                if (!okc) { try { showToast('⚠️ تعذّر رفع الأرشيف للسحابة — محفوظ على هذا الجهاز فقط'); } catch (e) { } }
+            }
             return idbOk || lsOk;
         }
 
         async function storeLoad(key) {
+            if (ARC_RE.test(key)) return await arcLoad(key);
             const CLOUD_KEYS = [DB_KEY, 'school_books_v1', 'school_exam_files_v1', 'school_detailed_schedule_v2', 'school_detailed_schedule_v3'];
             // ✅ للـ DB_KEY: لو عندنا نسخة محلية، استخدمها فوراً ولا تسحب من السحابة تلقائياً
             //    (السحابة بقت للنسخ الاحتياطي فقط — التزامن اليدوي متاح من زر Sync)
@@ -10589,7 +10655,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             return applyMercyGrade(raw, max);
         }
 
-        async function storeRemove(key) { delete MEM[key]; await idbDel(key); lsDel(key); }
+        async function storeRemove(key) { delete MEM[key]; await idbDel(key); lsDel(key); if (ARC_RE.test(key) && key !== 'school_yrs_idx') await arcCloudDel(key); }
 
 </script>
     <script>
