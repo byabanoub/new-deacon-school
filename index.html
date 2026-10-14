@@ -3603,7 +3603,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             border-radius: 10px;
             font-size: 13px;
             font-weight: 700;
-            z-index: 9999;
+            z-index: 100000;
             opacity: 0;
             transition: all .3s;
             pointer-events: none;
@@ -29383,7 +29383,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             const old = document.getElementById('rp-overlay'); if (old) old.remove();
             const ov = document.createElement('div');
             ov.id = 'rp-overlay';
-            ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.92);display:flex;flex-direction:column';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:90000;background:rgba(15,23,42,.92);display:flex;flex-direction:column';
             ov.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:8px 14px;background:#0d2645;color:#fff;font:700 13px Cairo,sans-serif;direction:rtl"><span style="flex:1">' + _rpEsc(title) + '</span>' + (pdfName ? '<button id="rp-pdf" style="font:700 13px Cairo,sans-serif;padding:6px 16px;border:0;border-radius:7px;background:#15803d;color:#fff;cursor:pointer">💾 حفظ PDF</button>' : '') + '<button id="rp-close" style="font:700 13px Cairo,sans-serif;padding:6px 16px;border:0;border-radius:7px;background:#dc2626;color:#fff;cursor:pointer">✖ إغلاق</button></div><iframe id="rp-frame" style="flex:1;border:0;background:#fff;width:100%"></iframe>';
             document.body.appendChild(ov);
             ov.querySelector('#rp-close').onclick = () => ov.remove();
