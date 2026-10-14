@@ -33332,8 +33332,8 @@ ${readDocs}
     HTMLAnchorElement.prototype.dispatchEvent = function (ev) { if (ev && ev.type === 'click' && intercept(this, () => od.call(this, ev))) return true; return od.call(this, ev); };
 
     const btn = document.createElement('button');
-    btn.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:99999;padding:7px 12px;border-radius:10px;border:1px solid #c9a227;background:#0d2645;color:#fff;font:700 12px Cairo,sans-serif;cursor:pointer;opacity:.92';
-    async function refresh() { btn.textContent = !root ? '📁 اختر فولدر الحفظ' : (await granted(false)) ? '📁 الحفظ التلقائي: مفعّل' : '📁 فعّل الحفظ (اضغط)'; }
+    btn.style.cssText = 'position:fixed;bottom:277px;left:25px;z-index:9400;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid #c9a227;background:#0d2645;color:#fff;font-size:20px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
+    async function refresh() { btn.textContent = '📁'; const st = !root ? 0 : (await granted(false)) ? 1 : 2; btn.style.borderColor = ['#c9a227', '#16a34a', '#dc2626'][st]; btn.title = ['اختر فولدر الحفظ التلقائي للملفات المُصدَّرة', 'الحفظ التلقائي مفعّل — اضغط لتغيير الفولدر', 'اضغط لتفعيل الحفظ في الفولدر (انتهى الإذن)'][st]; }
     btn.onclick = async () => {
         try {
             if (root && !(await granted(false))) { if (await granted(true)) { await refresh(); toast('✅ تم تفعيل الحفظ في الفولدر'); return; } }
