@@ -6117,7 +6117,6 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                 placeholder="ابحث بالاسم أو الكود أو الموبايل أو أب الاعتراف..." oninput="renderStudents()"></div>
                         <div class="fg" style="min-width:150px"><label>فلتر المرحلة</label><select class="stage-nav"
                                 id="filter-stage" onchange="renderStudents()">
-                                <option value="">كل المراحل</option>
                             </select></div>
                         <div class="fg" style="min-width:120px"><label>النوع</label><select id="filter-gender" onchange="renderStudents()">
                                 <option value="">الكل</option>
@@ -12366,7 +12365,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             pg.classList.add('active');
             document.querySelectorAll('.nav-item').forEach(n => { if ((n.getAttribute('onclick') || '').includes("'" + page + "'")) n.classList.add('active'); });
             if (page === 'dashboard') { renderDashboard(); try { renderHealthBar(); } catch (e) { } } if (page === 'smart-archive') { try { renderSmartArchive(); } catch (e) { console.warn(e); } } if (page === 'advisor') { try { advInit(); } catch (e) { console.warn(e); } }
-            if (page === 'students') { populateSel('filter-stage', true); renderStudents(); }
+            if (page === 'students') { populateSel('filter-stage', false); const _fs = document.getElementById('filter-stage'); if (_fs && !_fs.value && _fs.options.length) _fs.selectedIndex = 0; renderStudents(); }
             if (page === 'subjects') { populateSel('subj-stage-sel'); populateSel('new-teacher-stage'); renderSubjects(); renderSubjPageTeachers(); }
             if (page === 'exams') { populateSel('exam-stage-sel'); renderExamsTable(); }
             if (page === 'certificates') { populateSel('cert-stage-sel'); try{populateCertStudentsSelector();}catch(_){} renderCertificates(); }
@@ -12945,8 +12944,9 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         // STUDENTS
         // =========================================================
         function resetStudentFilters(){
-            const ids = ['student-search','filter-stage','filter-gender','filter-status','filter-year','filter-deacon'];
+            const ids = ['student-search','filter-gender','filter-status','filter-year','filter-deacon'];
             ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            const _fs = document.getElementById('filter-stage'); if (_fs && _fs.options.length) _fs.selectedIndex = 0;
             const sr = document.getElementById('filter-sort'); if (sr) sr.value = 'stage';
             renderStudents();
         }
@@ -12957,10 +12957,23 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             sel.innerHTML = '<option value="">كل السنوات</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
             if (cur && years.includes(cur)) sel.value = cur;
         }
+        // الحالة المعروضة: لو الحالة فاضية والطالب قيده في العام الحالي → «جديد» (طلبة الحضانة المستوردين بلا حالة)
+        function _effStatus(s) {
+            if (s.status) return s.status;
+            const y = s.enrollmentYear || s.year;
+            return y && y === DB.schoolYear ? 'جديد' : '';
+        }
+        function _statusBadge(s) {
+            const v = _effStatus(s);
+            if (!v) return '<span class="badge b-warn">-</span>';
+            if (v === 'جديد') return '<span class="badge" style="background:#ede9fe;color:#5b21b6;border:1px solid #c4b5fd;font-weight:800">✨ جديد</span>';
+            return `<span class="badge b-warn">${v}</span>`;
+        }
         function renderStudents() {
             _populateStudentYearFilter();
             const q = (document.getElementById('student-search').value || '').toLowerCase().trim();
-            const st = (document.getElementById('filter-stage') || { value: '' }).value;
+            // الفلتر دايماً على مرحلة واحدة؛ لكن لو بتبحث بالاسم/الكود/الموبايل البحث بيشمل كل المراحل
+            const st = q ? '' : (document.getElementById('filter-stage') || { value: '' }).value;
             const gd = (document.getElementById('filter-gender') || { value: '' }).value;
             const stt = (document.getElementById('filter-status') || { value: '' }).value;
             const yr = (document.getElementById('filter-year') || { value: '' }).value;
@@ -12982,7 +12995,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                 matchQ(s) &&
                 (!st || s.stage === st) &&
                 (!gd || s.gender === gd) &&
-                (!stt || (s.status||'').indexOf(stt) !== -1) &&
+                (!stt || (_effStatus(s)||'').indexOf(stt) !== -1) &&
                 (!yr || s.year === yr) &&
                 (!dc || (dc === 'yes' ? !!s.deacon : !s.deacon)) &&
                 (!allowedStgs || allowedStgs.includes(s.stage))
@@ -13008,7 +13021,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             tbody.innerHTML = list.map(s => {
                 const age = s.dob ? calcAge(s.dob) : '-'; const dl = getDaysUntilBirthday(s.dob);
                 let bb = '-'; if (dl !== null) { if (dl === 0) bb = `<span class="badge b-bday">🎂 اليوم!</span>`; else if (dl <= (DB.settings.bdayDays || 7)) bb = `<span class="badge b-bday">بعد ${dl} يوم</span>`; else bb = `<span style="font-size:11px;color:var(--muted)">${dl} يوم</span>`; }
-                const nc = spGetNotesCount(s.id); return `<tr><td style="font-size:11px;font-weight:700;color:var(--navy);direction:ltr">${s.code || s.id}</td><td class="td-name"><div style="display:flex;align-items:center;gap:8px">${s.photo ? `<img src="${s.photo}" class="student-avatar">` : `<div class="student-avatar-placeholder">👤</div>`}<span style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="openSP('${s.id}')" title="عرض ملف الطالب">${s.name}</span>${(s.status || '').indexOf('راسب') !== -1 ? '<span style="background:linear-gradient(135deg,#fecaca,#fca5a5);color:#991b1b;border:1px solid #f87171;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:900;margin-right:4px" title="طالب معيد — رسب العام الماضي">🔄 معيد</span>' : ''}${nc ? `<span style="background:#e8f4ff;color:#1e40af;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:700;cursor:pointer" onclick="openSPNotes('${s.id}')" title="يوجد ${nc} ملاحظة">📝 ${nc}</span>` : ''}</div></td><td><span class="badge b-info">${s.stage}</span></td><td>${s.gender || '-'}${s.deacon ? ` <span style="font-size:10px;background:linear-gradient(135deg,#fdf3d8,#fde8a0);color:#7a4f00;border:1px solid #e8c04a;border-radius:10px;padding:1px 7px;font-weight:900">✝️ شماس</span>` : ''}</td><td style="direction:ltr;font-size:11px">${s.dob || '-'}</td><td>${age}</td><td>${bb}</td><td style="direction:ltr;font-size:12px">${s.phone || '-'}</td><td style="font-size:11px">${s.address || '-'}</td><td><span class="badge b-warn">${s.status || '-'}</span></td><td style="font-size:11px">${s.father || '-'}</td>
+                const nc = spGetNotesCount(s.id); return `<tr><td style="font-size:11px;font-weight:700;color:var(--navy);direction:ltr">${s.code || s.id}</td><td class="td-name"><div style="display:flex;align-items:center;gap:8px">${s.photo ? `<img src="${s.photo}" class="student-avatar">` : `<div class="student-avatar-placeholder">👤</div>`}<span style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="openSP('${s.id}')" title="عرض ملف الطالب">${s.name}</span>${(s.status || '').indexOf('راسب') !== -1 ? '<span style="background:linear-gradient(135deg,#fecaca,#fca5a5);color:#991b1b;border:1px solid #f87171;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:900;margin-right:4px" title="طالب معيد — رسب العام الماضي">🔄 معيد</span>' : ''}${nc ? `<span style="background:#e8f4ff;color:#1e40af;border-radius:20px;padding:1px 7px;font-size:10px;font-weight:700;cursor:pointer" onclick="openSPNotes('${s.id}')" title="يوجد ${nc} ملاحظة">📝 ${nc}</span>` : ''}</div></td><td><span class="badge b-info">${s.stage}</span></td><td>${s.gender || '-'}${s.deacon ? ` <span style="font-size:10px;background:linear-gradient(135deg,#fdf3d8,#fde8a0);color:#7a4f00;border:1px solid #e8c04a;border-radius:10px;padding:1px 7px;font-weight:900">✝️ شماس</span>` : ''}</td><td style="direction:ltr;font-size:11px">${s.dob || '-'}</td><td>${age}</td><td>${bb}</td><td style="direction:ltr;font-size:12px">${s.phone || '-'}</td><td style="font-size:11px">${s.address || '-'}</td><td>${_statusBadge(s)}</td><td style="font-size:11px">${s.father || '-'}</td>
     <td style="white-space:nowrap">
       <button class="btn btn-outline btn-sm allow-ro" onclick="editStudent('${s.id}')">✏️</button>
       ${(s.phone || s.phone2) ? `<button class="btn btn-sm allow-ro" title="إرسال واتساب" onclick="quickWA('${s.id}')" style="background:linear-gradient(135deg,#075e54,#25d366);color:#fff;border:none">💬</button>` : ''}
@@ -22791,7 +22804,7 @@ ${_fcFrame()}
                 } catch (e) { }
                 // Populate selects
                 ['subj-stage-sel', 'exam-stage-sel', 'scan-stage', 'cert-stage-sel', 'annual-stage-sel', 'total-stage-sel', 'abs-stage-sel', 'grade-import-stage'].forEach(id => { try { populateSel(id); } catch (e) { } });
-                populateSel('filter-stage', true); populateSel('top-stage-sel', true);
+                populateSel('filter-stage', false); { const _f0 = document.getElementById('filter-stage'); if (_f0 && !_f0.value && _f0.options.length) _f0.selectedIndex = 0; } populateSel('top-stage-sel', true);
                 const ss = document.getElementById('s-stage'); if (ss) ss.innerHTML = STAGES.map(s => `<option>${s}</option>`).join('');
                 document.getElementById('current-year-display').textContent = DB.schoolYear || '2024/2025';
                 // ── استعادة الجلسة المحفوظة (من IndexedDB أولاً ثم localStorage) ──
