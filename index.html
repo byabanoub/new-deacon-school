@@ -12365,7 +12365,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             pg.classList.add('active');
             document.querySelectorAll('.nav-item').forEach(n => { if ((n.getAttribute('onclick') || '').includes("'" + page + "'")) n.classList.add('active'); });
             if (page === 'dashboard') { renderDashboard(); try { renderHealthBar(); } catch (e) { } } if (page === 'smart-archive') { try { renderSmartArchive(); } catch (e) { console.warn(e); } } if (page === 'advisor') { try { advInit(); } catch (e) { console.warn(e); } }
-            if (page === 'students') { populateSel('filter-stage', false); const _fs = document.getElementById('filter-stage'); if (_fs && !_fs.value && _fs.options.length) _fs.selectedIndex = 0; renderStudents(); }
+            if (page === 'students') { try { migrateNewStatus(); if (window.__needSaveNewStatus && IS_EDIT_MODE && !IS_TEACHER_MODE) { window.__needSaveNewStatus = false; saveDB(); } } catch (e) { } populateSel('filter-stage', false); const _fs = document.getElementById('filter-stage'); if (_fs && !_fs.value && _fs.options.length) _fs.selectedIndex = 0; renderStudents(); }
             if (page === 'subjects') { populateSel('subj-stage-sel'); populateSel('new-teacher-stage'); renderSubjects(); renderSubjPageTeachers(); }
             if (page === 'exams') { populateSel('exam-stage-sel'); renderExamsTable(); }
             if (page === 'certificates') { populateSel('cert-stage-sel'); try{populateCertStudentsSelector();}catch(_){} renderCertificates(); }
@@ -12962,6 +12962,15 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             if (s.status) return s.status;
             const y = s.enrollmentYear || s.year;
             return y && y === DB.schoolYear ? 'جديد' : '';
+        }
+        // ترحيل: الطالب المقيّد في العام الحالي وحالته فاضية → «جديد» (عشان نفرّقه عن «منتقل»). آمن ومتكرر بلا أثر.
+        function migrateNewStatus() {
+            let n = 0;
+            (DB.students || []).forEach(s => {
+                if (s && !String(s.status || '').trim()) { const y = s.enrollmentYear || s.year; if (y && y === DB.schoolYear) { s.status = 'جديد'; n++; } }
+            });
+            if (n) window.__needSaveNewStatus = true;
+            return n;
         }
         function _statusBadge(s) {
             const v = _effStatus(s);
@@ -22774,6 +22783,7 @@ ${_fcFrame()}
                 if (!DB.settings || typeof DB.settings !== 'object') DB.settings = {};
                 { const _d = newDB().settings; Object.keys(_d).forEach(k => { if (DB.settings[k] === undefined) DB.settings[k] = _d[k]; }); }
                 try { migrateStudentCodes(); } catch (e) { console.warn('migrateStudentCodes:', e); }
+                try { migrateNewStatus(); } catch (e) { console.warn('migrateNewStatus:', e); }
                 // 🎯 احسب درجات الحضور تلقائيًا من الغياب عند التحميل (إن كانت مفعّلة)
                 try { if (DB.settings && DB.settings.autoAttendanceEnabled) recomputeAllAttendance(true); } catch (e) { console.warn('autoAttendance init:', e); }
                 // ✅ دمج المدرسين المسجلين من localStorage فور تحميل DB
