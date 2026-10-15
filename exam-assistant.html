@@ -168,7 +168,7 @@ const TYPES = { plain: 'نص عادي', tf: 'صح / خطأ ( )', mcq: 'اختي�
 /* ───────── أنماط الورقة (قياسات بالنقطة من النماذج الأصلية A4) ───────── */
 const V = {
   taq: { cls: 'taq', size: 18, first: { top: 231, right: 72, size: 16 }, later: { top: 101, right: 59, size: 11 }, firstTop: 262, laterTop: 124, secret: true, pnum: true, year: true, mcq: 'line', titleYear: true, bottom: 772 },
-  cop: { cls: 'cop', size: 18, first: { top: 239, right: 76, size: 16 }, later: null, firstTop: 303, laterTop: 78, secret: false, pnum: false, year: false, mcq: 'inline', titleYear: false, bottom: 745, endAbs: true }
+  cop: { cls: 'cop', size: 18, first: { top: 239, right: 76, size: 16 }, later: null, firstTop: 303, laterTop: 78, secret: false, pnum: true, year: true, mcq: 'inline', titleYear: true, bottom: 745, endAbs: true }
 };
 
 /* ───────── الحالة ───────── */
@@ -196,7 +196,8 @@ function autoTitle() {
   const base = exam.subject === 'طقس' ? 'اللاهوت الطقسي' : exam.subject === 'ألحان' ? 'الألحان' : exam.subject;
   return (base + ' للصف ' + stageAr(st)).trim();
 }
-function titleFor(first) { const v = V[exam.variant]; const t = exam.title || ''; return first && v.titleYear && exam.year && !t.includes(exam.year) ? (t + ' ' + exam.year).trim() : t; }
+const yearVal = () => String(exam.year || new Date().getFullYear());
+function titleFor(first) { const v = V[exam.variant]; const t = exam.title || ''; return first && v.titleYear && !t.includes(yearVal()) ? (t + ' ' + yearVal()).trim() : t; }
 
 /* ───────── تحويل النص إلى HTML (قبطي بين {{ }}) ───────── */
 const AR_RE = /[؀-ۿ]/;
@@ -313,8 +314,8 @@ function pageEl(pi, groups, isLast) {
   if (isLast && !v.endAbs) bodyH += '<img class="endimg" src="exam-assets/end.png" alt="">';
   h += '<div class="body" style="top:' + top + 'pt">' + bodyH + '</div>';
   if (isLast && v.endAbs) h += '<img class="endimg abs" src="exam-assets/end.png" alt="">';
-  if (v.pnum) h += '<div class="pnum">(' + (pi + 1) + ')</div>';
-  if (v.year && exam.year) h += '<div class="year">' + esc(exam.year) + '</div>';
+  if (v.pnum && pagesCache.length > 1) h += '<div class="pnum">(' + (pi + 1) + ')</div>';
+  if (v.year) h += '<div class="year">' + esc(yearVal()) + '</div>';
   p.innerHTML = h;
   p.querySelectorAll('.blk.tf').forEach(() => { });
   return p;
@@ -633,7 +634,7 @@ const DOCX = window.__docxHook = {};
 $('btnDocx').onclick = async () => {
   if (busy) return; if (!exam.sections.length) { toast('أضف أسئلة أولاً'); return; }
   busy = true; setBusy(true, 'جاري تجهيز ملف Word…');
-  try { if ($('fSave').checked && root) await perm(true); await need('zip'); const blob = await buildDocx(); await saveFile(fileBase() + '.docx', blob); }
+  try { if ($('fSave').checked && root) await perm(true); await need('zip'); await renderPreview(); const blob = await buildDocx(); await saveFile(fileBase() + '.docx', blob); }
   catch (e) { console.error(e); toast('❌ فشل التصدير: ' + (e.message || e), 6000); }
   finally { busy = false; setBusy(false); }
 };
@@ -722,8 +723,8 @@ async function buildDocx() {
   const H = inner => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ' + NS + '>' + inner + '</w:hdr>';
   const pn = { sz: 28, font: 'Calibri', ltr: true };
   const fld = (t) => '<w:r>' + rpr(pn) + t + '</w:r>';
-  let ftInner = v.pnum ? para(run('(', pn) + fld('<w:fldChar w:fldCharType="begin"/>') + fld('<w:instrText xml:space="preserve"> PAGE </w:instrText>') + fld('<w:fldChar w:fldCharType="separate"/>') + fld('<w:t>1</w:t>') + fld('<w:fldChar w:fldCharType="end"/>') + run(')', pn), { jc: 'center', after: 0, line: 300, ltr: true }) : para('', { after: 0, line: 240 });
-  if (v.year && exam.year) ftInner = ftInner.replace(/<\/w:p>$/, anchor('rIdYear', 543.5, 777, 16, 30, 'year') + '</w:p>');
+  let ftInner = (v.pnum && pagesCache.length > 1) ? para(run('(', pn) + fld('<w:fldChar w:fldCharType="begin"/>') + fld('<w:instrText xml:space="preserve"> PAGE </w:instrText>') + fld('<w:fldChar w:fldCharType="separate"/>') + fld('<w:t>1</w:t>') + fld('<w:fldChar w:fldCharType="end"/>') + run(')', pn), { jc: 'center', after: 0, line: 300, ltr: true }) : para('', { after: 0, line: 240 });
+  if (v.year) ftInner = ftInner.replace(/<\/w:p>$/, anchor('rIdYear', 543.5, 777, 16, 30, 'year') + '</w:p>');
   const F = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '>' + ftInner + '</w:ftr>';
   const rel = (id, t, target) => '<Relationship Id="' + id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + t + '" Target="' + target + '"/>';
   const RELS = c => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + c + '</Relationships>';
@@ -739,7 +740,7 @@ async function buildDocx() {
   z.file('word/_rels/document.xml.rels', RELS(rel('rIdS', 'styles', 'styles.xml') + rel('rIdSet', 'settings', 'settings.xml') + rel('rIdH1', 'header', 'header1.xml') + rel('rIdH2', 'header', 'header2.xml') + rel('rIdF1', 'footer', 'footer1.xml') + rel('rIdTick', 'image', 'media/tick.png') + rel('rIdCross', 'image', 'media/cross.png') + rel('rIdEnd', 'image', 'media/end.png')));
   const hrel = rel('rIdFrame', 'image', 'media/frame.png') + rel('rIdHdr', 'image', 'media/header.png') + rel('rIdSecret', 'image', 'media/secret.png');
   z.file('word/_rels/header1.xml.rels', RELS(hrel)); z.file('word/_rels/header2.xml.rels', RELS(hrel));
-  if (v.year && exam.year) { z.file('word/media/year.png', await yearPng(String(exam.year))); z.file('word/_rels/footer1.xml.rels', RELS(rel('rIdYear', 'image', 'media/year.png'))); }
+  if (v.year) { z.file('word/media/year.png', await yearPng(yearVal())); z.file('word/_rels/footer1.xml.rels', RELS(rel('rIdYear', 'image', 'media/year.png'))); }
   return await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
 }
 DOCX.build = buildDocx;
