@@ -272,7 +272,7 @@ function tfFix(root) {
   });
 }
 async function layoutPages() {
-  try { await document.fonts.ready; } catch (e) { }
+  try { await document.fonts.load('18pt CSAvva'); await document.fonts.ready; } catch (e) { }
   const v = V[exam.variant], meas = $('meas'); meas.innerHTML = '';
   const bodyW = 487;
   const host = document.createElement('div'); host.className = 'page ' + v.cls; host.style.cssText = 'background:none;height:auto;overflow:visible;position:relative';
@@ -321,9 +321,28 @@ function pageEl(pi, groups, isLast) {
   return p;
 }
 let pagesCache = [], zoom = 1, fit = true, renderTok = 0;
+/* تصحيح نهائي: لو أي صفحة فعليًا تجاوزت حدّها بعد الرسم الحقيقي، انقل آخر بند للصفحة التالية */
+async function settle(pages) {
+  const v = V[exam.variant], st = document.createElement('div'); st.style.cssText = 'position:fixed;left:-99999px;top:0'; document.body.appendChild(st);
+  try {
+    try { await document.fonts.load('18pt CSAvva'); await document.fonts.ready; } catch (e) { }
+    pagesCache = pages;
+    for (let guard = 0; guard < 60; guard++) {
+      let moved = false;
+      for (let i = 0; i < pages.length && !moved; i++) {
+        const el = pageEl(i, pages[i], i === pages.length - 1); st.appendChild(el); tfFix(el);
+        const body = el.querySelector('.body'), bottom = body.offsetTop + body.offsetHeight - pt2px(11), limit = pt2px(v.bottom);
+        st.removeChild(el);
+        if (bottom > limit && pages[i].length > 1) { const g = pages[i].pop(); if (!pages[i + 1]) pages.push([]); pages[i + 1].unshift(g); moved = true; }
+      }
+      if (!moved) break;
+    }
+  } finally { st.remove(); }
+  return pages;
+}
 async function renderPreview() {
   const tok = ++renderTok;
-  const pages = await layoutPages(); if (tok !== renderTok) return;
+  const pages = await settle(await layoutPages()); if (tok !== renderTok) return;
   pagesCache = pages;
   const box = $('pages'); box.innerHTML = '';
   pages.forEach((g, i) => {
