@@ -6884,7 +6884,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                 </div>
                                 <div class="fg" style="margin-bottom:0">
                                     <label style="font-size:11px">كشف الغياب</label>
-                                    <div style="font-size:11.5px;color:var(--muted);padding:9px 4px;line-height:1.6">يُصدَّر لكل أشهر الترم المحدد (كشف لكل مادة)</div>
+                                    <div style="font-size:11.5px;color:var(--muted);padding:9px 4px;line-height:1.6">يُصدَّر لكل أشهر الترم المحدد (كشف واحد لكل مرحلة)</div>
                                 </div>
                             </div>
 
@@ -7004,7 +7004,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <div class="fg" style="margin-bottom:8px"><label>المرحلة</label><select class="stage-nav"
                                     id="print-stage-abs"></select></div>
                             <div id="print-abs-picker" style="margin-bottom:10px"></div>
-                            <div class="fg" style="margin-bottom:12px"><label>شكل الكشف</label><select id="print-abs-mode"><option value="subjects">📚 كشف لكل مادة (صفحة/صفحات لكل مادة)</option><option value="general">📋 كشف حضور عام واحد</option><option value="summary">📊 ملخص الترم (كل المواد في جدول)</option></select></div>
+                            <div class="fg" style="margin-bottom:12px"><label>شكل الكشف</label><select id="print-abs-mode"><option value="general">📋 كشف واحد للمرحلة (يشمل المواد الثلاث)</option><option value="subjects">📚 كشف منفصل لكل مادة</option><option value="summary">📊 ملخص الترم (غياب كل مادة في عمود)</option></select></div>
                             <button class="btn btn-primary allow-ro" style="width:100%" onclick="printAbsence()">📄
                                 تصدير PDF</button>
                         </div>
@@ -7014,7 +7014,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <div class="fg" style="margin-bottom:8px"><label>المرحلة</label><select class="stage-nav"
                                     id="print-stage-abs-blank"></select></div>
                             <div id="print-absb-picker" style="margin-bottom:10px"></div>
-                            <div class="fg" style="margin-bottom:8px"><label>شكل الكشف</label><select id="print-absb-mode"><option value="subjects">📚 كشف لكل مادة</option><option value="general">📋 كشف حضور عام واحد</option></select></div>
+                            <div class="fg" style="margin-bottom:8px"><label>شكل الكشف</label><select id="print-absb-mode"><option value="general">📋 كشف واحد للمرحلة (يشمل المواد الثلاث)</option><option value="subjects">📚 كشف منفصل لكل مادة</option></select></div>
                             <div class="fg" style="margin-bottom:12px">
                                 <label>مصدر الأسماء</label>
                                 <select id="print-blank-abs-names-mode"
@@ -8031,8 +8031,9 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     <div class="ph">
                         <div class="ph-left">
                             <h2>🧠 مساعد الامتحانات</h2>
-                            <p>ارفع قالب الامتحان، ثم الامتحانات (صور أو نص) — يستخرج وينسّق وتنزّل Word أو PDF</p>
+                            <p>يطلّع ورقة الامتحان بنفس شكل نماذج المدرسة (قبطي / طقس / ألحان) — PDF و Word</p>
                         </div>
+                        <div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="examAsstOpenFull()">↗ فتح في صفحة كاملة</button></div>
                     </div>
                     <div id="xa-root"></div>
                 </div>
@@ -19899,7 +19900,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                     if (doCerts)    { var h = buildCertsHTML(st, term); if (h) chunks.push({ orientation: 'portrait', html: h }); }
                     if (doAnnual)   { var h = buildAnnualHTML(st); if (h) chunks.push({ orientation: 'portrait', html: h }); }
                     if (doTotal)    { var h = buildTotalHTML(st); if (h) chunks.push({ orientation: 'landscape', html: h }); }
-                    if (doAbsence)  { var h = buildAbsenceHTML(st, AB.termMonths(term), 'subjects'); if (h) chunks.push({ orientation: 'landscape', html: h }); }
+                    if (doAbsence)  { var h = buildAbsenceHTML(st, AB.termMonths(term), 'general'); if (h) chunks.push({ orientation: 'landscape', html: h }); }
                 });
                 if (doTop) { var h = buildTopHTML('', term); if (h) chunks.push({ orientation: 'portrait', html: h }); }
 
@@ -32864,634 +32865,21 @@ ${readDocs}
 })();
 </script>
 <script>
-/* ═══════════════ مساعد الامتحانات: قالب (صورة/PDF/Word) + استخراج من صور/PDF/Word/نص + قبطي + تنسيق + تنزيل PDF/Word ═══════════════ */
+/* مساعد الامتحانات: صفحة مستقلة (exam-assistant.html) تُفتح داخل الموقع وتستعمل بيانات الموقع ومفاتيح الذكاء الاصطناعي */
 (function () {
-    const TPL_KEY = 'bsh_exam_tpl_v1', DRAFT_KEY = 'bsh_exam_draft_v1', LEG_KEY = 'bsh_exam_legacy_v1', FONT_KEY = 'bsh_legacy_font_v1';
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const clone = o => JSON.parse(JSON.stringify(o));
-    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-    const lsg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-    const lss = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-    const loadJson = k => { try { return JSON.parse(lsg(k) || 'null'); } catch (e) { return null; } };
-    const toast = m => { try { showToast(m); } catch (e) { } };
-    const META_KEYS = { subject: 'المادة', stage: 'الصف', term: 'الفصل الدراسي', date: 'التاريخ', duration: 'الزمن', total: 'الدرجة', year: 'العام الدراسي' };
-    const QTYPES = { mcq: 'اختيار من متعدد', tf: 'صح / خطأ', complete: 'أكمل', essay: 'مقالي', match: 'وصّل', other: 'أخرى' };
-    const LEGACY_FONT_RE = /(shenouda|avva|\bcs[\s_-]?[a-z]|coptic|copt|athanasius|kamal)/i;
-    const UNI_COPTIC_FONT_RE = /(antinoou|noto|segoe|athena|unicode)/i;
-    const COP_RE = /[Ⲁ-⳿Ϣ-ϯ]+/g;
-    const FONT_NAMES = { NotoSans: 'Noto Sans Arabic (موصى به)', Cairo: 'Cairo', Amiri: 'Amiri (نسخ)', NotoNaskh: 'Noto Naskh (نسخ)', Tahoma: 'Tahoma' };
-    const COPTIC_STACK = "'Antinoou','New Athena Unicode','Noto Sans Coptic','Segoe UI Historic','Segoe UI Symbol',serif";
-
-    const SIMPLE_TPL = {
-        name: 'قالب بسيط', layout: 'simple', headerLines: ['{schoolName}', 'امتحان {subject} — {stage}'], showLogo: true, logoSide: 'right', logoData: '',
-        metaFields: [{ label: 'المادة', key: 'subject' }, { label: 'الصف', key: 'stage' }, { label: 'التاريخ', key: 'date' }, { label: 'الزمن', key: 'duration' }, { label: 'الدرجة', key: 'total' }],
-        infoBox: [], titleLine: '', secretBox: '', studentLine: true, font: 'NotoSans', baseSize: 15, color: '#0d2645', border: 'single', headerStyle: 'banner', qStyle: 'num', choiceMarkers: 'abjd', marksPosition: 'right', answerLines: 3, footer: '',
-        pageFrame: 'none', corner: 'none', pageNumbers: false, yearMark: '', sectionStyle: 'bar', choiceStyle: 'table', restartNumbering: false, endMark: ''
+    window.__bshHost = {
+        get DB() { return DB; }, get STAGES() { return STAGES; },
+        showToast: function (m) { showToast(m); },
+        _callVision: function () { return _callVision.apply(null, arguments); },
+        __advLlm: function () { return window.__advLlm.apply(null, arguments); },
+        _aiNormProvider: function (p) { return _aiNormProvider(p); },
+        set __llmDeadline(v) { window.__llmDeadline = v; }
     };
-    // قالب المدرسة: مطابق لورقة «امتحانات نهاية الترم» (إطار منقّط، صلبان، ترويسة، مربع بيانات، ترقيم، خاتمة)
-    const SCHOOL_TPL = {
-        name: 'قالب مدرسة البابا شنودة — امتحانات نهاية الترم', layout: 'school', headerLines: ['{churchName}', '{schoolName}', 'امتحانات نهاية الترم'], showLogo: true, logoSide: 'left', logoData: '',
-        metaFields: [], infoBox: [{ label: 'الاسم' }, { label: 'التاريخ', slashes: true }, { label: 'رقم الجلوس' }, { label: 'الرقم السري' }, { label: 'المرحلة' }, { label: 'المادة' }],
-        titleLine: '{subject} {stage} ـ {yearAr}', secretBox: 'الرقم السري', studentLine: false, font: 'NotoSans', baseSize: 17, color: '#111111', border: 'none', headerStyle: 'plain', qStyle: 'arnum', choiceMarkers: 'abjd', marksPosition: 'none', answerLines: 3, footer: '',
-        pageFrame: 'dashed', corner: 'cross', pageNumbers: true, yearMark: '{yearShort}', sectionStyle: 'underline', choiceStyle: 'inline', restartNumbering: true, endMark: '☆ انتهت الأسئلة ☆'
+    window.examAsstInit = function () {
+        var root = document.getElementById('xa-root'); if (!root || root.querySelector('iframe')) return;
+        root.innerHTML = '<iframe id="xa-frame" src="exam-assistant.html" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:0;border-radius:12px;background:#fff" allow="clipboard-write"></iframe>';
     };
-    const PRESETS = { school: SCHOOL_TPL, simple: SIMPLE_TPL };
-    const pick = (v, allowed, def) => allowed.includes(v) ? v : def;
-    function sanitizeTpl(t) {
-        t = t || {};
-        const layout = pick(t.layout, ['school', 'simple'], 'simple');
-        const mf = (Array.isArray(t.metaFields) ? t.metaFields : []).map(f => ({ label: String((f && f.label) || '').slice(0, 30), key: pick(f && f.key, Object.keys(META_KEYS), '') })).filter(f => f.label && f.key).slice(0, 8);
-        const al = Math.round(+t.answerLines);
-        const ib = (Array.isArray(t.infoBox) ? t.infoBox : []).map(f => ({ label: String((f && f.label) || '').slice(0, 30), slashes: !!(f && f.slashes) })).filter(f => f.label).slice(0, 8);
-        return {
-            name: String(t.name || 'قالب مخصّص').slice(0, 80), layout,
-            headerLines: (Array.isArray(t.headerLines) ? t.headerLines : []).map(x => String(x).slice(0, 200)).slice(0, 6),
-            showLogo: t.showLogo !== false, logoSide: pick(t.logoSide, ['right', 'left', 'both'], 'right'),
-            logoData: typeof t.logoData === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(t.logoData) && t.logoData.length < 400000 ? t.logoData : '',
-            metaFields: mf.length || layout === 'school' ? mf : clone(SIMPLE_TPL.metaFields), infoBox: ib, titleLine: String(t.titleLine || '').slice(0, 160), secretBox: String(t.secretBox || '').slice(0, 40),
-            studentLine: !!t.studentLine && layout === 'simple',
-            font: pick(t.font, Object.keys(FONT_NAMES), 'NotoSans'), baseSize: clamp(+t.baseSize || 15, 11, 22),
-            color: /^#[0-9a-fA-F]{6}$/.test(t.color) ? t.color : '#0d2645', border: pick(t.border, ['none', 'single', 'double'], 'single'),
-            headerStyle: pick(t.headerStyle, ['banner', 'plain', 'boxed'], 'banner'), qStyle: pick(t.qStyle, ['num', 'arnum', 'sas'], 'num'),
-            choiceMarkers: pick(t.choiceMarkers, ['abjd', 'abc', '123'], 'abjd'), marksPosition: pick(t.marksPosition, ['right', 'none'], 'right'),
-            answerLines: isNaN(al) ? 3 : clamp(al, 0, 8), footer: String(t.footer || '').slice(0, 200),
-            pageFrame: pick(t.pageFrame, ['dashed', 'solid', 'none'], 'none'), corner: pick(t.corner, ['cross', 'none'], 'none'), pageNumbers: !!t.pageNumbers,
-            yearMark: String(t.yearMark || '').slice(0, 30), sectionStyle: pick(t.sectionStyle, ['underline', 'bar'], 'bar'), choiceStyle: pick(t.choiceStyle, ['inline', 'table'], 'table'),
-            restartNumbering: !!t.restartNumbering, endMark: String(t.endMark || '').slice(0, 60)
-        };
-    }
-    const blankExam = () => ({ title: '', subject: '', stage: '', term: '', date: '', duration: '', total: '', instructions: [], sections: [{ title: '', questions: [] }] });
-    function sanitizeQ(q) {
-        q = q || {};
-        const o = { type: pick(q.type, Object.keys(QTYPES), 'other'), text: String(q.text || ''), marks: q.marks == null ? '' : String(q.marks), choices: [], left: [], right: [], lines: '' };
-        if (Array.isArray(q.choices)) o.choices = q.choices.map(x => String(x == null ? '' : x)).filter(x => x.trim()).slice(0, 8);
-        if (Array.isArray(q.left)) o.left = q.left.map(String); if (Array.isArray(q.right)) o.right = q.right.map(String);
-        if (q.lines != null && q.lines !== '') o.lines = String(clamp(Math.round(+q.lines) || 0, 0, 12));
-        return o;
-    }
-    function sanitizeExam(e) {
-        if (!e || typeof e !== 'object') return null;
-        const o = blankExam();
-        ['title', 'subject', 'stage', 'term', 'date', 'duration', 'total'].forEach(k => { o[k] = e[k] == null ? '' : String(e[k]); });
-        o.instructions = (Array.isArray(e.instructions) ? e.instructions : (e.instructions ? [e.instructions] : [])).map(String).filter(x => x.trim());
-        const secs = Array.isArray(e.sections) && e.sections.length ? e.sections : (Array.isArray(e.questions) ? [{ title: '', questions: e.questions }] : []);
-        o.sections = secs.map(s => ({ title: String((s && s.title) || ''), intro: String((s && s.intro) || ''), questions: (Array.isArray(s && s.questions) ? s.questions : []).map(sanitizeQ) }));
-        if (!o.sections.length) o.sections = [{ title: '', questions: [] }];
-        return o;
-    }
-    let tpl = loadJson(TPL_KEY) ? sanitizeTpl(loadJson(TPL_KEY)) : clone(SCHOOL_TPL);
-    let exam = sanitizeExam(loadJson(DRAFT_KEY)) || blankExam();
-    let legacy = loadJson(LEG_KEY) || {};            // نصوص بخط قبطي قديم (البابا شنودة…): ⟪C1⟫ → {font,text}
-    let legacySeq = Object.keys(legacy).reduce((m, k) => Math.max(m, +k.slice(1) || 0), 0);
-    let tplImgs = [], tplDocx = null, srcImgs = [], srcNote = [], busy = false, previewT = null, status = '', fontMeta = loadJson(FONT_KEY + '_meta') || null;
-
-    /* ───────── الخط القبطي المرفوع (اختياري) ───────── */
-    function fontFaceCss() {
-        const d = lsg(FONT_KEY + '_data'); if (!d || !fontMeta || !fontMeta.family) return '';
-        return `@font-face{font-family:'${String(fontMeta.family).replace(/'/g, '')}';src:url(${d});font-display:block}`;
-    }
-    function injectFont() {
-        let st = $('xa-fontface'); const css = fontFaceCss();
-        if (!st) { st = document.createElement('style'); st.id = 'xa-fontface'; document.head.appendChild(st); }
-        st.textContent = css;
-    }
-
-    /* ───────── قراءة الملفات: ZIP / DOCX / PDF ───────── */
-    async function unzip(buf) {
-        const u8 = new Uint8Array(buf), dv = new DataView(buf), out = new Map();
-        let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-        if (e < 0) throw new Error('ملف غير صالح');
-        const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
-        for (let i = 0; i < n; i++) {
-            if (dv.getUint32(p, true) !== 0x02014b50) break;
-            const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
-            const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen)); p += 46 + nlen + xlen + clen;
-            const ln = dv.getUint16(lho + 26, true), lx = dv.getUint16(lho + 28, true), start = lho + 30 + ln + lx, raw = u8.subarray(start, start + csize);
-            if (/\.(xml|rels)$/.test(name) || /^word\/media\//.test(name)) {
-                if (method === 0) out.set(name, raw);
-                else if (method === 8) { const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(raw); w.close(); out.set(name, new Uint8Array(await new Response(ds.readable).arrayBuffer())); }
-            }
-        }
-        return out;
-    }
-    const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
-    function newToken(font, text) { const k = 'C' + (++legacySeq); legacy[k] = { font, text }; return '⟪' + k + '⟫'; }
-    function runFont(r) { const f = r.getElementsByTagName('w:rFonts')[0]; if (!f) return ''; return f.getAttribute('w:ascii') || f.getAttribute('w:hAnsi') || f.getAttribute('w:cs') || f.getAttribute('w:eastAsia') || ''; }
-    function paraLine(p, st) {
-        let text = '', prevLegacy = null;
-        Array.from(p.getElementsByTagName('w:r')).forEach(r => {
-            const t = Array.from(r.childNodes).map(n => n.nodeName === 'w:t' ? n.textContent : n.nodeName === 'w:tab' ? '\t' : n.nodeName === 'w:br' ? '\n' : '').join('');
-            if (!t) return;
-            const f = runFont(r);
-            st.fonts[f || '—'] = (st.fonts[f || '—'] || 0) + t.length;
-            if (f && LEGACY_FONT_RE.test(f) && !UNI_COPTIC_FONT_RE.test(f) && /\S/.test(t)) {
-                st.legacyFonts.add(f);
-                if (!st.tokenize) { text += '«نص قبطي»'; return; }
-                if (prevLegacy && prevLegacy.font === f) { prevLegacy.text += t; legacy[prevLegacy.key].text = prevLegacy.text; return; }
-                const tok = newToken(f, t), key = tok.slice(1, -1); prevLegacy = { key, font: f, text: t }; text += tok;
-            } else { prevLegacy = null; text += t; }
-        });
-        const pr = p.getElementsByTagName('w:pPr')[0], jc = pr && pr.getElementsByTagName('w:jc')[0], r0 = p.getElementsByTagName('w:r')[0];
-        const sz = r0 && r0.getElementsByTagName('w:sz')[0], col = r0 && r0.getElementsByTagName('w:color')[0], bold = !!(r0 && r0.getElementsByTagName('w:b')[0]);
-        if (col && col.getAttribute('w:val') && !/^(auto|000000)$/i.test(col.getAttribute('w:val'))) st.colors[col.getAttribute('w:val')] = (st.colors[col.getAttribute('w:val')] || 0) + text.length;
-        return { text, align: jc ? jc.getAttribute('w:val') : '', size: sz ? (+sz.getAttribute('w:val') || 0) / 2 : 0, bold, color: col ? col.getAttribute('w:val') : '' };
-    }
-    function partLines(xml, st) {
-        const doc = new DOMParser().parseFromString(xml, 'application/xml'), body = doc.getElementsByTagName('w:body')[0] || doc.documentElement, out = [];
-        const walk = el => Array.from(el.childNodes).forEach(n => {
-            if (n.nodeName === 'w:p') { const l = paraLine(n, st); if (l.text.trim()) out.push(l); }
-            else if (n.nodeName === 'w:tbl') {
-                st.tables++;
-                Array.from(n.getElementsByTagName('w:tr')).forEach(tr => {
-                    const cells = Array.from(tr.childNodes).filter(c => c.nodeName === 'w:tc').map(tc => Array.from(tc.getElementsByTagName('w:p')).map(p => paraLine(p, st).text).filter(x => x.trim()).join(' / '));
-                    if (cells.some(c => c.trim())) out.push({ text: cells.join(' | '), align: '', size: 0, bold: false, color: '', table: true });
-                });
-            } else if (n.childNodes && n.childNodes.length && /^w:(body|sdt|sdtContent|customXml)$/.test(n.nodeName)) walk(n);
-        });
-        walk(body); return out;
-    }
-    async function docxParse(file, tokenize) {
-        const files = await unzip(await file.arrayBuffer());
-        if (!files.has('word/document.xml')) throw new Error('ملف Word غير مدعوم — احفظه بصيغة .docx');
-        const st = { fonts: {}, colors: {}, legacyFonts: new Set(), tables: 0, tokenize: !!tokenize }, td = n => new TextDecoder().decode(files.get(n));
-        const hdr = []; Array.from(files.keys()).filter(n => /^word\/header\d*\.xml$/.test(n)).forEach(n => hdr.push(...partLines(td(n), st)));
-        const body = partLines(td('word/document.xml'), st);
-        const ftr = []; Array.from(files.keys()).filter(n => /^word\/footer\d*\.xml$/.test(n)).forEach(n => ftr.push(...partLines(td(n), st)));
-        const docXml = td('word/document.xml');
-        const media = Array.from(files.keys()).filter(n => /^word\/media\/.+\.(png|jpe?g|gif)$/i.test(n)).sort((a, b) => files.get(b).length - files.get(a).length);
-        let logo = ''; if (media.length) { const n = media[0], ext = /png$/i.test(n) ? 'png' : /gif$/i.test(n) ? 'gif' : 'jpeg'; if (files.get(n).length < 280000) logo = 'data:image/' + ext + ';base64,' + b64(files.get(n)); }
-        const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
-        return { header: hdr, body, footer: ftr, logo, mediaCount: media.length, fonts: st.fonts, domFont: (top(st.fonts) || [''])[0], domColor: (top(st.colors) || [''])[0], tables: st.tables, pageBorder: /<w:pgBorders/.test(docXml), legacyFonts: Array.from(st.legacyFonts) };
-    }
-    const fmtLine = l => `[${l.align || 'start'}|${l.size || '?'}pt|${l.bold ? 'غامق' : 'عادي'}|${l.color || '-'}] ${l.text.replace(/⟪C\d+⟫/g, '«نص قبطي»').slice(0, 140)}`;
-    function docxOutline(d) {
-        return 'ترويسة الصفحة (Header):\n' + (d.header.map(fmtLine).join('\n') || '—') + '\n\nمحتوى الصفحة:\n' + d.body.slice(0, 45).map(fmtLine).join('\n') + '\n\nتذييل:\n' + (d.footer.map(fmtLine).join('\n') || '—')
-            + `\n\nمعلومات عامة: أكثر خط استخداماً: ${d.domFont || '—'} | أكثر لون: ${d.domColor || '—'} | عدد الجداول: ${d.tables} | عدد الصور (شعار): ${d.mediaCount} | إطار للصفحة: ${d.pageBorder ? 'نعم' : 'لا'}`;
-    }
-    function docxPlain(d) { return d.body.map(l => l.text).join('\n'); }
-    let _pdfjs = null;
-    async function loadPdfJs() {
-        if (_pdfjs) return _pdfjs;
-        const V = '3.11.174', base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + V + '/';
-        if (!window.pdfjsLib) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = base + 'pdf.min.js'; s.onload = res; s.onerror = () => rej(new Error('تعذّر تحميل مكتبة قراءة PDF — تأكد من الإنترنت')); document.head.appendChild(s); });
-        const w = await (await fetch(base + 'pdf.worker.min.js')).text();
-        pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([w], { type: 'text/javascript' }));
-        return (_pdfjs = pdfjsLib);
-    }
-    async function pdfToImages(file, maxPages) {
-        const lib = await loadPdfJs(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
-        for (let i = 1; i <= Math.min(pdf.numPages, maxPages || 6); i++) {
-            const pg = await pdf.getPage(i), vp0 = pg.getViewport({ scale: 1 }), scale = Math.min(2.2, 1800 / Math.max(vp0.width, vp0.height)), vp = pg.getViewport({ scale });
-            const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-            await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-            const url = c.toDataURL('image/jpeg', 0.85); out.push({ b64: url.split(',')[1], mtype: 'image/jpeg', dataUrl: url }); c.width = 0; c.height = 0;
-        }
-        return { images: out, pages: pdf.numPages };
-    }
-    async function imageFile(f) {
-        const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
-        const im = { b64: dataUrl.split(',')[1], mtype: f.type || 'image/jpeg' };
-        const sm = typeof _shrinkImageForAI === 'function' ? await _shrinkImageForAI(im, 2000, 0.85) : im;
-        return { b64: sm.b64, mtype: sm.mtype, dataUrl };
-    }
-    // يُرجع {images, docx, text, notes} من قائمة ملفات متنوعة
-    async function ingest(files, opts) {
-        const r = { images: [], docx: null, text: '', notes: [] };
-        for (const f of Array.from(files || [])) {
-            try {
-                if (/^image\//.test(f.type)) r.images.push(await imageFile(f));
-                else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { toast('⏳ جاري قراءة ' + f.name); const p = await pdfToImages(f, opts && opts.maxPages); r.images.push(...p.images); r.notes.push(f.name + ': ' + p.images.length + (p.pages > p.images.length ? ' من ' + p.pages : '') + ' صفحة'); }
-                else if (/\.docx$/i.test(f.name)) { r.docx = await docxParse(f, opts && opts.tokenize); r.notes.push(f.name + ': Word' + (r.docx.legacyFonts.length ? ' — فيه خط قبطي خاص: ' + r.docx.legacyFonts.join('، ') : '')); }
-                else if (/\.doc$/i.test(f.name)) r.notes.push('⚠️ ' + f.name + ' ملف Word قديم (.doc) — افتحه واحفظه بصيغة .docx أو PDF');
-                else if (/^text\//.test(f.type) || /\.(txt|md)$/i.test(f.name)) r.text += '\n' + await new Promise(res => { const rd = new FileReader(); rd.onload = e => res(String(e.target.result || '')); rd.readAsText(f, 'UTF-8'); });
-                else r.notes.push('⚠️ نوع غير مدعوم: ' + f.name);
-            } catch (e) { r.notes.push('❌ ' + f.name + ': ' + (e.message || e)); }
-        }
-        return r;
-    }
-
-    /* ───────── الذكاء الاصطناعي ───────── */
-    function creds() {
-        const provider = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini';
-        const key = lsg('bsh_ai_' + provider + '_key') || '';
-        if (provider !== 'lovable' && !key) throw new Error('أدخل مفتاح الذكاء الاصطناعي أولاً (الخانة أعلى الصفحة)');
-        return { provider, key };
-    }
-    function parseJson(raw) {
-        const c = String(raw || '').replace(/```json|```/g, '').trim();
-        const i = c.indexOf('{'), j = c.lastIndexOf('}');
-        if (i < 0 || j < i) throw new Error('رد الذكاء الاصطناعي غير مفهوم — أعد المحاولة');
-        const body = c.slice(i, j + 1);
-        try { return JSON.parse(body); } catch (e) { }
-        try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (e) { }
-        throw new Error('تعذّر قراءة رد الذكاء الاصطناعي — أعد المحاولة');
-    }
-    async function ai(prompt, images) {
-        const { provider, key } = creds();
-        window.__llmDeadline = Date.now() + 170000;
-        try {
-            const raw = images && images.length ? await _callVision(provider, key, prompt, images.map(i => ({ b64: i.b64, mtype: i.mtype }))) : await window.__advLlm(provider, key, 'أنت مساعد دقيق في تفريغ وتنسيق ورقات الامتحانات. أعد JSON فقط.', [{ role: 'user', text: prompt }]);
-            return parseJson(raw);
-        } finally { window.__llmDeadline = 0; }
-    }
-    const TPL_SCHEMA = '{"name":"اسم قصير للقالب","headerLines":["سطور الترويسة من الأعلى للأسفل"],"showLogo":true|false,"logoSide":"right|left|both","metaFields":[{"label":"العنوان كما يظهر","key":"subject|stage|term|date|duration|total|year"}],"studentLine":true|false,"layout":"school|simple","font":"NotoSans|Cairo|Amiri|NotoNaskh|Tahoma","baseSize":رقم بين 11 و 20,"color":"#RRGGBB اللون الأساسي","border":"none|single|double","headerStyle":"banner|plain|boxed","qStyle":"num|arnum|sas","choiceMarkers":"abjd|abc|123","marksPosition":"right|none","answerLines":عدد خطوط الإجابة المعتاد للسؤال المقالي,"footer":"نص التذييل إن وُجد","pageFrame":"dashed|solid|none","corner":"cross|none","pageNumbers":true|false,"yearMark":"نص رأسي بجانب أسفل الصفحة مثل {yearShort}","infoBox":[{"label":"الاسم","slashes":false}],"titleLine":"سطر عنوان الامتحان مثل {subject} {stage} ـ {yearAr}","secretBox":"عنوان مربع الرقم السري إن وُجد","sectionStyle":"underline|bar","choiceStyle":"inline|table","restartNumbering":true|false,"endMark":"عبارة الخاتمة مثل ☆ انتهت الأسئلة ☆"}';
-    const TPL_RULES = '\nقواعد: استبدل في headerLines اسم المدرسة بـ {schoolName}، وعنوان الامتحان بـ {title}، والمادة بـ {subject}، والصف بـ {stage}، والفصل الدراسي بـ {term}، والعام بـ {year}، والتاريخ بـ {date}. qStyle: num = 1. ، arnum = ١- ، sas = س1: . choiceMarkers: abjd = أ ب ج د ، abc = a b c d ، 123 = أرقام. studentLine = هل يوجد سطر لاسم الطالب والفصل. layout=school إن كانت الورقة بترويسة (اسم الكنيسة والمدرسة وشعار) ومربع بيانات الطالب (الاسم/التاريخ/رقم الجلوس…) وإطار حول الصفحة؛ وإلا simple. infoBox = خانات مربع بيانات الطالب بالترتيب (slashes=true لحقل التاريخ / /). pageFrame = نوع إطار الصفحة. corner = رمز أعلى زوايا الصفحة (cross للصليب). sectionStyle: underline = عنوان السؤال مسطّر بلا خلفية. choiceStyle: inline = الاختيارات بين أقواس داخل السؤال (أ - ب - ج). متغيّرات إضافية: {churchName} {yearShort} {yearAr}. إن كان الخط نسخاً (مثل Traditional Arabic) فاختر Amiri أو NotoNaskh، وإن كان حديثاً فاختر NotoSans. لا تُضف أي نص خارج JSON.';
-    const TPL_IMG_PROMPT = 'هذه صورة (أو صور) قالب ورقة امتحان مدرسية. حلّل شكل الورقة (الترويسة، الحقول، الخط، الألوان، شكل ترقيم الأسئلة) وأعد JSON فقط بهذا الشكل بالضبط:\n' + TPL_SCHEMA + TPL_RULES;
-    const TPL_DOCX_PROMPT = o => 'هذا وصف نصي مستخرج من ملف Word لقالب ورقة امتحان مدرسية (كل سطر بصيغة [المحاذاة|حجم الخط|غامق|اللون] النص). حلّل منه تصميم الورقة وأعد JSON فقط بهذا الشكل بالضبط:\n' + TPL_SCHEMA + TPL_RULES + '\n\nالوصف:\n' + o;
-    const EXAM_PROMPT = 'فرّغ الامتحان التالي (الصور و/أو النص) إلى JSON منظّم، وأعد JSON فقط بهذا الشكل:\n'
-        + '{"title":"عنوان الامتحان","subject":"المادة","stage":"الصف/المرحلة","term":"الفصل الدراسي إن ذُكر","date":"","duration":"","total":"الدرجة الكلية إن ذُكرت","instructions":["تعليمات الامتحان إن وُجدت"],"sections":[{"title":"عنوان القسم مثل: السؤال الأول: اختر الإجابة الصحيحة","intro":"","questions":[{"type":"mcq|tf|complete|essay|match|other","text":"نص السؤال بدون رقمه","choices":["الاختيارات بدون حروف الترقيم"],"left":["العمود الأول لأسئلة التوصيل"],"right":["العمود الثاني"],"marks":"الدرجة إن ظهرت","lines":عدد خطوط الإجابة إن ظهر}]}]}\n'
-        + 'قواعد صارمة: انسخ النص حرفياً كما هو بدون ترجمة أو تلخيص أو تصحيح للمحتوى، وحافظ على التشكيل والأرقام. لا تحلّ الأسئلة ولا تضف إجابات. احذف أرقام الأسئلة وحروف الاختيارات (أ ب ج د) من النص. في أسئلة (أكمل) أبقِ الفراغ كنقاط ........ . إن كان الامتحان على عدة صور فرتّبها بترتيبها وادمجها في امتحان واحد. أي شيء غير واضح اكتبه كما تراه ولا تخمّن.\n'
-        + 'النصوص القبطية: قد تظهر في الصور بخط «البابا شنودة» (حروف قبطية بشكل مخصوص). اكتبها بحروف قبطية Unicode (ⲁ ⲃ ⲅ ⲇ ⲉ ⲋ ⲍ ⲏ ⲑ ⲓ ⲕ ⲗ ⲙ ⲛ ⲝ ⲟ ⲡ ⲣ ⲥ ⲧ ⲩ ⲫ ⲭ ⲯ ⲱ ϣ ϥ ϧ ϩ ϫ ϭ ϯ) حرفاً بحرف كما هي بالضبط، بما فيها العلامات فوق الحروف إن وُجدت؛ لا تترجمها ولا تحوّلها لحروف عربية أو لاتينية، وإن لم تتضح اكتب أقرب قراءة ولا تحذف النص.\n'
-        + 'الرموز بين ⟪ ⟫ (مثل ⟪C1⟫) هي نصوص قبطية محمية: أبقها كما هي حرفياً في نفس موضعها داخل النص ولا تغيّرها ولا تحذفها ولا تضف داخلها شيئاً. لا تُضف أي نص خارج JSON.';
-
-    /* ───────── التصيير (HTML) ───────── */
-    function examYear() { const m = /(20\d\d)/.exec(exam.date || '') || /(20\d\d)/.exec((DB && DB.schoolYear) || ''); return m ? m[1] : String(new Date().getFullYear()); }
-    function vars() {
-        const st = (DB && DB.settings) || {};
-        return { schoolName: st.schoolShort || 'المدرسة', churchName: st.churchName || '', title: exam.title, subject: exam.subject, stage: exam.stage, term: exam.term, year: DB.schoolYear || '', yearShort: examYear(), yearAr: String(examYear()).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]), date: exam.date, duration: exam.duration, total: exam.total };
-    }
-    const subst = s => String(s).replace(/\{(\w+)\}/g, (m, k) => { const v = vars()[k]; return v == null ? '' : v; });
-    const toAr = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-    const MARKS = { abjd: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'], abc: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 123: ['1', '2', '3', '4', '5', '6', '7', '8'] };
-    const qNum = n => tpl.qStyle === 'arnum' ? toAr(n) + '-' : tpl.qStyle === 'sas' ? 'س' + n + ':' : n + '.';
-    // نص غني: هروب HTML + نقاط الفراغ + نصوص قبطية بخط قديم (محمية) + حروف قبطية Unicode بخط مناسب
-    function rich(s) {
-        let h = esc(s).replace(/\n/g, '<br>').replace(/(_{3,}|\.{4,}|…{2,}|-{5,})/g, '<span class="xa-dots"></span>');
-        h = h.replace(/⟪(C\d+)⟫/g, (m, k) => { const L = legacy[k]; return L ? `<span class="xa-leg" style="font-family:'${String(L.font).replace(/['"<>]/g, '')}',serif">${esc(L.text)}</span>` : ''; });
-        return h.replace(COP_RE, m => `<span class="xa-cop">${m}</span>`);
-    }
-    const dots = rich;
-    const FONTS = { NotoSans: "'Noto Sans Arabic','Segoe UI',Tahoma,sans-serif", Cairo: "'Cairo','Segoe UI',sans-serif", Amiri: "'Amiri','Traditional Arabic',serif", NotoNaskh: "'Noto Naskh Arabic','Traditional Arabic',serif", Tahoma: 'Tahoma,sans-serif' };
-    const FONT_IMPORT = "@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Amiri:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&family=Noto+Sans+Coptic&display=swap');";
-    const PAGE_W = 794, PAGE_H = 1123, PAD_X = 54, PAD_TOP = 40, PAD_BOT = 66;
-
-    function docCss() {
-        const f = FONTS[tpl.font] || FONTS.NotoSans, c = tpl.color, b = tpl.baseSize;
-        const frame = tpl.border === 'double' ? '4px double ' + c : tpl.border === 'single' ? '2px solid ' + c : 'none';
-        return `${FONT_IMPORT}${fontFaceCss()}
-.xa-doc{font-family:${f};font-size:${b}px;color:#111;direction:rtl;line-height:1.95}
-.xa-doc *{box-sizing:border-box}
-.xa-doc .xa-cop{font-family:${COPTIC_STACK};font-size:${b + 1}px;direction:ltr;unicode-bidi:embed}.xa-doc .xa-leg{font-size:${b + 3}px;direction:ltr;unicode-bidi:embed;line-height:1.4}
-.xa-doc table{border-collapse:collapse;width:100%}
-.xa-doc .xa-hdr td{vertical-align:middle;padding:6px 10px}
-.xa-doc .xa-hdr.banner{background:${c};color:#fff}.xa-doc .xa-hdr.banner td{color:#fff}
-.xa-doc .xa-hdr.plain{border-bottom:3px solid ${c}}.xa-doc .xa-hdr.boxed{border:${frame === 'none' ? '2px solid ' + c : frame}}
-.xa-doc .xa-hl1{font-size:${b + 5}px;font-weight:900;text-align:center}.xa-doc .xa-hl{font-size:${b + 1}px;font-weight:700;text-align:center}
-.xa-doc .xa-meta td{border:1px solid ${c};padding:4px 8px;font-size:${b - 1}px;text-align:right}
-.xa-doc .xa-stu{margin:8px 0;font-size:${b}px}.xa-doc .xa-dots{display:inline-block;min-width:150px;border-bottom:1.5px dotted #333;height:1em}
-.xa-doc .xa-inst{border:1.5px dashed ${c};padding:6px 12px;margin:8px 0;font-size:${b - 1}px}
-.xa-doc .xa-sec{background:#eef2f7;border-right:5px solid ${c};padding:4px 12px;margin:14px 0 6px;font-weight:900;font-size:${b + 1}px}
-.xa-doc .xa-sec.u{background:none;border:none;padding:0;margin:16px 0 8px;font-weight:500;font-size:${b + 1}px}.xa-doc .xa-ul{display:inline-block;border-bottom:1.6px solid #111;line-height:1.5}
-.xa-doc .xa-q{margin:8px 0;padding:2px 0}.xa-doc .xa-qn{font-weight:700;color:${c};margin-left:6px}
-.xa-doc .xa-marks{font-size:${b - 3}px;color:#555;margin-right:8px;white-space:nowrap}
-.xa-doc .xa-ch td{padding:1px 10px;border:none;font-size:${b}px}.xa-doc .xa-line{border-bottom:1.5px dotted #555;height:${Math.round(b * 1.9)}px}
-.xa-doc .xa-match td{border:1px solid #999;padding:3px 10px;width:50%}
-.xa-doc .xa-foot{text-align:center;font-size:${b - 3}px;color:#666;margin-top:14px;border-top:1px solid #ccc;padding-top:4px}
-.xa-doc .xa-end{text-align:center;font-family:'Cairo',sans-serif;font-weight:900;font-size:${b + 3}px;margin:18px 0 4px}
-.xa-doc .sh-top td{vertical-align:middle;padding:0 6px}
-.xa-doc .sh-l1{font-family:'Cairo',${f};font-weight:900;font-size:${b - 1}px;text-align:right;line-height:1.7}
-.xa-doc .sh-l2{font-family:'Cairo',${f};font-weight:900;font-size:${b - 3}px;text-align:right;line-height:1.7}
-.xa-doc .sh-l3{font-family:'Cairo',${f};font-weight:900;font-size:${b + 3}px;text-align:right;line-height:1.7;margin-top:2px}
-.xa-doc .sh-logo{width:112px;height:112px;border-radius:50%;background-size:cover;background-position:center;background-repeat:no-repeat;margin:0 auto}
-.xa-doc .sh-info{border:1.6px solid #222;border-radius:10px;padding:8px 14px;margin:12px 0 10px}
-.xa-doc .sh-info td{padding:2px 6px;font-size:${b - 3}px;vertical-align:bottom}.xa-doc .sh-info b{font-weight:900;white-space:nowrap}
-.xa-doc .sh-fill{border-bottom:1.5px dotted #444;width:100%;height:20px}
-.xa-doc .sh-box{border:1.6px solid #222;border-radius:8px;padding:6px 12px;font-size:${b - 3}px}
-.xa-doc .sh-ttl{font-family:'Cairo',${f};font-weight:900;font-size:${b - 1}px}`;
-    }
-    function crossSvg(size) { return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M16 3h8v9h9v8h-9v9h9v8H24v-9h-8v9H7v-8h9v-9H7v-8h9z" transform="translate(0 0) scale(1)" fill="#fff" stroke="#111" stroke-width="2" stroke-linejoin="round"/><path d="M20 8v24M8 20h24" stroke="#111" stroke-width="1.6"/></svg>`; }
-    const fillCell = (label, slashes) => `<table><tr><td style="white-space:nowrap"><b>${rich(label)}:</b></td>${slashes ? '<td style="white-space:nowrap;letter-spacing:2px;font-weight:700">&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;</td>' : '<td style="width:100%"><div class="sh-fill"></div></td>'}</tr></table>`;
-    function schoolHeader(forWord) {
-        const lines = tpl.headerLines.filter(l => String(l).trim()).map(subst).filter(l => l.trim());
-        const src = tpl.logoData || (typeof LOGO_B64 !== 'undefined' && LOGO_B64 ? LOGO_B64 : '');
-        const logo = tpl.showLogo && src ? (forWord ? '' : `<div class="sh-logo" style="background-image:url(${src})"></div>`) : '';
-        const txt = lines.map((l, i) => `<div class="${i === 0 ? 'sh-l1' : i === 1 ? 'sh-l2' : 'sh-l3'}">${rich(l)}</div>`).join('');
-        const tdText = `<td>${txt}</td>`, tdLogo = `<td style="width:130px;text-align:center">${logo}</td>`;
-        let h = `<table class="sh-top"><tr>${tpl.logoSide === 'right' ? tdLogo + tdText : tdText + tdLogo}</tr></table>`;
-        const cells = tpl.infoBox.map(f => fillCell(f.label, f.slashes));
-        if (cells.length) {
-            let rows = ''; for (let i = 0; i < cells.length; i += 2) rows += `<tr><td style="width:50%">${cells[i]}</td><td style="width:50%">${cells[i + 1] || ''}</td></tr>`;
-            h += `<div class="sh-info"><table>${rows}</table></div>`;
-        }
-        const ttl = subst(tpl.titleLine || '').trim();
-        if (ttl || tpl.secretBox) {
-            const secret = tpl.secretBox ? `<div class="sh-box"><table><tr><td style="white-space:nowrap"><b>${esc(tpl.secretBox)}:</b></td><td style="width:100%"><div class="sh-fill"></div></td></tr></table></div>` : '';
-            h += `<table style="margin:14px 0 6px"><tr><td style="width:62%;vertical-align:middle"><span class="sh-ttl">${rich(ttl)}</span></td><td style="width:38%">${secret}</td></tr></table>`;
-        }
-        return h;
-    }
-    function simpleHeader(forWord) {
-        const raw = tpl.headerLines.filter(l => String(l).trim()), lines = (raw.length ? raw : ['{schoolName}']).map(subst);
-        const src = tpl.logoData || (typeof LOGO_B64 !== 'undefined' && LOGO_B64 ? LOGO_B64 : '');
-        const logo = !forWord && tpl.showLogo && src ? `<div class="sh-logo" style="width:64px;height:64px;background-image:url(${src});background-color:#fff"></div>` : '';
-        const L = (tpl.logoSide === 'left' || tpl.logoSide === 'both') ? logo : '', R = (tpl.logoSide === 'right' || tpl.logoSide === 'both') ? logo : '';
-        const txt = lines.map((l, i) => `<div class="${i === 0 ? 'xa-hl1' : 'xa-hl'}">${rich(l)}</div>`).join('');
-        let h = `<table class="xa-hdr ${tpl.headerStyle}"><tr><td style="width:84px;text-align:center">${R}</td><td>${txt}</td><td style="width:84px;text-align:center">${L}</td></tr></table>`;
-        const v = vars(), cells = tpl.metaFields.map(f => `<td><b>${esc(f.label)}:</b> ${rich(v[f.key] || '')}</td>`).join('');
-        h += (cells ? `<table class="xa-meta" style="margin-top:8px"><tr>${cells}</tr></table>` : '')
-            + (tpl.studentLine ? `<div class="xa-stu"><b>اسم الطالب:</b> <span class="xa-dots" style="min-width:230px"></span> &nbsp;&nbsp; <b>الفصل:</b> <span class="xa-dots" style="min-width:90px"></span></div>` : '');
-        return h;
-    }
-    const headerBlock = forWord => tpl.layout === 'school' ? schoolHeader(forWord) : simpleHeader(forWord);
-    function choicesTable(chs) {
-        const plain = c => c.replace(/⟪C\d+⟫/g, m => (legacy[m.slice(1, -1)] || { text: '' }).text);
-        const mx = Math.max(...chs.map(c => plain(c).length), 0), cols = mx <= 14 && chs.length >= 4 ? 4 : mx <= 34 && chs.length > 1 ? 2 : 1;
-        const mk = MARKS[tpl.choiceMarkers]; let rows = '';
-        for (let i = 0; i < chs.length; i += cols) {
-            rows += '<tr>' + Array.from({ length: cols }, (_, k) => { const idx = i + k; return idx < chs.length ? `<td style="width:${100 / cols}%"><b>${mk[idx] || ''}-</b> ${dots(chs[idx])}</td>` : '<td></td>'; }).join('') + '</tr>';
-        }
-        return `<table class="xa-ch">${rows}</table>`;
-    }
-    function qBlock(q, n) {
-        const marks = tpl.marksPosition === 'right' && q.marks !== '' ? `<span class="xa-marks">(${esc(q.marks)})</span>` : '';
-        let body = '', text = dots(q.text);
-        if (q.type === 'tf') text += ' &nbsp;(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)';
-        if (q.type === 'mcq' && q.choices.length) {
-            if (tpl.choiceStyle === 'inline') text += ' ( ' + q.choices.map(dots).join(' - ') + ' )';
-            else body = choicesTable(q.choices);
-        } else if (q.type === 'match' && (q.left.length || q.right.length)) {
-            const n2 = Math.max(q.left.length, q.right.length);
-            body = '<table class="xa-match">' + Array.from({ length: n2 }, (_, i) => `<tr><td>${dots(q.left[i] || '')}</td><td>${dots(q.right[i] || '')}</td></tr>`).join('') + '</table>';
-        } else if (q.type === 'essay') {
-            const nl = q.lines !== '' ? +q.lines : tpl.answerLines;
-            body = Array.from({ length: nl }, () => '<div class="xa-line"></div>').join('');
-        }
-        return `<div class="xa-q section"><span class="xa-qn">${qNum(n)}</span>${text}${marks}${body}</div>`;
-    }
-    // يبني قائمة الكتل (كل كتلة لا تُقطع بين صفحتين)
-    function buildBlocks(forWord) {
-        const out = [{ html: headerBlock(forWord), first: true }];
-        if (exam.instructions.length) out.push({ html: `<div class="xa-inst"><b>تعليمات:</b> ${exam.instructions.map(rich).join(' — ')}</div>` });
-        let n = 0;
-        exam.sections.forEach(s => {
-            if (tpl.restartNumbering) n = 0;
-            let title = (s.title || s.intro) ? `<div class="xa-sec ${tpl.sectionStyle === 'underline' ? 'u' : ''} section">${tpl.sectionStyle === 'underline' && s.title ? `<span class="xa-ul">${rich(s.title)}</span>` : rich(s.title)}${s.intro ? `<div style="font-weight:400;text-decoration:none;font-size:${tpl.baseSize - 1}px">${rich(s.intro)}</div>` : ''}</div>` : '';
-            s.questions.forEach(q => { n++; out.push({ html: title + qBlock(q, n) }); title = ''; });
-            if (title) out.push({ html: title });
-        });
-        if (tpl.endMark) out.push({ html: `<div class="xa-end">${rich(tpl.endMark)}</div>` });
-        if (tpl.footer) out.push({ html: `<div class="xa-foot">${rich(tpl.footer)}</div>` });
-        return out;
-    }
-    const flowHtml = forWord => buildBlocks(forWord).map(b => b.html).join('');
-    const FONT_LINK = '';
-    const fileBase = () => ('امتحان_' + (exam.subject || exam.title || 'جديد') + (exam.stage ? '_' + exam.stage : '')).replace(/[\\/:*?"<>|⟪⟫]/g, '_').replace(/\s+/g, '_');
-
-    // توزيع الكتل على صفحات A4 بقياس الارتفاعات الفعلية
-    function ensureFontCss() {
-        let st = document.getElementById('xa-fonts');
-        if (!st) { st = document.createElement('style'); st.id = 'xa-fonts'; st.textContent = FONT_IMPORT; document.head.appendChild(st); }
-    }
-    async function paginate() {
-        ensureFontCss();
-        const blocks = buildBlocks(false), CW = PAGE_W - 2 * PAD_X, H = PAGE_H - PAD_TOP - PAD_BOT;
-        const host = document.createElement('div');
-        host.className = 'xa-doc'; host.style.cssText = `position:absolute;left:-12000px;top:0;width:${CW}px;visibility:hidden`;
-        host.innerHTML = `<style>${docCss()}</style>` + blocks.map(b => `<div class="xa-blk" style="display:flow-root">${b.html}</div>`).join('');
-        document.body.appendChild(host);
-        try {
-            const fam = (FONTS[tpl.font] || '').split(',')[0].replace(/'/g, '');
-            await new Promise(r => setTimeout(r, 120));
-            await Promise.race([Promise.all([fam && document.fonts.load(`400 ${tpl.baseSize}px "${fam}"`, 'اختبار'), fam && document.fonts.load(`700 ${tpl.baseSize}px "${fam}"`, 'اختبار'), document.fonts.load(`900 ${tpl.baseSize}px "Cairo"`, 'اختبار')]), new Promise(r => setTimeout(r, 7000))]);
-        } catch (e) { }
-        await new Promise(r => setTimeout(r, 60));
-        const hs = Array.from(host.querySelectorAll(':scope > .xa-blk')).map(el => el.getBoundingClientRect().height);
-        host.remove();
-        const pages = []; let cur = [], used = 0;
-        blocks.forEach((b, i) => {
-            const h = hs[i] || 0;
-            if (cur.length && used + h > H) { pages.push(cur); cur = []; used = 0; }
-            cur.push(b.html); used += h;
-        });
-        if (cur.length) pages.push(cur);
-        return pages.length ? pages : [[headerBlock(false)]];
-    }
-    function pageHtml(blocksHtml, idx, total, forPdf) {
-        const fr = tpl.pageFrame === 'none' ? '' : `<div style="position:absolute;left:14px;right:14px;top:14px;bottom:14px;border:2px ${tpl.pageFrame === 'solid' ? 'solid' : 'dashed'} #222;border-radius:2px"></div>`;
-        const cr = tpl.corner === 'cross' ? `<div style="position:absolute;top:2px;right:8px;background:#fff;padding:0 4px">${crossSvg(38)}</div><div style="position:absolute;top:2px;left:8px;background:#fff;padding:0 4px">${crossSvg(38)}</div>` : '';
-        const pn = tpl.pageNumbers ? `<div style="position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:15px;font-family:'Cairo',sans-serif;color:#222">(${toAr(idx + 1)})</div>` : '';
-        const ym = subst(tpl.yearMark || '').trim();
-        const yr = ym ? `<div style="position:absolute;right:-4px;bottom:43px;width:64px;height:22px;line-height:22px;text-align:center;font-size:14px;font-family:'Cairo',sans-serif;color:#222;direction:ltr;transform:rotate(-90deg);transform-origin:50% 50%">${esc(ym)}</div>` : '';
-        return `<div class="xa-doc xa-pg" style="position:relative;width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;overflow:hidden">${fr}${cr}<div style="position:absolute;left:${PAD_X}px;right:${PAD_X}px;top:${PAD_TOP}px;bottom:${PAD_BOT}px;overflow:hidden">${blocksHtml.join('')}</div>${pn}${yr}</div>`;
-    }
-    async function previewDoc() {
-        const pages = await paginate();
-        return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>${docCss()}body{margin:0;background:#cbd5e1}.xa-pg{margin:14px auto;box-shadow:0 2px 14px rgba(0,0,0,.25)}</style></head><body>${pages.map((p, i) => pageHtml(p, i, pages.length, false)).join('')}</body></html>`;
-    }
-    // كل صفحة = قطعة .ef-page مستقلة في مُصدِّر PDF (الأنماط داخل كل صفحة ليحملها المُصدِّر)
-    async function pdfHtml() {
-        const pages = await paginate(), css = `<style>${docCss()}</style>`;
-        return pages.map((p, i) => `<div class="ef-page">${css}${pageHtml(p, i, pages.length, true)}</div>`).join('');
-    }
-    function wordHtml() {
-        const css = docCss().replace(/@import[^;]*;/g, '').replace(/@font-face\{[^}]*\}/g, '');
-        return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(fileBase())}</title>
-<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page Section1{size:21cm 29.7cm;margin:1.6cm 1.8cm;mso-page-orientation:portrait}div.Section1{page:Section1}body{direction:rtl}${css}</style></head><body dir="rtl"><div class="Section1 xa-doc" dir="rtl">${flowHtml(true)}</div></body></html>`;
-    }
-
-    /* ───────── الواجهة ───────── */
-    const PROVS = [['gemini', 'Google Gemini'], ['claude', 'Claude'], ['openai', 'ChatGPT'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']];
-    const card = (title, body) => `<div class="card" style="margin-bottom:14px"><div class="card-title">${title}</div>${body}</div>`;
-    const lbl = t => `<label style="font-size:11.5px;color:var(--muted);font-weight:700;display:block;margin-bottom:3px">${t}</label>`;
-    const sel = (opts, val, on) => `<select onchange="${on}" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">${opts.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-    const inp = (val, on, ph, w) => `<input value="${esc(val)}" oninput="${on}" placeholder="${esc(ph || '')}" style="padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;${w ? 'width:' + w : 'width:100%'};box-sizing:border-box">`;
-    const thumbs = (arr, rm) => arr.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${arr.map((im, i) => `<div style="position:relative"><img src="${im.dataUrl}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--border)"><button onclick="${rm}(${i})" style="position:absolute;top:-6px;left:-6px;background:#dc2626;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:12px">×</button></div>`).join('')}</div>` : '';
-    const notes = arr => arr.length ? `<div style="font-size:12px;color:#475569;margin-top:6px;line-height:1.8">${arr.map(esc).join('<br>')}</div>` : '';
-    const fontOk = f => {
-        try {
-            const ctx = document.createElement('canvas').getContext('2d'), name = String(f).replace(/['"]/g, ''), s = 'abcdefghijklmnopqrstuvwxyz ABCDEF 0123456789';
-            return ['monospace', 'serif'].some(fb => { ctx.font = '60px ' + fb; const a = ctx.measureText(s).width; ctx.font = "60px '" + name + "'," + fb; return ctx.measureText(s).width !== a; });
-        } catch (e) { return false; }
-    };
-
-    function legacyCard() {
-        const keys = Object.keys(legacy); if (!keys.length) return '';
-        const fonts = [...new Set(keys.map(k => legacy[k].font))];
-        const fam = fontMeta && fontMeta.family;
-        return card('🔤 نصوص قبطية بخط خاص (محمية)', `<div style="font-size:12.5px;line-height:1.9;color:#475569;margin-bottom:8px">اتلقطت من ملف Word كما هي (بدون تحويل) عشان تفضل بنفس الخط. بتظهر في الأسئلة كرموز <b>⟪C1⟫</b> — متشيلهاش ولا تغيّرها.</div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">${fonts.map(f => `<span style="padding:4px 10px;border-radius:14px;font-size:12px;font-weight:700;${fontOk(f) || (fam && fam === f && lsg(FONT_KEY + '_data')) ? 'background:#dcfce7;color:#166534' : 'background:#fef2f2;color:#991b1b'}">${esc(f)} ${fontOk(f) || (fam && fam === f && lsg(FONT_KEY + '_data')) ? '✅ متاح' : '⚠️ غير مثبّت على الجهاز'}</span>`).join('')}</div>
-            <div style="max-height:150px;overflow:auto;border:1px dashed var(--border);border-radius:8px;padding:6px 10px;background:#fff">${keys.map(k => `<div style="display:flex;gap:10px;align-items:center;font-size:12px"><b>⟪${k}⟫</b><span style="font-family:'${String(legacy[k].font).replace(/'/g, '')}',serif;font-size:20px;direction:ltr">${esc(legacy[k].text)}</span></div>`).join('')}</div>
-            <div style="margin-top:10px">${lbl('لو الخط مش مثبّت على الجهاز: ارفع ملف الخط (.ttf / .otf / .woff) عشان يظهر صح في المعاينة وPDF')}
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" accept=".ttf,.otf,.woff,.woff2" onchange="XA.fontFile(this.files);this.value=''"><input id="xa-fontfam" value="${esc(fam || fonts[0] || '')}" placeholder="اسم الخط" style="padding:6px 9px;border:1.5px solid var(--border);border-radius:8px;width:200px"></div></div>`);
-    }
-    function render() {
-        const root = $('xa-root'); if (!root) return;
-        const provider = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini';
-        const t = tpl;
-        const settings = `<div class="card" style="margin-bottom:14px;padding:10px 14px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-            <div>${lbl('مزوّد الذكاء الاصطناعي')}${sel(PROVS, provider, "XA.prov(this.value)")}</div>
-            <div style="flex:1;min-width:220px">${lbl('مفتاح الـ API')}<input type="password" id="xa-key" value="${esc(lsg('bsh_ai_' + provider + '_key') || '')}" oninput="XA.key(this.value)" placeholder="يُحفظ على جهازك فقط" style="padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;width:100%;box-sizing:border-box"></div></div></div>`;
-        const metaRows = Object.entries(META_KEYS).map(([k, dl]) => { const f = t.metaFields.find(x => x.key === k); return `<div style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${f ? 'checked' : ''} onchange="XA.meta('${k}',this.checked)"><input value="${esc(f ? f.label : dl)}" ${f ? '' : 'disabled'} oninput="XA.metaLabel('${k}',this.value)" style="padding:5px 8px;border:1.5px solid var(--border);border-radius:8px;width:120px"><span style="font-size:11px;color:var(--muted)">${k}</span></div>`; }).join('');
-        const tplCard = card('🎨 ١) قالب الامتحان — ' + esc(t.name), `
-            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.8">ارفع قالب الامتحان المعتمد: <b>صورة أو PDF أو Word (.docx)</b>. بيتحلّل الشكل (الترويسة، الخط، اللون، الترقيم، الشعار) وتقدر تعدّل بعدها.</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" accept="image/*,.pdf,.docx" multiple onchange="XA.tplFiles(this.files);this.value=''">
-              <button class="btn btn-primary btn-sm" onclick="XA.analyzeTpl()" ${(tplImgs.length || tplDocx) && !busy ? '' : 'disabled'}>🔍 حلّل القالب</button>
-              <button class="btn btn-outline btn-sm" onclick="XA.preset('school')">↺ قالب المدرسة</button><button class="btn btn-outline btn-sm" onclick="XA.preset('simple')">▫️ قالب بسيط</button></div>${thumbs(tplImgs, 'XA.rmTpl')}${tplDocx ? `<div style="font-size:12px;margin-top:6px;color:#166534">📄 ملف Word جاهز للتحليل${tplDocx.logo ? ' (فيه شعار)' : ''}${tplDocx.domFont ? ' — الخط: ' + esc(tplDocx.domFont) : ''} <button class="btn btn-outline btn-sm" onclick="XA.rmDocx()">×</button></div>` : ''}${notes(srcNote.filter(n => n.startsWith('T:')).map(n => n.slice(2)))}
-            <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:800;color:var(--navy)">⚙️ تعديل القالب</summary>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px">
-                <div style="grid-column:1/-1">${lbl('سطور الترويسة (سطر لكل خط) — متغيّرات: {schoolName} {title} {subject} {stage} {term} {year} {date}')}<textarea rows="3" oninput="XA.tp('headerLines',this.value.split('\\n'))" style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(t.headerLines.join('\n'))}</textarea></div>
-                <div>${lbl('نمط الترويسة')}${sel([['banner', 'شريط ملوّن'], ['plain', 'خط سفلي'], ['boxed', 'داخل إطار']], t.headerStyle, "XA.tp('headerStyle',this.value)")}</div>
-                <div>${lbl('اللوجو')}${sel([['right', 'يمين'], ['left', 'يسار'], ['both', 'الجهتين']], t.logoSide, "XA.tp('logoSide',this.value)")} <label style="font-size:12px"><input type="checkbox" ${t.showLogo ? 'checked' : ''} onchange="XA.tp('showLogo',this.checked)"> إظهار</label>${t.logoData ? ' <button class="btn btn-outline btn-sm" onclick="XA.tp(\'logoData\',\'\');XA.refresh()">شعار القالب ×</button>' : ''}</div>
-                <div>${lbl('الخط')}${sel(Object.entries(FONT_NAMES), t.font, "XA.tp('font',this.value)")}</div>
-                <div>${lbl('حجم الخط')}<input type="number" min="11" max="20" value="${t.baseSize}" oninput="XA.tp('baseSize',+this.value)" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>
-                <div>${lbl('اللون الأساسي')}<input type="color" value="${t.color}" oninput="XA.tp('color',this.value)" style="width:60px;height:34px;border:none;background:none"></div>
-                <div>${lbl('إطار الترويسة')}${sel([['single', 'خط واحد'], ['double', 'خط مزدوج'], ['none', 'بدون']], t.border, "XA.tp('border',this.value)")}</div>
-                <div>${lbl('ترقيم الأسئلة')}${sel([['num', '1.'], ['arnum', '١-'], ['sas', 'س1:']], t.qStyle, "XA.tp('qStyle',this.value)")}</div>
-                <div>${lbl('حروف الاختيارات')}${sel([['abjd', 'أ ب ج د'], ['abc', 'a b c d'], ['123', '1 2 3 4']], t.choiceMarkers, "XA.tp('choiceMarkers',this.value)")}</div>
-                <div>${lbl('الدرجة بجانب السؤال')}${sel([['right', 'تظهر'], ['none', 'لا تظهر']], t.marksPosition, "XA.tp('marksPosition',this.value)")}</div>
-                <div>${lbl('خطوط الإجابة (المقالي)')}<input type="number" min="0" max="8" value="${t.answerLines}" oninput="XA.tp('answerLines',+this.value)" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>
-                <div><label style="font-size:12px"><input type="checkbox" ${t.studentLine ? 'checked' : ''} onchange="XA.tp('studentLine',this.checked)"> سطر اسم الطالب والفصل</label></div>
-                <div style="grid-column:1/-1">${lbl('حقول بيانات الامتحان')}<div style="display:flex;gap:10px;flex-wrap:wrap">${metaRows}</div></div>
-                <div style="grid-column:1/-1">${lbl('تذييل (اختياري)')}${inp(t.footer, "XA.tp('footer',this.value)", 'مثال: مع تمنياتنا بالتوفيق')}</div>
-                <div style="grid-column:1/-1;border-top:1px dashed var(--border);padding-top:8px;font-weight:800;color:var(--navy)">🧾 تفاصيل شكل الورقة</div>
-                <div>${lbl('تصميم الترويسة')}${sel([['school', 'مدرسة (شعار + مربع بيانات)'], ['simple', 'بسيط']], t.layout, "XA.tp('layout',this.value);XA.refresh()")}</div>
-                <div>${lbl('إطار الصفحة')}${sel([['dashed', 'منقّط'], ['solid', 'متصل'], ['none', 'بدون']], t.pageFrame, "XA.tp('pageFrame',this.value)")}</div>
-                <div>${lbl('رمز أعلى الزوايا')}${sel([['cross', 'صليب ✞'], ['none', 'بدون']], t.corner, "XA.tp('corner',this.value)")}</div>
-                <div><label style="font-size:12px"><input type="checkbox" ${t.pageNumbers ? 'checked' : ''} onchange="XA.tp('pageNumbers',this.checked)"> ترقيم الصفحات (١)</label></div>
-                <div>${lbl('نص رأسي أسفل الصفحة (مثال {yearShort})')}${inp(t.yearMark, "XA.tp('yearMark',this.value)", '{yearShort}')}</div>
-                <div>${lbl('عناوين الأسئلة')}${sel([['underline', 'مسطّرة'], ['bar', 'شريط ملوّن']], t.sectionStyle, "XA.tp('sectionStyle',this.value)")}</div>
-                <div>${lbl('الاختيارات')}${sel([['inline', 'بين أقواس داخل السؤال'], ['table', 'أسفل السؤال']], t.choiceStyle, "XA.tp('choiceStyle',this.value)")}</div>
-                <div><label style="font-size:12px"><input type="checkbox" ${t.restartNumbering ? 'checked' : ''} onchange="XA.tp('restartNumbering',this.checked)"> الترقيم يبدأ من ١ في كل سؤال رئيسي</label></div>
-                <div style="grid-column:1/-1">${lbl('عبارة الخاتمة')}${inp(t.endMark, "XA.tp('endMark',this.value)", '☆ انتهت الأسئلة ☆')}</div>
-                <div style="grid-column:1/-1">${lbl('سطر العنوان (يظهر بجانب مربع الرقم السري)')}${inp(t.titleLine, "XA.tp('titleLine',this.value)", '{subject} {stage} ـ {yearAr}')}</div>
-                <div>${lbl('عنوان مربع الرقم السري (فارغ = بدون)')}${inp(t.secretBox, "XA.tp('secretBox',this.value)", 'الرقم السري')}</div>
-                <div style="grid-column:1/-1">${lbl('خانات مربع بيانات الطالب (سطر لكل خانة، وأضف | بعد الاسم لو تاريخ // مثل: التاريخ|/)')}<textarea rows="3" oninput="XA.infoBox(this.value)" style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(t.infoBox.map(f => f.label + (f.slashes ? '|/' : '')).join('\n'))}</textarea></div>
-              </div></details>`);
-        const srcCard = card('📥 ٢) الامتحان المُرسَل', `
-            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.8">الصق النص أو ارفع <b>صور / PDF / Word (.docx) / .txt</b> (ممكن أكتر من ملف بالترتيب). النصوص القبطية: من الصور بتتحوّل لحروف قبطية Unicode، ومن Word بتفضل بخطها الأصلي (خط البابا شنودة) كما هي.</div>
-            <textarea id="xa-src" rows="5" placeholder="الصق هنا نص الامتحان لو مكتوب…" style="width:100%;padding:9px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(XA._srcText || '')}</textarea>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input type="file" accept="image/*,.pdf,.docx,.txt" multiple onchange="XA.srcFiles(this.files);this.value=''">
-              <button class="btn btn-success" onclick="XA.extract()" ${busy ? 'disabled' : ''}>✨ استخرج ونسّق</button>
-              <button class="btn btn-outline btn-sm" onclick="XA.clearAll()">🗑️ امتحان جديد</button>
-              <span id="xa-status" style="font-size:12.5px;color:#475569">${esc(status)}</span></div>${thumbs(srcImgs, 'XA.rmSrc')}${notes(srcNote.filter(n => !n.startsWith('T:')))}`);
-        const e = exam;
-        const secs = e.sections.map((s, si) => `<div style="border:1.5px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:#fffdf5">
-            <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><div style="flex:1">${inp(s.title, `XA.secSet(${si},'title',this.value)`, 'عنوان القسم: السؤال الأول — اختر الإجابة الصحيحة')}</div><button class="btn btn-outline btn-sm" onclick="XA.secDel(${si})" title="حذف القسم">🗑️ القسم</button></div>
-            ${s.questions.map((q, qi) => qEditor(q, si, qi, e.sections.slice(0, si).reduce((a, x) => a + x.questions.length, 0) + qi + 1)).join('')}
-            <button class="btn btn-outline btn-sm" onclick="XA.qAdd(${si})">➕ سؤال</button></div>`).join('');
-        const edCard = card('✏️ ٣) المراجعة والتعديل', `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
-              <div style="grid-column:1/-1">${lbl('عنوان الامتحان')}${inp(e.title, "XA.ex('title',this.value)")}</div>
-              <div>${lbl('المادة')}${inp(e.subject, "XA.ex('subject',this.value)")}</div><div>${lbl('الصف')}${inp(e.stage, "XA.ex('stage',this.value)")}</div>
-              <div>${lbl('الفصل الدراسي')}${inp(e.term, "XA.ex('term',this.value)")}</div><div>${lbl('التاريخ')}${inp(e.date, "XA.ex('date',this.value)")}</div>
-              <div>${lbl('الزمن')}${inp(e.duration, "XA.ex('duration',this.value)")}</div><div>${lbl('الدرجة الكلية')}${inp(e.total, "XA.ex('total',this.value)")}</div>
-              <div style="grid-column:1/-1">${lbl('تعليمات (سطر لكل تعليمة)')}<textarea rows="2" oninput="XA.ex('instructions',this.value.split('\\n').filter(x=>x.trim()))" style="width:100%;padding:8px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(e.instructions.join('\n'))}</textarea></div></div>
-            ${secs}<button class="btn btn-outline btn-sm" onclick="XA.secAdd()">➕ قسم جديد</button>`);
-        const prCard = card('👁️ ٤) المعاينة والتنزيل', `
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-              <button class="btn btn-primary" onclick="XA.pdf()">📄 تنزيل PDF</button><button class="btn btn-success" onclick="XA.word()">📝 تنزيل Word</button>
-              <button class="btn btn-outline" onclick="XA.print()">🖨️ طباعة</button></div>
-            <iframe id="xa-prev" style="width:100%;height:760px;border:1.5px solid var(--border);border-radius:10px;background:#cbd5e1"></iframe>
-            <div style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.8">ملف Word بيتفتح ويتعدّل عادي (الشعار بيظهر في PDF والمعاينة؛ في Word ضيفه يدوي). النص القبطي بخط البابا شنودة في Word بيظهر صح لو الخط مثبّت على الجهاز اللي هيفتح الملف. الملفات بتتحفظ في «09-الامتحانات» لو فعّلت الحفظ في الفولدر.</div>`);
-        injectFont();
-        root.innerHTML = settings + tplCard + srcCard + legacyCard() + edCard + prCard;
-        refreshPreview();
-    }
-    function qEditor(q, si, qi, n) {
-        const ta = (rows, val, on, ph) => `<textarea rows="${rows}" oninput="${on}" placeholder="${esc(ph || '')}" style="width:100%;padding:7px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box">${esc(val)}</textarea>`;
-        let extra = '';
-        if (q.type === 'mcq') extra = `<div style="margin-top:4px">${lbl('الاختيارات (سطر لكل اختيار)')}${ta(3, q.choices.join('\n'), `XA.qChoices(${si},${qi},this.value)`)}</div>`;
-        if (q.type === 'match') extra = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px"><div>${lbl('العمود الأول')}${ta(3, q.left.join('\n'), `XA.qCols(${si},${qi},'left',this.value)`)}</div><div>${lbl('العمود الثاني')}${ta(3, q.right.join('\n'), `XA.qCols(${si},${qi},'right',this.value)`)}</div></div>`;
-        if (q.type === 'essay') extra = `<div style="margin-top:4px">${lbl('عدد خطوط الإجابة (فارغ = حسب القالب)')}<input type="number" min="0" max="12" value="${esc(q.lines)}" oninput="XA.qSet(${si},${qi},'lines',this.value)" style="padding:6px;border:1.5px solid var(--border);border-radius:8px;width:80px"></div>`;
-        return `<div style="border:1px dashed #d6c98f;border-radius:10px;padding:8px;margin:6px 0;background:#fff">
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px"><b style="color:var(--navy)">${n}</b>
-              ${sel(Object.entries(QTYPES), q.type, `XA.qType(${si},${qi},this.value)`)}
-              <input value="${esc(q.marks)}" placeholder="الدرجة" oninput="XA.qSet(${si},${qi},'marks',this.value)" style="padding:6px;border:1.5px solid var(--border);border-radius:8px;width:70px">
-              <span style="flex:1"></span><button class="btn btn-outline btn-sm" onclick="XA.qMove(${si},${qi},-1)">▲</button><button class="btn btn-outline btn-sm" onclick="XA.qMove(${si},${qi},1)">▼</button><button class="btn btn-outline btn-sm" onclick="XA.qDel(${si},${qi})">🗑️</button></div>
-            ${ta(2, q.text, `XA.qSet(${si},${qi},'text',this.value)`, 'نص السؤال')}${extra}</div>`;
-    }
-    function setStatus(m) { status = m || ''; const el = $('xa-status'); if (el) el.textContent = status; }
-    let prevSeq = 0;
-    async function refreshPreview() { const f = $('xa-prev'); if (!f) return; const my = ++prevSeq; try { const d = await previewDoc(); if (my === prevSeq && $('xa-prev') === f) f.srcdoc = d; } catch (e) { console.error('preview', e); } }
-    function later() { lss(DRAFT_KEY, JSON.stringify(exam)); lss(TPL_KEY, JSON.stringify(tpl)); lss(LEG_KEY, JSON.stringify(legacy)); clearTimeout(previewT); previewT = setTimeout(refreshPreview, 450); }
-
-    const XA = window.XA = {
-        _srcText: '',
-        init() { if (typeof DB === 'undefined' || !DB) return; ensureFontCss(); injectFont(); render(); },
-        refresh() { later(); render(); },
-        prov(v) { lss('bsh_sai_provider', v); render(); },
-        key(v) { const p = typeof _aiNormProvider === 'function' ? _aiNormProvider(lsg('bsh_sai_provider')) : 'gemini'; lss('bsh_ai_' + p + '_key', v.trim()); },
-        tp(k, v) { tpl[k] = v; const keepLines = k === 'headerLines' ? v.map(String) : null; tpl = sanitizeTpl(tpl); if (keepLines) tpl.headerLines = keepLines; later(); },
-        infoBox(v) { tpl.infoBox = v.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.split('|'); return { label: m[0].trim(), slashes: (m[1] || '').trim() === '/' }; }).slice(0, 8); later(); },
-        meta(k, on) { const has = tpl.metaFields.some(f => f.key === k); if (on && !has) tpl.metaFields.push({ label: META_KEYS[k], key: k }); if (!on) tpl.metaFields = tpl.metaFields.filter(f => f.key !== k); later(); render(); },
-        metaLabel(k, v) { const f = tpl.metaFields.find(x => x.key === k); if (f) f.label = v; later(); },
-        preset(k) { tpl = clone(PRESETS[k] || SCHOOL_TPL); later(); render(); },
-        resetTpl() { XA.preset('school'); },
-        async tplFiles(files) {
-            const r = await ingest(files, { maxPages: 3 });
-            tplImgs = tplImgs.concat(r.images).slice(0, 4); if (r.docx) tplDocx = r.docx;
-            srcNote = srcNote.filter(n => !n.startsWith('T:')).concat(r.notes.map(n => 'T:' + n)); render();
-        },
-        rmTpl(i) { tplImgs.splice(i, 1); render(); }, rmDocx() { tplDocx = null; render(); },
-        async analyzeTpl() {
-            if (busy || (!tplImgs.length && !tplDocx)) return;
-            busy = true; render(); setStatus('جاري تحليل القالب…');
-            try {
-                const prompt = tplDocx ? TPL_DOCX_PROMPT(docxOutline(tplDocx)) + (tplImgs.length ? '\n(مرفق أيضاً صور للقالب)' : '') : TPL_IMG_PROMPT;
-                const j = await ai(prompt, tplImgs);
-                tpl = sanitizeTpl(j);
-                if (tplDocx && tplDocx.logo) { tpl.logoData = tplDocx.logo; tpl.showLogo = true; }
-                later(); toast('✅ تم تحليل القالب — راجعه وعدّل لو لزم');
-            } catch (e) { toast('❌ ' + (e.message || e)); }
-            busy = false; setStatus(''); render();
-        },
-        async srcFiles(files) {
-            const r = await ingest(files, { maxPages: 8, tokenize: true });
-            let add = r.text.trim();
-            if (r.docx) { add += '\n' + docxPlain(r.docx); }
-            if (add.trim()) XA._srcText = (($('xa-src') && $('xa-src').value) || XA._srcText || '').trim() + '\n' + add.trim();
-            srcImgs = srcImgs.concat(r.images).slice(0, 12); srcNote = srcNote.filter(n => n.startsWith('T:')).concat(r.notes); later(); render();
-        },
-        rmSrc(i) { srcImgs.splice(i, 1); render(); },
-        clearAll() { if (!confirm('بدء امتحان جديد؟ سيتم مسح الامتحان الحالي.')) return; exam = blankExam(); srcImgs = []; XA._srcText = ''; legacy = {}; legacySeq = 0; srcNote = srcNote.filter(n => n.startsWith('T:')); later(); render(); },
-        async fontFile(files) {
-            const f = files && files[0]; if (!f) return;
-            const data = await new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
-            const fam = (($('xa-fontfam') && $('xa-fontfam').value) || '').trim() || Object.values(legacy).map(l => l.font)[0] || f.name.replace(/\.\w+$/, '');
-            if (!lss(FONT_KEY + '_data', data)) { toast('⚠️ الملف كبير على التخزين المحلي — الخط هيشتغل في هذه الجلسة فقط'); XA._memFont = data; }
-            fontMeta = { family: fam }; lss(FONT_KEY + '_meta', JSON.stringify(fontMeta)); injectFont(); toast('✅ تم تحميل الخط: ' + fam); setTimeout(render, 400);
-        },
-        async extract() {
-            if (busy) return;
-            const txt = ($('xa-src') && $('xa-src').value || '').trim(); XA._srcText = txt;
-            if (!txt && !srcImgs.length) { toast('⚠️ الصق نص الامتحان أو ارفع ملفاً'); return; }
-            busy = true; render(); setStatus('جاري قراءة الامتحان وتنسيقه… (ممكن ياخد دقيقة)');
-            try {
-                const prompt = EXAM_PROMPT + (txt ? '\n\nنص الامتحان:\n' + txt : '');
-                const j = await ai(prompt, srcImgs);
-                const e = sanitizeExam(j); if (!e || !e.sections.some(s => s.questions.length)) throw new Error('لم أجد أسئلة في المحتوى — جرّب ملفاً أوضح أو نصاً');
-                exam = e; later(); toast('✅ تم استخراج ' + e.sections.reduce((a, s) => a + s.questions.length, 0) + ' سؤال — راجعهم قبل التنزيل');
-            } catch (e) { toast('❌ ' + (e.message || e)); }
-            busy = false; setStatus(''); render();
-        },
-        ex(k, v) { exam[k] = v; later(); },
-        secSet(si, k, v) { exam.sections[si][k] = v; later(); },
-        secAdd() { exam.sections.push({ title: '', questions: [] }); later(); render(); },
-        secDel(si) { if (exam.sections.length > 1 || exam.sections[0].questions.length) { if (!confirm('حذف القسم بكل أسئلته؟')) return; } exam.sections.splice(si, 1); if (!exam.sections.length) exam.sections.push({ title: '', questions: [] }); later(); render(); },
-        qAdd(si) { exam.sections[si].questions.push(sanitizeQ({ type: 'other', text: '' })); later(); render(); },
-        qDel(si, qi) { exam.sections[si].questions.splice(qi, 1); later(); render(); },
-        qMove(si, qi, d) { const a = exam.sections[si].questions, j = qi + d; if (j < 0 || j >= a.length) return; [a[qi], a[j]] = [a[j], a[qi]]; later(); render(); },
-        qType(si, qi, v) { exam.sections[si].questions[qi].type = v; later(); render(); },
-        qSet(si, qi, k, v) { exam.sections[si].questions[qi][k] = v; later(); },
-        qChoices(si, qi, v) { exam.sections[si].questions[qi].choices = v.split('\n').filter(x => x.trim()); later(); },
-        qCols(si, qi, k, v) { exam.sections[si].questions[qi][k] = v.split('\n').filter(x => x.trim()); later(); },
-        async pdf() {
-            if (!exam.sections.some(s => s.questions.length)) { toast('⚠️ لا توجد أسئلة'); return; }
-            if (typeof _exportHTMLtoPDF !== 'function') { toast('⚠️ وحدة PDF غير جاهزة'); return; }
-            window.__pdfNoPageNums = true;
-            try { await _exportHTMLtoPDF(await pdfHtml(), 'portrait', fileBase()); } finally { window.__pdfNoPageNums = false; }
-        },
-        word() {
-            if (!exam.sections.some(s => s.questions.length)) { toast('⚠️ لا توجد أسئلة'); return; }
-            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿', wordHtml()], { type: 'application/msword' })); a.download = fileBase() + '.doc'; a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('📝 جاري تنزيل ملف Word');
-        },
-        print() { const f = $('xa-prev'); if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); } },
-        _dbg: { get tpl() { return tpl; }, get exam() { return exam; }, set exam(v) { exam = sanitizeExam(v); }, get legacy() { return legacy; }, set legacy(v) { legacy = v; }, get tplDocx() { return tplDocx; }, wordHtml, pdfHtml, paginate, previewDoc, flowHtml, sanitizeExam, sanitizeTpl, parseJson, docxParse, ingest, rich, pdfToImages, docxOutline, docxPlain }
-    };
-    window.examAsstInit = () => XA.init();
+    window.examAsstOpenFull = function () { window.open('exam-assistant.html', '_blank'); };
 })();
 </script>
 <script>
@@ -33943,9 +33331,9 @@ ${readDocs}
         var stage = (document.getElementById('abs-stage-sel') || {}).value;
         var sel = document.getElementById('abs-subj-sel'); if (!sel) return;
         var subjs = stageSubjects(stage), cur = sel.value;
-        sel.innerHTML = subjs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') +
-            '<option value="' + GEN + '">📋 ' + GEN + ' (كل المواد)</option>';
-        if (cur && (subjs.indexOf(cur) >= 0 || cur === GEN)) sel.value = cur;
+        sel.innerHTML = '<option value="' + GEN + '">📋 كشف واحد للمرحلة (كل المواد)</option>' +
+            subjs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
+        sel.value = (cur && (subjs.indexOf(cur) >= 0 || cur === GEN)) ? cur : GEN;
         renderPicker('abs', window.renderAbsence);
         window.renderAbsence();
     };
@@ -33967,7 +33355,7 @@ ${readDocs}
         var st = ctx.students, absent = 0, crit = 0, maxPct = DB.settings.absMaxPct || 60;
         st.forEach(function (s) { var a = studentAbs(s.id); if (a > 0) absent++; if (ctx.totalSess > 0 && a / ctx.totalSess * 100 >= maxPct) crit++; });
         var sumEl = document.getElementById('abs-summary');
-        var lbl = ctx.subj === GEN ? '📋 <strong>' + GEN + '</strong>' : '📚 <strong>' + esc(ctx.subj) + '</strong>';
+        var lbl = ctx.subj === GEN ? '📋 <strong>كشف المرحلة (كل المواد)</strong>' : '📚 <strong>' + esc(ctx.subj) + '</strong>';
         if (sumEl) sumEl.innerHTML = '<span style="color:var(--muted);font-size:12px">' + lbl + ' &nbsp;|&nbsp; ' + TN[ctx.term] + ' &nbsp;|&nbsp; مواظب: <strong style="color:var(--green)">' + (st.length - absent) + '</strong> &nbsp;|&nbsp; غاب: <strong style="color:#c0392b">' + absent + '</strong></span>';
         var bar = document.getElementById('abs-stage-stats');
         var box = function (bg, br, col, t) { return '<div style="background:' + bg + ';border:1px solid ' + br + ';border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;color:' + col + '">' + t + '</div>'; };
@@ -34074,7 +33462,7 @@ ${readDocs}
 
     /* ═══════════ الطباعة: كشف مملوء ═══════════ */
     var PB = 'page-break-before:always;break-before:page';
-    function titleFor(subj) { return subj === GEN ? 'كشف الحضور العام' : 'كشف غياب مادة ' + subj; }
+    function titleFor(subj) { return subj === GEN ? 'كشف الحضور والغياب' : 'كشف غياب مادة ' + subj; }
 
     function sheetHTML(stage, term, months, subj) {
         var isGen = subj === GEN;
@@ -34171,7 +33559,7 @@ ${readDocs}
     };
     window.printAbsence = function () {
         var st = (document.getElementById('print-stage-abs') || { value: '' }).value, pk = getPick('print-abs');
-        var mode = (document.getElementById('print-abs-mode') || { value: 'subjects' }).value;
+        var mode = (document.getElementById('print-abs-mode') || { value: 'general' }).value;
         if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
         var one = function (s) { return window.buildAbsenceHTML(s, pk.months, mode); };
         var html = st ? one(st) : _buildAllStagesHTML(one);
@@ -34183,7 +33571,7 @@ ${readDocs}
         var chunks = [];
         STAGES.forEach(function (st) {
             if (!DB.students.some(function (s) { return s.stage === st && !isGraduate(s); })) return;
-            stageSubjects(st).forEach(function (sj) { chunks.push({ html: sheetHTML(st, pk.term, pk.months, sj), orientation: 'landscape' }); });
+            chunks.push({ html: sheetHTML(st, pk.term, pk.months, GEN), orientation: 'landscape' });
         });
         if (!chunks.length) { showToast('⚠️ لا يوجد طلاب'); return; }
         setPrintChunks(chunks, 'غياب_كل_المراحل_' + TN[pk.term].replace(/ /g, '_'), 'landscape');
@@ -34225,7 +33613,7 @@ ${readDocs}
                     '<td class="oc mg"><span class="abx" style="border-style:dashed;width:9mm"></span></td></tr>';
             }
             html += '</tbody></table></div><div class="ocr-note">📷 تعليمات المسح: صوّر الورقة كاملة بإضاءة جيدة بحيث تظهر علامات الأركان السوداء الأربعة. اكتب علامة (✗) واضحة داخل المربع إذا غاب الطالب في تلك الحصة، واترك المربع فارغًا تمامًا إن كان حاضرًا. الخط السميك يفصل بين الأشهر.</div>' +
-                '<div class="ocr-foot">كل عمود (ح) = حصة/أسبوع داخل الشهر · ' + (isGen ? 'كشف الحضور العام: الغياب يُحتسب في كل المواد' : 'كشف مادة ' + esc(subj)) + '</div></div>';
+                '<div class="ocr-foot">كل عمود (ح) = حصة/أسبوع داخل الشهر · ' + (isGen ? 'كشف واحد للمرحلة يشمل كل المواد — الغياب يُحتسب في كل المواد' : 'كشف مادة ' + esc(subj)) + '</div></div>';
         });
         return html;
     }
@@ -34239,7 +33627,7 @@ ${readDocs}
     };
     window.printBlankAbsence = function (save) {
         var st = (document.getElementById('print-stage-abs-blank') || { value: STAGES[0] }).value, pk = getPick('print-absb');
-        var mode = (document.getElementById('print-absb-mode') || { value: 'subjects' }).value;
+        var mode = (document.getElementById('print-absb-mode') || { value: 'general' }).value;
         var nm = (document.getElementById('print-blank-abs-names-mode') || { value: 'db' }).value;
         var cnt = +(document.getElementById('print-blank-abs-count') || { value: 30 }).value || 30, cntArg = nm === 'db' ? 0 : cnt;
         if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
@@ -34275,9 +33663,9 @@ ${readDocs}
     function fillImportSubj() {
         var sel = document.getElementById('abs-import-subj'); if (!sel) return;
         var stage = (document.getElementById('abs-import-stage') || {}).value, cur = sel.value;
-        sel.innerHTML = '<option value="auto">🔎 تلقائي (من عنوان كل ورقة)</option>' + stageSubjects(stage).map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '<option value="' + GEN + '">📋 ' + GEN + '</option>';
+        sel.innerHTML = '<option value="' + GEN + '">📋 كشف واحد للمرحلة (كل المواد)</option>' + stageSubjects(stage).map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '<option value="auto">🔎 تلقائي (من عنوان كل ورقة)</option>';
         var want = cur || (document.getElementById('abs-subj-sel') || {}).value;
-        if (want) sel.value = want; if (!sel.value) sel.value = 'auto';
+        if (want) sel.value = want; if (!sel.value) sel.value = GEN;
     }
     window.analyzeAbsenceImagesAI = async function () {
         var imgs = window._absImagesB64 || [];
@@ -34287,15 +33675,15 @@ ${readDocs}
         var stage = (document.getElementById('abs-import-stage') || { value: '' }).value;
         if (!stage) { showToast('⚠️ اختر المرحلة أولاً'); return; }
         var pk = getPick('abs-import'); if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
-        var subjSel = (document.getElementById('abs-import-subj') || { value: 'auto' }).value;
+        var subjSel = (document.getElementById('abs-import-subj') || { value: GEN }).value;
         var students = DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); }).map(function (s) { return s.name; });
         var subjList = stageSubjects(stage).concat([GEN]);
         var cols = pk.months.map(function (m) { return { m: m, n: Math.max(1, Math.min(6, sess(m))) }; });
         var colDesc = cols.map(function (c) { return MN[c.m] + ' (شهر ' + c.m + ') = ' + c.n + ' حصص'; }).join('، ');
-        var subjRule = subjSel === 'auto' ? 'اقرأ اسم المادة من عنوان كل ورقة (مثال: «كشف غياب مادة ...» أو «كشف الحضور العام»). الحضور العام اسمه بالضبط «' + GEN + '». المواد الممكنة: ' + subjList.join('، ')
+        var subjRule = subjSel === 'auto' ? 'اقرأ اسم المادة من عنوان كل ورقة (مثال: «كشف غياب مادة ...»). إن لم يُذكر اسم مادة فهو كشف المرحلة ويُسمّى بالضبط «' + GEN + '». المواد الممكنة: ' + subjList.join('، ')
             : 'كل الصور لكشف مادة واحدة هي: «' + subjSel + '».';
         var prompt = 'أنت مساعد دقيق لاستخراج بيانات الغياب من كشوف رصد غياب مدرسية مصوّرة (نظام OCR).\n' +
-            'كل ورقة خاصة بمادة واحدة (أو كشف حضور عام) ولترم كامل: أسماء الطلاب مطبوعة في عمود «اسم الطالب»، ثم مجموعات أعمدة، كل مجموعة لشهر (عنوانها اسم الشهر) وتحتها أعمدة الحصص ح1، ح2، ... وفي الآخر عمود إجمالي الغياب (تجاهله).\n' +
+            'كل ورقة هي كشف واحد لمرحلة كاملة (يشمل المواد الثلاث) أو كشف مادة واحدة، ولترم كامل: أسماء الطلاب مطبوعة في عمود «اسم الطالب»، ثم مجموعات أعمدة، كل مجموعة لشهر (عنوانها اسم الشهر) وتحتها أعمدة الحصص ح1، ح2، ... وفي الآخر عمود إجمالي الغياب (تجاهله).\n' +
             'داخل كل مربع يكتب المدرس علامة (✗) إذا غاب الطالب، والمربع الفارغ تمامًا = حاضر.\n\n' +
             'الأشهر وعدد الحصص بالترتيب (من اليمين لليسار): ' + colDesc + '\n' + subjRule + '\n\n' +
             'أسماء الطلاب المتوقعة (طابِق الأسماء المطبوعة معها قدر الإمكان):\n' + students.join(' | ') + '\n\n' +

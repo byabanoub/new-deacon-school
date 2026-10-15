@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساعد الامتحانات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'CSAvva';src:url(exam-assets/shenouda.ttf) format('truetype');font-display:block}
+:root{--navy:#0d2645;--navy2:#1a3a6b;--gold:#c9a227;--bg:#f3efe4;--card:#fff;--line:#e2dccb;--mut:#6b7280;--ok:#15803d;--bad:#b91c1c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:'Cairo','Noto Sans Arabic',sans-serif;background:var(--bg);color:#1f2937;font-size:14px}
+button,input,select,textarea{font-family:inherit;font-size:13px}
+.app{display:grid;grid-template-columns:minmax(380px,470px) 1fr;height:100vh}
+.side{overflow:auto;padding:12px 14px 40px;background:var(--bg);border-left:1px solid var(--line)}
+.main{overflow:auto;padding:14px;background:#cfd6e2;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.top h1{font-size:18px;margin:0;color:var(--navy);font-weight:900}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--navy);display:flex;align-items:center;gap:6px;font-weight:800}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.fg{flex:1;min-width:120px;display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:11.5px;color:var(--mut);font-weight:700}
+input[type=text],input[type=number],select,textarea{border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;width:100%;color:#111}
+textarea{resize:vertical;line-height:1.7}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
+.btn{border:0;border-radius:9px;padding:8px 13px;font-weight:800;cursor:pointer;background:var(--navy);color:#fff;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--navy2)}.btn.gold{background:var(--gold);color:#1b1b1b}.btn.ok{background:var(--ok)}.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+.btn.sm{padding:4px 8px;font-size:12px;border-radius:7px}.btn.red{background:#fee2e2;color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.hint{font-size:11.5px;color:var(--mut);line-height:1.7}
+.drop{border:2px dashed #b9b19a;border-radius:10px;padding:14px;text-align:center;color:var(--mut);cursor:pointer;background:#fbf9f2}
+.drop.on{background:#fff7d6;border-color:var(--gold)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{background:#eef2f9;border-radius:14px;padding:3px 10px;font-size:11.5px;display:flex;gap:6px;align-items:center}
+.chip b{cursor:pointer;color:var(--bad)}
+.sec{border:1.5px solid var(--line);border-radius:10px;margin-bottom:10px;background:#fcfbf7}
+.sec-h{display:flex;gap:6px;align-items:center;padding:8px;background:#f3eedf;border-radius:9px 9px 0 0;flex-wrap:wrap}
+.sec-h .ord{font-weight:900;color:var(--navy);white-space:nowrap;font-size:12.5px}
+.sec-h input{flex:1;min-width:140px}
+.items{padding:8px}
+.it{border:1px solid var(--line);border-radius:8px;padding:7px;margin-bottom:7px;background:#fff}
+.it-h{display:flex;gap:6px;align-items:center;margin-bottom:5px}
+.it-h .n{font-weight:900;color:var(--gold);min-width:22px}
+.it-h select{width:auto}
+.tools{margin-inline-start:auto;display:flex;gap:4px}
+.status{font-size:12px;color:var(--navy2);min-height:18px;margin:4px 0}
+.pv-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:10px;background:rgba(255,255,255,.9);border-radius:10px;padding:6px 10px;width:max-content;max-width:100%;margin-inline:auto;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.pv-bar span{font-size:12px;color:var(--mut)}
+#pages{display:flex;flex-direction:column;align-items:center;gap:16px}
+.pgbox{position:relative;box-shadow:0 4px 18px rgba(0,0,0,.25);background:#fff}
+.pgbox>.page{position:absolute;top:0;right:0;transform-origin:top right}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 16px;border-radius:10px;z-index:99;font-size:13px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.busy{position:fixed;inset:0;background:rgba(13,38,69,.55);z-index:90;display:none;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;text-align:center}
+.busy.on{display:flex}
+/* ═════════ ورقة الامتحان (تطابق النماذج) ═════════ */
+.page{position:relative;width:595.32pt;height:841.92pt;background:#fff url(exam-assets/frame.png) center/100% 100% no-repeat;overflow:hidden;direction:rtl;color:#000;font-family:Calibri,'Cairo','Noto Sans Arabic',sans-serif}
+.page.cop{font-family:Arial,'Cairo','Noto Sans Arabic',sans-serif}
+.page .hdrimg{position:absolute;left:0;top:0;width:595.32pt;height:271.7pt}
+.page .secret{position:absolute;left:4pt;top:29pt;width:595pt;height:52pt}
+.page .ttl{position:absolute;font-family:'Times New Roman','Noto Sans Arabic',serif;font-weight:700;background:#f2f2f2;padding:0 4pt;line-height:19pt;white-space:nowrap}
+.page .body{position:absolute;right:53.3pt;width:487pt;font-size:18pt}
+.page .pnum{position:absolute;left:0;right:0;bottom:37pt;text-align:center;font-size:14pt;direction:ltr}
+.page .year{position:absolute;right:28.8pt;bottom:41.9pt;width:30pt;height:16pt;font:12pt/16pt 'Times New Roman',serif;text-align:center;transform:rotate(-90deg)}
+.blk{padding-bottom:11pt;line-height:25pt}
+.blk.sech{text-decoration:underline;text-underline-offset:3pt;padding-top:8pt}
+.blk.first{padding-top:0}
+.blk.ch{text-align:center;padding-bottom:0}
+.q2{padding-bottom:11pt}.q2 .ch{text-align:center;line-height:25pt;padding-top:11pt}
+.cop{font-family:'CSAvva','Segoe UI Historic','Noto Sans Coptic','Segoe UI Symbol',serif}
+.mk{height:17pt;width:auto;vertical-align:-3pt;margin:0 2pt}
+.par{white-space:nowrap}.par i{display:inline-block;width:46pt}
+.tfl{display:flex;justify-content:space-between;align-items:flex-start}
+.cols2{direction:ltr;column-count:2;column-gap:20pt;width:506pt;margin-left:-19pt;text-align:left;padding-bottom:6pt}
+.cols2 .ci{font-family:'CSAvva','Segoe UI Historic','Noto Sans Coptic',serif;line-height:30pt;padding-bottom:18pt;break-inside:avoid}
+.tr{display:flex;align-items:flex-end;gap:6pt;padding-bottom:11pt;line-height:25pt}
+.tr.ltr{direction:ltr}
+.tr .ul{flex:1;border-bottom:1.2pt solid #000;margin-bottom:5pt;min-width:60pt}
+.tr .txt{white-space:nowrap}
+.alines{padding-top:4pt}.alines i{display:block;height:27pt;border-bottom:1pt solid #444}
+.endimg{display:block;margin:6pt auto 0;width:169pt;height:26pt}
+.endimg.abs{position:absolute;left:213pt;bottom:56pt;margin:0}
+.ghost-meas{position:absolute;visibility:hidden;left:-9999px;top:0}
+@media print{
+  html,body{height:auto;background:#fff}.app{display:block;height:auto}.side,.pv-bar,.toast,.busy{display:none!important}
+  .main{padding:0;background:#fff;overflow:visible}#pages{display:block}
+  .pgbox{width:auto!important;height:auto!important;box-shadow:none;page-break-after:always;break-after:page}
+  .pgbox>.page{position:static;transform:none!important}
+  @page{size:A4;margin:0}
+}
+@media(max-width:900px){.app{display:block;height:auto}.side{border:0}.main{min-height:60vh}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="top"><h1>📝 مساعد الامتحانات</h1><button class="btn ghost sm" id="btnReset" title="مسح المسودة والبدء من جديد">🗑️ جديد</button></div>
+
+  <div class="card">
+    <h2>1) بيانات الامتحان</h2>
+    <div class="row">
+      <div class="fg"><label>المادة</label><select id="fSubject"></select></div>
+      <div class="fg"><label>المرحلة</label><select id="fStage"></select></div>
+      <div class="fg" style="max-width:90px"><label>السنة</label><input type="number" id="fYear" min="2000" max="2100"></div>
+    </div>
+    <div class="row">
+      <div class="fg"><label>شكل الورقة</label><select id="fVariant"><option value="taq">نموذج الطقس / الألحان (صندوق الرقم السري في كل صفحة + ترقيم)</option><option value="cop">نموذج القبطي (بدون ترقيم)</option></select></div>
+    </div>
+    <div class="row"><div class="fg"><label>عنوان الامتحان <span class="hint">(يتولّد تلقائيًا — عدّله لو حبيت)</span></label><input type="text" id="fTitle"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>2) المحتوى</h2>
+    <div class="drop" id="drop">📎 اسحب هنا ملف الامتحان (صورة / PDF / Word / نص) أو اضغط للاختيار<br><span class="hint">يتحوّل تلقائيًا لأسئلة قابلة للتعديل بالذكاء الاصطناعي</span></div>
+    <input type="file" id="fFile" accept="image/*,.pdf,.docx,.txt" multiple hidden>
+    <div class="chips" id="srcChips"></div>
+    <div class="row" id="aiRow" style="margin-top:6px">
+      <button class="btn gold" id="btnAI">✨ استخراج الأسئلة بالذكاء الاصطناعي</button>
+      <button class="btn ghost" id="btnPaste">📋 لصق نص</button>
+      <button class="btn ghost" id="btnAddSec">➕ سؤال جديد</button>
+    </div>
+    <div id="pasteBox" style="display:none">
+      <textarea id="pasteTxt" rows="7" placeholder="الصق نص الامتحان هنا. كل «السؤال ...» يبدأ قسمًا، والبنود بأرقام (1- أو 1.). الاختيارات بين قوسين في آخر السطر (أ – ب – ج). والقوسين الفاضيين ( ) = صح/خطأ. النص القبطي بخط البابا شنودة بين {{ }}"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn ok sm" id="btnParse">تحويل للأسئلة</button><button class="btn ghost sm" id="btnParseAI">تحويل بالذكاء الاصطناعي</button></div>
+    </div>
+    <div class="status" id="status"></div>
+    <div id="secs"></div>
+    <div class="hint">💡 النص القبطي بخط «البابا شنودة»: اكتبه بين <b>{{ }}</b> (أو حدّده واضغط زر <b>ق</b>) فيظهر في الورقة بالخط القبطي.</div>
+  </div>
+
+  <div class="card">
+    <h2>3) التصدير</h2>
+    <div class="row">
+      <button class="btn" id="btnPdf">📄 PDF</button>
+      <button class="btn" id="btnDocx">📝 Word</button>
+      <button class="btn ghost" id="btnPrint">🖨️ طباعة</button>
+    </div>
+    <div class="row"><label class="hint"><input type="checkbox" id="fSave" checked> احفظ في فولدر «مدرسة الشمامسة / 09-الامتحانات» لو متاح</label></div>
+    <div class="row"><button class="btn ghost sm" id="btnDir">📁 اختيار فولدر الحفظ</button><span class="hint" id="dirState"></span></div>
+  </div>
+</aside>
+<main class="main">
+  <div class="pv-bar"><button class="btn ghost sm" id="zOut">−</button><span id="zLbl">100%</span><button class="btn ghost sm" id="zIn">+</button><button class="btn ghost sm" id="zFit">ملائم</button><span id="pgCnt"></span></div>
+  <div id="pages"></div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy"><div id="busyTxt">جاري التحضير…</div></div>
+<div class="ghost-meas" id="meas"></div>
+
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const lsg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lss = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+const HOST = (() => { try { if (window.parent && window.parent !== window && window.parent.__bshHost) return window.parent.__bshHost; } catch (e) { } try { if (window.opener && !window.opener.closed && window.opener.__bshHost) return window.opener.__bshHost; } catch (e) { } return null; })();
+const DRAFT = 'bsh_exam2_draft_v1';
+const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر', 'الحادي عشر', 'الثاني عشر'];
+const SUBJECTS = ['قبطي', 'طقس', 'ألحان'];
+const LAYOUTS = { list: 'قائمة عادية', cols2: 'أكمل — عمودين (قبطي)', trans: 'ترجمة — خط للإجابة' };
+const TYPES = { plain: 'نص عادي', tf: 'صح / خطأ ( )', mcq: 'اختيار من متعدد' };
+
+/* ───────── أنماط الورقة (قياسات بالنقطة من النماذج الأصلية A4) ───────── */
+const V = {
+  taq: { cls: 'taq', size: 18, first: { top: 231, right: 72, size: 16 }, later: { top: 101, right: 59, size: 11 }, firstTop: 262, laterTop: 124, secret: true, pnum: true, year: true, mcq: 'line', titleYear: true, bottom: 772 },
+  cop: { cls: 'cop', size: 18, first: { top: 239, right: 76, size: 16 }, later: null, firstTop: 303, laterTop: 78, secret: false, pnum: false, year: false, mcq: 'inline', titleYear: false, bottom: 745, endAbs: true }
+};
+
+/* ───────── الحالة ───────── */
+const blank = () => ({ subject: 'طقس', stage: '', year: '', variant: 'taq', title: '', titleAuto: true, sections: [] });
+let exam = (() => { try { const d = JSON.parse(lsg(DRAFT) || 'null'); if (d && Array.isArray(d.sections)) return Object.assign(blank(), d); } catch (e) { } return blank(); })();
+let srcFiles = [];       // {name, kind, images[], text, copRuns[]}
+let busy = false;
+const uid = () => Math.random().toString(36).slice(2, 8);
+
+function toast(m, ms) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms || 3500); try { if (HOST && HOST.showToast) { } } catch (e) { } }
+function setStatus(m) { $('status').textContent = m || ''; }
+function setBusy(on, txt) { $('busy').classList.toggle('on', !!on); if (txt) $('busyTxt').textContent = txt; }
+
+/* ───────── مساعدات العنوان ───────── */
+const stages = () => { try { if (HOST && Array.isArray(HOST.STAGES) && HOST.STAGES.length) return HOST.STAGES.slice(); } catch (e) { } return ['حضانة', 'أول ابتدائي', 'ثاني ابتدائي', 'ثالث ابتدائي', 'رابع ابتدائي', 'خامس ابتدائي', 'سادس ابتدائي', 'أول إعدادي', 'ثاني إعدادي', 'ثالث إعدادي', 'أول ثانوي', 'ثاني ثانوي', 'ثالث ثانوي']; };
+const ORDM = { 'أول': 'الأول', 'ثاني': 'الثاني', 'ثالث': 'الثالث', 'رابع': 'الرابع', 'خامس': 'الخامس', 'سادس': 'السادس' };
+const LVL = { 'ابتدائي': 'الابتدائي', 'إعدادي': 'الإعدادي', 'ثانوي': 'الثانوي' };
+const FEM = { 'أول': 'اولي', 'ثاني': 'ثانية', 'ثالث': 'ثالثة', 'رابع': 'رابعة', 'خامس': 'خامسة', 'سادس': 'سادسة' };
+const LVC = { 'ابتدائي': 'ابتدائي', 'إعدادي': 'اعدادي', 'ثانوي': 'ثانوي' };
+function stageAr(s) { const m = /^(أول|ثاني|ثالث|رابع|خامس|سادس)\s+(ابتدائي|إعدادي|ثانوي)$/.exec(s || ''); return m ? ORDM[m[1]] + ' ' + LVL[m[2]] : (s || ''); }
+function stageCop(s) { const m = /^(أول|ثاني|ثالث|رابع|خامس|سادس)\s+(ابتدائي|إعدادي|ثانوي)$/.exec(s || ''); return m ? FEM[m[1]] + ' ' + LVC[m[2]] : (s || ''); }
+function autoTitle() {
+  const st = exam.stage, y = exam.year;
+  if (exam.subject === 'قبطي') return ('امتحان لغة قبطية ' + stageCop(st)).trim();
+  const base = exam.subject === 'طقس' ? 'اللاهوت الطقسي' : exam.subject === 'ألحان' ? 'الألحان' : exam.subject;
+  return (base + ' للصف ' + stageAr(st)).trim();
+}
+function titleFor(first) { const v = V[exam.variant]; const t = exam.title || ''; return first && v.titleYear && exam.year && !t.includes(exam.year) ? (t + ' ' + exam.year).trim() : t; }
+
+/* ───────── تحويل النص إلى HTML (قبطي بين {{ }}) ───────── */
+const AR_RE = /[؀-ۿ]/;
+function rich(s, allCop) {
+  s = String(s == null ? '' : s);
+  if (allCop) return '<span class="cop" dir="ltr">' + esc(s.replace(/\{\{|\}\}/g, '')) + '</span>';
+  return esc(s).replace(/\{\{([\s\S]*?)\}\}/g, '<span class="cop" dir="ltr">$1</span>').replace(/[✓✔]/g, '<img class="mk" src="exam-assets/tick.png" alt="✓">').replace(/[✗✘✕✖]/g, '<img class="mk" src="exam-assets/cross.png" alt="✗">');
+}
+const plainText = s => String(s || '').replace(/\{\{|\}\}/g, '');
+const parHtml = '<span class="par">(<i></i>)</span>';
+
+function numOf(i, v) { return (i + 1) + (v.mcq === 'line' ? '-' : '.'); }
+
+/* ───────── بناء العناصر (blocks) ───────── */
+function buildBlocks() {
+  const v = V[exam.variant], blocks = [];
+  exam.sections.forEach((sec, si) => {
+    const unit = [];
+    unit.push({ cls: 'blk sech', html: 'السؤال ' + (ORD[si] || (si + 1)) + (sec.text ? ': ' + rich(sec.text) : ':') });
+    const items = sec.items || [];
+    if (sec.layout === 'cols2') {
+      const inner = items.map((it, i) => '<div class="ci">' + esc((i + 1) + '. ') + rich(plainText(it.text), true) + '</div>').join('');
+      unit.push({ cls: 'cols2', html: inner });
+      blocks.push(unit); return;
+    }
+    items.forEach((it, i) => {
+      const isTrans = sec.layout === 'trans';
+      const t = it.text || '';
+      if (isTrans) {
+        const copy = !AR_RE.test(plainText(t)) ? true : false;
+        const body = copy && !/\{\{/.test(t) ? rich(plainText(t), true) : rich(t);
+        const n = esc((i + 1) + '.');
+        blocks.push([{ cls: 'tr' + (copy ? ' ltr' : ''), html: '<span class="txt">' + n + ' ' + body + '</span><span class="ul"></span>' }]);
+        return;
+      }
+      let html = esc((i + 1) + (v.mcq === 'line' ? '-' : '.') + ' ') + rich(t);
+      let extra = '';
+      if (it.type === 'tf') html += ' ' + parHtml;
+      if (it.type === 'mcq' && (it.choices || []).length) {
+        const ch = it.choices.map(c => '<bdi>' + rich(c) + '</bdi>');
+        if (v.mcq === 'inline') html += ' ( ' + ch.join(' - ') + ' )';
+        else extra = '<div class="ch">(' + ch.join(' – ') + ')</div>';
+      }
+      const lines = +it.lines > 0 ? '<div class="alines">' + '<i></i>'.repeat(Math.min(12, +it.lines)) + '</div>' : '';
+      const cls = 'blk' + (it.type === 'tf' ? ' tf' : '') + (extra ? ' q2' : '');
+      blocks.push([{ cls, html: extra ? '<div class="qq">' + html + '</div>' + extra + lines : html + lines, tf: it.type === 'tf' }]);
+    });
+    // اربط العنوان بأول بند
+    if (blocks.length && unit.length) { /* handled below */ }
+    // دمج العنوان مع أول بند في وحدة واحدة
+    const start = blocks.length - items.length;
+    if (items.length) blocks[start] = unit.concat(blocks[start]); else blocks.push(unit);
+  });
+  return blocks;
+}
+
+/* ───────── ترقيم الصفحات: قياس الارتفاعات ثم التوزيع ───────── */
+function pt2px(p) { return p * 96 / 72; }
+function blockEl(b, first) {
+  const d = document.createElement('div'); d.className = b.cls + (first ? ' first' : ''); d.innerHTML = b.html;
+  if (b.tf) d.dataset.tf = '1';
+  return d;
+}
+function tfFix(root) {
+  root.querySelectorAll('[data-tf]').forEach(el => {
+    const lh = pt2px(25), cs = getComputedStyle(el), h = el.clientHeight - parseFloat(cs.paddingBottom) - parseFloat(cs.paddingTop);
+    if (h <= lh * 1.3 && !el.classList.contains('tfl')) {
+      const par = el.querySelector('.par'); if (!par) return;
+      const txt = document.createElement('span'); txt.innerHTML = el.innerHTML.replace(par.outerHTML, '').trim();
+      el.innerHTML = ''; el.classList.add('tfl'); el.appendChild(txt); el.appendChild(par);
+    }
+  });
+}
+async function layoutPages() {
+  try { await document.fonts.ready; } catch (e) { }
+  const v = V[exam.variant], meas = $('meas'); meas.innerHTML = '';
+  const bodyW = 487;
+  const host = document.createElement('div'); host.className = 'page ' + v.cls; host.style.cssText = 'background:none;height:auto;overflow:visible;position:relative';
+  const body = document.createElement('div'); body.className = 'body'; body.style.cssText = 'position:relative;right:auto;width:' + bodyW + 'pt'; host.appendChild(body); meas.appendChild(host);
+  const units = buildBlocks();
+  const endH = v.endAbs ? 0 : pt2px(26 + 6 + 8);
+  const pages = [[]]; let y = 0, cap = pt2px(v.bottom - v.firstTop);
+  const place = (u, h) => { if (y + h > cap && pages[pages.length - 1].length) { pages.push([]); y = 0; cap = pt2px(v.bottom - v.laterTop); } pages[pages.length - 1].push(u); y += h; };
+  // قياس كل بلوك منفردًا
+  const flat = [];
+  units.forEach(u => {
+    const groups = []; let cur = [];
+    u.forEach((b, i) => { cur.push(b); const isSec = b.cls.indexOf('sech') >= 0; if (!isSec) { groups.push(cur); cur = []; } });
+    if (cur.length) groups.push(cur);
+    groups.forEach(g => flat.push(g));
+  });
+  body.innerHTML = '';
+  const hs = flat.map(g => { const w = document.createElement('div'); g.forEach(b => w.appendChild(blockEl(b, false))); body.appendChild(w); tfFix(w); const h = w.getBoundingClientRect().height; const html = [...w.children].map(c => ({ cls: c.className, html: c.innerHTML })); return { g: html, h }; });
+  hs.forEach(x => place(x.g, x.h));
+  const last = pages[pages.length - 1];
+  if (y + endH > cap && last.length) { pages.push([]); }
+  meas.innerHTML = '';
+  return pages;
+}
+
+/* ───────── رسم الصفحات ───────── */
+function pageEl(pi, groups, isLast) {
+  const v = V[exam.variant], first = pi === 0;
+  const p = document.createElement('div'); p.className = 'page ' + v.cls;
+  let h = '';
+  if (first) h += '<img class="hdrimg" src="exam-assets/header.png" alt="">';
+  else if (v.secret) h += '<img class="secret" src="exam-assets/secret.png" alt="">';
+  const tc = first ? v.first : v.later;
+  if (tc && (first || v.later)) h += '<div class="ttl" style="top:' + tc.top + 'pt;right:' + tc.right + 'pt;font-size:' + tc.size + 'pt">' + esc(titleFor(first)) + '</div>';
+  const top = first ? v.firstTop : v.laterTop;
+  let bodyH = '';
+  let firstBlk = true;
+  groups.forEach(g => g.forEach(b => { bodyH += '<div class="' + b.cls + (firstBlk ? ' first' : '') + '">' + b.html + '</div>'; firstBlk = false; }));
+  if (isLast && !v.endAbs) bodyH += '<img class="endimg" src="exam-assets/end.png" alt="">';
+  h += '<div class="body" style="top:' + top + 'pt">' + bodyH + '</div>';
+  if (isLast && v.endAbs) h += '<img class="endimg abs" src="exam-assets/end.png" alt="">';
+  if (v.pnum) h += '<div class="pnum">(' + (pi + 1) + ')</div>';
+  if (v.year && exam.year) h += '<div class="year">' + esc(exam.year) + '</div>';
+  p.innerHTML = h;
+  p.querySelectorAll('.blk.tf').forEach(() => { });
+  return p;
+}
+let pagesCache = [], zoom = 1, fit = true, renderTok = 0;
+async function renderPreview() {
+  const tok = ++renderTok;
+  const pages = await layoutPages(); if (tok !== renderTok) return;
+  pagesCache = pages;
+  const box = $('pages'); box.innerHTML = '';
+  pages.forEach((g, i) => {
+    const wrap = document.createElement('div'); wrap.className = 'pgbox';
+    const el = pageEl(i, g, i === pages.length - 1); wrap.appendChild(el); box.appendChild(wrap);
+    // أعد تطبيق صح/خطأ المفرد داخل الصفحة الفعلية
+    tfFix(el);
+  });
+  applyZoom();
+  $('pgCnt').textContent = pages.length + ' صفحة';
+}
+function applyZoom() {
+  const mainW = $('pages').parentElement.clientWidth - 28;
+  const base = 595.32 * 96 / 72;
+  const s = fit ? Math.min(1, Math.max(.3, mainW / base)) : zoom;
+  $('zLbl').textContent = Math.round(s * 100) + '%';
+  document.querySelectorAll('.pgbox').forEach(b => { b.style.width = base * s + 'px'; b.style.height = (841.92 * 96 / 72) * s + 'px'; b.firstChild.style.transform = 'scale(' + s + ')'; });
+}
+
+/* ───────── المحرّر ───────── */
+let saveT = null;
+function changed(noRender) { lss(DRAFT, JSON.stringify(exam)); if (!noRender) { clearTimeout(saveT); saveT = setTimeout(renderPreview, 250); } }
+function renderEditor() {
+  const host = $('secs'); host.innerHTML = '';
+  exam.sections.forEach((sec, si) => {
+    const d = document.createElement('div'); d.className = 'sec';
+    d.innerHTML = '<div class="sec-h"><span class="ord">السؤال ' + (ORD[si] || si + 1) + ':</span><input type="text" data-k="text" placeholder="نص السؤال (مثال: اختار الإجابة الصحيحة :)" value="' + esc(sec.text) + '">' +
+      '<select data-k="layout">' + Object.keys(LAYOUTS).map(k => '<option value="' + k + '"' + (sec.layout === k ? ' selected' : '') + '>' + LAYOUTS[k] + '</option>').join('') + '</select>' +
+      '<span class="tools"><button class="btn ghost sm" data-a="up">↑</button><button class="btn ghost sm" data-a="dn">↓</button><button class="btn red sm" data-a="del">✕</button></span></div><div class="items"></div>' +
+      '<div style="padding:0 8px 8px"><button class="btn ghost sm" data-a="add">➕ بند</button></div>';
+    const items = d.querySelector('.items');
+    (sec.items || []).forEach((it, ii) => {
+      const r = document.createElement('div'); r.className = 'it';
+      const list = sec.layout === 'list';
+      r.innerHTML = '<div class="it-h"><span class="n">' + (ii + 1) + '</span>' + (list ? '<select data-k="type">' + Object.keys(TYPES).map(k => '<option value="' + k + '"' + (it.type === k ? ' selected' : '') + '>' + TYPES[k] + '</option>').join('') + '</select>' : '') +
+        (list ? '<span class="hint">أسطر إجابة:</span><input type="number" data-k="lines" min="0" max="12" style="width:56px" value="' + (it.lines || '') + '">' : '') +
+        '<span class="tools"><button class="btn ghost sm" data-a="cop" title="تحويل المحدد لخط قبطي">ق</button><button class="btn ghost sm" data-a="iup">↑</button><button class="btn ghost sm" data-a="idn">↓</button><button class="btn red sm" data-a="idel">✕</button></span></div>' +
+        '<textarea rows="2" data-k="itext" placeholder="نص البند">' + esc(it.text) + '</textarea>' +
+        (list && it.type === 'mcq' ? '<textarea rows="2" data-k="choices" placeholder="الاختيارات — كل اختيار في سطر" style="margin-top:5px">' + esc((it.choices || []).join('\n')) + '</textarea>' : '');
+      r.dataset.i = ii; items.appendChild(r);
+    });
+    d.dataset.i = si; host.appendChild(d);
+  });
+  if (!exam.sections.length) host.innerHTML = '<div class="hint" style="padding:8px">لسه مفيش أسئلة — ارفع ملف امتحان أو الصق نص أو اضغط «سؤال جديد».</div>';
+}
+$('secs').addEventListener('input', e => {
+  const t = e.target, secEl = t.closest('.sec'); if (!secEl) return; const sec = exam.sections[+secEl.dataset.i]; const itEl = t.closest('.it'); const it = itEl ? sec.items[+itEl.dataset.i] : null; const k = t.dataset.k;
+  if (k === 'text') sec.text = t.value; else if (k === 'itext') it.text = t.value; else if (k === 'lines') it.lines = t.value; else if (k === 'choices') it.choices = t.value.split('\n').map(x => x.trim()).filter(Boolean);
+  changed();
+});
+$('secs').addEventListener('change', e => {
+  const t = e.target, secEl = t.closest('.sec'); if (!secEl) return; const sec = exam.sections[+secEl.dataset.i]; const itEl = t.closest('.it'); const it = itEl ? sec.items[+itEl.dataset.i] : null; const k = t.dataset.k;
+  if (k === 'layout') { sec.layout = t.value; renderEditor(); changed(); } else if (k === 'type') { it.type = t.value; renderEditor(); changed(); }
+});
+$('secs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a, secEl = b.closest('.sec'), si = +secEl.dataset.i, sec = exam.sections[si];
+  const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return false;[arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+  if (a === 'up') mv(exam.sections, si, -1); else if (a === 'dn') mv(exam.sections, si, 1); else if (a === 'del') { if (!confirm('حذف هذا السؤال بكل بنوده؟')) return; exam.sections.splice(si, 1); }
+  else if (a === 'add') sec.items.push({ id: uid(), type: sec.layout === 'list' ? 'plain' : 'plain', text: '', choices: [], lines: '' });
+  else { const itEl = b.closest('.it'), ii = +itEl.dataset.i;
+    if (a === 'iup') mv(sec.items, ii, -1); else if (a === 'idn') mv(sec.items, ii, 1); else if (a === 'idel') sec.items.splice(ii, 1);
+    else if (a === 'cop') { const ta = itEl.querySelector('textarea[data-k=itext]'); const s = ta.selectionStart, en = ta.selectionEnd; if (en > s) { ta.value = ta.value.slice(0, s) + '{{' + ta.value.slice(s, en) + '}}' + ta.value.slice(en); sec.items[ii].text = ta.value; changed(); } else toast('حدّد الكلمة القبطية الأول'); return; } }
+  renderEditor(); changed();
+});
+$('btnAddSec').onclick = () => { exam.sections.push({ id: uid(), text: '', layout: 'list', items: [{ id: uid(), type: 'plain', text: '', choices: [], lines: '' }] }); renderEditor(); changed(); };
+$('btnPaste').onclick = () => { const b = $('pasteBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+$('btnReset').onclick = () => { if (!confirm('مسح المسودة الحالية والبدء من جديد؟')) return; const s = exam.subject, st = exam.stage, y = exam.year; exam = blank(); exam.subject = s; exam.stage = st; exam.year = y; exam.variant = s === 'قبطي' ? 'cop' : 'taq'; srcFiles = []; initForm(); renderChips(); renderEditor(); changed(); setStatus(''); };
+
+/* ───────── النموذج العلوي ───────── */
+function initForm() {
+  const fs = $('fStage'); fs.innerHTML = stages().map(s => '<option>' + esc(s) + '</option>').join('');
+  $('fSubject').innerHTML = SUBJECTS.map(s => '<option>' + s + '</option>').join('');
+  if (!exam.year) { let y = ''; try { const sy = String((HOST && HOST.DB && HOST.DB.schoolYear) || ''); const m = sy.match(/(20\d\d)\D+(20\d\d)/); y = m ? m[2] : (sy.match(/20\d\d/) || [''])[0]; } catch (e) { } exam.year = y || String(new Date().getFullYear()); }
+  if (!exam.stage) exam.stage = stages().includes('ثالث ابتدائي') ? 'ثالث ابتدائي' : stages()[0];
+  $('fSubject').value = SUBJECTS.includes(exam.subject) ? exam.subject : 'طقس'; $('fStage').value = exam.stage; $('fYear').value = exam.year; $('fVariant').value = exam.variant;
+  if (exam.titleAuto || !exam.title) { exam.title = autoTitle(); exam.titleAuto = true; }
+  $('fTitle').value = exam.title;
+}
+['fSubject', 'fStage', 'fYear', 'fVariant'].forEach(id => $(id).addEventListener('change', () => {
+  exam.subject = $('fSubject').value; exam.stage = $('fStage').value; exam.year = $('fYear').value;
+  if (id === 'fSubject') { exam.variant = exam.subject === 'قبطي' ? 'cop' : 'taq'; $('fVariant').value = exam.variant; } else exam.variant = $('fVariant').value;
+  if (exam.titleAuto) { exam.title = autoTitle(); $('fTitle').value = exam.title; }
+  changed();
+}));
+$('fYear').addEventListener('input', () => { exam.year = $('fYear').value; changed(); });
+$('fTitle').addEventListener('input', () => { exam.title = $('fTitle').value; exam.titleAuto = false; changed(); });
+
+/* ───────── استيراد: الملفات ───────── */
+const drop = $('drop');
+drop.onclick = () => $('fFile').click();
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+$('fFile').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+function renderChips() { $('srcChips').innerHTML = srcFiles.map((f, i) => '<span class="chip">' + esc(f.name) + ' <small>' + esc(f.note || '') + '</small><b data-i="' + i + '">✕</b></span>').join(''); }
+$('srcChips').onclick = e => { const b = e.target.closest('b[data-i]'); if (b) { srcFiles.splice(+b.dataset.i, 1); renderChips(); } };
+
+async function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('تعذّر تحميل مكتبة من الإنترنت')); document.head.appendChild(s); }); }
+const CDN = { h2c: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/' };
+async function need(name) {
+  if (name === 'zip' && !window.JSZip) await loadScript(CDN.zip);
+  if (name === 'h2c' && !window.html2canvas) await loadScript(CDN.h2c);
+  if (name === 'pdf' && !(window.jspdf && window.jspdf.jsPDF)) await loadScript(CDN.pdf);
+  if (name === 'pdfjs' && !window.pdfjsLib) {
+    await loadScript(CDN.pdfjs + 'pdf.min.js');
+    const w = await (await fetch(CDN.pdfjs + 'pdf.worker.min.js')).text();
+    pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([w], { type: 'text/javascript' }));
+  }
+}
+const readDataUrl = f => new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(f); });
+async function shrink(dataUrl, maxDim) {
+  return new Promise(res => { const im = new Image(); im.onload = () => { const k = Math.min(1, maxDim / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', .85); res({ b64: u.split(',')[1], mtype: 'image/jpeg', dataUrl: u }); }; im.onerror = () => res(null); im.src = dataUrl; });
+}
+const LEGACY_RE = /(shenouda|avva|\bcs[\s_-]?[a-z]|coptic|copt|athanasius|kamal)/i;
+async function pdfIngest(file) {
+  await need('pdfjs');
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, images = [], runs = [];
+  for (let i = 1; i <= Math.min(pdf.numPages, 6); i++) {
+    const pg = await pdf.getPage(i), vp0 = pg.getViewport({ scale: 1 }), scale = Math.min(2.2, 1800 / Math.max(vp0.width, vp0.height)), vp = pg.getViewport({ scale });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    const u = c.toDataURL('image/jpeg', .85); images.push({ b64: u.split(',')[1], mtype: 'image/jpeg', dataUrl: u });
+    try { // كلمات بخط قبطي قديم (البابا شنودة) من طبقة النص
+      const tc = await pg.getTextContent(); await pg.getOperatorList();
+      let cur = '';
+      tc.items.forEach(it => { let fn = ''; try { const f = pg.commonObjs.get(it.fontName); fn = (f && (f.name || f.fallbackName)) || ''; } catch (e) { } if (LEGACY_RE.test(fn)) { const t = it.str.trim(); if (t && !/^[.\d\s\-)(]+$/.test(t)) runs.push(t); } });
+    } catch (e) { }
+  }
+  return { images, runs: [...new Set(runs)] };
+}
+async function docxIngest(file) {
+  await need('zip');
+  const z = await JSZip.loadAsync(await file.arrayBuffer()); const xml = await z.file('word/document.xml').async('string');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml'), W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const out = [];
+  doc.getElementsByTagNameNS(W, 'p').forEach ? null : null;
+  const ps = doc.getElementsByTagNameNS(W, 'p');
+  for (const p of ps) {
+    let line = '', cop = '';
+    const flush = () => { if (cop) { line += '{{' + cop + '}}'; cop = ''; } };
+    for (const r of p.getElementsByTagNameNS(W, 'r')) {
+      const f = r.getElementsByTagNameNS(W, 'rFonts')[0]; const fn = f ? [f.getAttributeNS(W, 'ascii'), f.getAttributeNS(W, 'hAnsi'), f.getAttributeNS(W, 'cs')].join(' ') : '';
+      let t = ''; for (const c of r.childNodes) { if (c.localName === 't') t += c.textContent; else if (c.localName === 'tab') t += '    '; else if (c.localName === 'br') t += ''; }
+      if (!t) continue;
+      if (LEGACY_RE.test(fn)) cop += t; else { flush(); line += t; }
+    }
+    flush();
+    if (line.trim()) out.push(line);
+  }
+  return out.join('\n');
+}
+async function addFiles(files) {
+  for (const f of Array.from(files || [])) {
+    try {
+      setStatus('⏳ قراءة ' + f.name + '…');
+      if (/^image\//.test(f.type)) { const im = await shrink(await readDataUrl(f), 2000); srcFiles.push({ name: f.name, kind: 'img', images: [im], note: 'صورة' }); }
+      else if (/\.pdf$/i.test(f.name)) { const r = await pdfIngest(f); srcFiles.push({ name: f.name, kind: 'pdf', images: r.images, copRuns: r.runs, note: r.images.length + ' صفحة' + (r.runs.length ? ' · قبطي ' + r.runs.length : '') }); }
+      else if (/\.docx$/i.test(f.name)) { const t = await docxIngest(f); srcFiles.push({ name: f.name, kind: 'docx', text: t, images: [], note: 'Word' }); }
+      else if (/\.doc$/i.test(f.name)) toast('ملف .doc قديم — احفظه .docx أو PDF');
+      else if (/\.txt$/i.test(f.name) || /^text\//.test(f.type)) { srcFiles.push({ name: f.name, kind: 'txt', text: await f.text(), images: [], note: 'نص' }); }
+    } catch (e) { toast('❌ ' + f.name + ': ' + (e.message || e)); }
+  }
+  setStatus(''); renderChips();
+}
+
+/* ───────── الذكاء الاصطناعي ───────── */
+function creds() {
+  if (!HOST) throw new Error('الذكاء الاصطناعي يشتغل من داخل الموقع — افتح المساعد من قائمة «مساعد الامتحانات» في الموقع');
+  const provider = typeof HOST._aiNormProvider === 'function' ? HOST._aiNormProvider(lsg('bsh_sai_provider')) : (lsg('bsh_sai_provider') || 'gemini');
+  const key = lsg('bsh_ai_' + provider + '_key') || '';
+  if (provider !== 'lovable' && !key) throw new Error('أدخل مفتاح الذكاء الاصطناعي في إعدادات الموقع أولاً (نفس مفتاح الغياب/الدرجات)');
+  return { provider, key };
+}
+function parseJson(raw) {
+  const c = String(raw || '').replace(/```json|```/g, '').trim(); const i = c.indexOf('{'), j = c.lastIndexOf('}');
+  if (i < 0 || j < i) throw new Error('رد الذكاء الاصطناعي غير مفهوم — أعد المحاولة');
+  const b = c.slice(i, j + 1);
+  try { return JSON.parse(b); } catch (e) { } try { return JSON.parse(b.replace(/,\s*([}\]])/g, '$1')); } catch (e) { }
+  throw new Error('تعذّر قراءة رد الذكاء الاصطناعي — أعد المحاولة');
+}
+async function ai(prompt, images) {
+  const { provider, key } = creds(); HOST.__llmDeadline = Date.now() + 170000;
+  try {
+    const raw = images && images.length ? await HOST._callVision(provider, key, prompt, images.map(i => ({ b64: i.b64, mtype: i.mtype }))) : await HOST.__advLlm(provider, key, 'أنت مساعد دقيق في تفريغ وتنسيق ورقات الامتحانات. أعد JSON فقط.', [{ role: 'user', text: prompt }]);
+    return parseJson(raw);
+  } finally { HOST.__llmDeadline = 0; }
+}
+const SCHEMA = '{"sections":[{"title":"نص السؤال بدون كلمة «السؤال الأول:»","layout":"list|cols2|trans","items":[{"type":"plain|tf|mcq","text":"نص البند","choices":["اختيار1","اختيار2"]}]}]}';
+const RULES = 'قواعد صارمة:\n' +
+  '- انسخ النصوص حرفياً كما هي بدون تلخيص أو تصحيح أو ترجمة، وحافظ على التشكيل. لا تحل الأسئلة ولا تضف إجابات.\n' +
+  '- title = نص عنوان السؤال بعد «السؤال الأول/الثاني…:» (مثال: اختار الإجابة الصحيحة :) ولا تكتب كلمة «السؤال الأول» نفسها.\n' +
+  '- احذف أرقام البنود (1- أو .1) وحروف الاختيارات (أ ب ج) من النص.\n' +
+  '- type=tf للعبارات التي تنتهي بقوسين فارغين ( ) لوضع علامة ✓/✗؛ احذف القوسين من text.\n' +
+  '- type=mcq للاختيار من متعدد: ضع الاختيارات في choices (بدون الأقواس والفواصل - أو –)، ولا تكرّرها في text. إذا كانت الاختيارات في نهاية الجملة بين أقواس فهي choices.\n' +
+  '- layout=cols2 لقسم «أكمل» الذي بنوده كلمات قبطية قصيرة ناقصة حروف (مثل ....iakwn) وتُعرض في عمودين؛ layout=trans لقسم الترجمة (كلمة ثم خط للإجابة). غير ذلك layout=list.\n' +
+  '- النص القبطي بخط «البابا شنودة» القديم (حروف لاتينية بشكل قبطي): الرموز بين {{ }} في المدخل تعني نصاً قبطياً — أبقها حرفياً بنفس الأقواس. إن رأيت كلمات قبطية في الصورة ولم تكن في قائمة النصوص المرفقة فاكتبها بحروف قبطية Unicode بين {{ }}.\n' +
+  '- تجاهل الترويسة (اسم الكنيسة/المدرسة/اسم الطالب/التاريخ/الرقم السري/عنوان الامتحان/«انتهت الأسئلة»/ترقيم الصفحات) — أريد الأسئلة فقط.\n' +
+  '- لا تُضف أي نص خارج JSON.';
+function applyAI(j) {
+  const secs = (Array.isArray(j.sections) ? j.sections : []).map(s => ({
+    id: uid(), text: String(s.title || s.text || '').trim(), layout: ['list', 'cols2', 'trans'].includes(s.layout) ? s.layout : 'list',
+    items: (Array.isArray(s.items) ? s.items : []).map(it => ({ id: uid(), type: ['plain', 'tf', 'mcq'].includes(it.type) ? it.type : 'plain', text: String(it.text || '').trim(), choices: (Array.isArray(it.choices) ? it.choices : []).map(x => String(x).trim()).filter(Boolean), lines: '' }))
+  })).filter(s => s.items.length || s.text);
+  if (!secs.length) throw new Error('لم أجد أسئلة في الملف');
+  exam.sections = secs; renderEditor(); changed();
+}
+async function runAI(textOverride) {
+  if (busy) return; busy = true; setBusy(true, '✨ جاري استخراج الأسئلة بالذكاء الاصطناعي…');
+  try {
+    const imgs = [], texts = [], cops = [];
+    srcFiles.forEach(f => { if (f.images) imgs.push(...f.images); if (f.text) texts.push(f.text); if (f.copRuns && f.copRuns.length) cops.push(...f.copRuns); });
+    if (textOverride) texts.push(textOverride);
+    if (!imgs.length && !texts.length) throw new Error('ارفع ملفًا أو الصق نصًا أولاً');
+    let prompt = 'حوّل ورقة الامتحان التالية إلى JSON منظّم. أعد JSON فقط بهذا الشكل بالضبط:\n' + SCHEMA + '\n' + RULES;
+    if (texts.length) prompt += '\n\nالنص المستخرج (الرموز {{ }} = نص قبطي بخط البابا شنودة):\n' + texts.join('\n---\n').slice(0, 24000);
+    if (cops.length) prompt += '\n\nكلمات قبطية بالخط القديم مستخرجة من طبقة النص في الـ PDF (استخدمها حرفياً بين {{ }} في مواضعها): ' + [...new Set(cops)].slice(0, 120).join(' | ');
+    const j = await ai(prompt, texts.length && !imgs.length ? null : imgs);
+    applyAI(j); setStatus('✅ تم استخراج ' + exam.sections.length + ' أقسام — راجع الأسئلة وعدّل لو لازم');
+  } catch (e) { setStatus('❌ ' + (e.message || e)); toast('❌ ' + (e.message || e), 6000); }
+  finally { busy = false; setBusy(false); }
+}
+$('btnAI').onclick = () => runAI();
+$('btnParseAI').onclick = () => { const t = $('pasteTxt').value.trim(); if (!t) { toast('الصق النص أولاً'); return; } runAI(t); };
+
+/* ───────── محلّل النص العادي (بدون ذكاء اصطناعي) ───────── */
+function parsePlain(txt) {
+  const lines = String(txt || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const secs = []; let cur = null;
+  const newSec = t => { cur = { id: uid(), text: t, layout: 'list', items: [] }; secs.push(cur); };
+  const secRe = /^(?:ال)?سؤال\s*(?:ال[ء-ي]+|\d+)?\s*[:：\-–]\s*(.*)$/;
+  lines.forEach(l => {
+    const m = /^السؤال\s+\S+?\s*[:：]\s*(.*)$/.exec(l) || /^السؤال\s+[^\s:]+\s+(.*)$/.exec(l);
+    if (/^السؤال/.test(l) && m) { newSec(m[1].trim()); return; }
+    const it = /^[‏‎]*\(?\d+\s*[-.)––]\s*(.*)$/.exec(l) || /^[‏‎]*[-.]\s*\d+\s*(.*)$/.exec(l);
+    if (!cur) newSec('');
+    if (it) {
+      let t = it[1].trim(), type = 'plain', choices = [];
+      if (/\(\s*\)\s*$/.test(t)) { type = 'tf'; t = t.replace(/\(\s*\)\s*$/, '').trim(); }
+      const mm = /\(([^()]+(?:\s[–\-]\s[^()]+)+)\)\s*$/.exec(t);
+      if (mm) { choices = mm[1].split(/\s[–\-]\s/).map(x => x.trim()).filter(Boolean); if (choices.length > 1) { type = 'mcq'; t = t.slice(0, mm.index).trim(); } else choices = []; }
+      cur.items.push({ id: uid(), type, text: t, choices, lines: '' });
+    } else {
+      const last = cur.items[cur.items.length - 1];
+      const ch = /^\(([^()]+)\)$/.exec(l);
+      if (last && ch && /\s[–\-]\s/.test(ch[1])) { last.type = 'mcq'; last.choices = ch[1].split(/\s[–\-]\s/).map(x => x.trim()).filter(Boolean); }
+      else if (last && /^\(\s*\)$/.test(l)) last.type = 'tf';
+      else if (last) { last.text += ' ' + l; if (/\(\s*\)\s*$/.test(last.text)) { last.type = 'tf'; last.text = last.text.replace(/\(\s*\)\s*$/, '').trim(); } } else cur.text += (cur.text ? ' ' : '') + l;
+    }
+  });
+  secs.forEach(sc => { const m = sc.text.match(/\(\s*\)/g); if (m && m.length === 2 && /علامة/.test(sc.text)) { let k = 0; sc.text = sc.text.replace(/\(\s*\)/g, () => (k++ ? '( ✗ )' : '( ✓ )')); } });
+  if (secs.length > 1 && !secs[0].items.length) secs.shift();
+  return secs.filter(s => s.items.length || s.text);
+}
+$('btnParse').onclick = () => { const s = parsePlain($('pasteTxt').value); if (!s.length) { toast('مش لاقي أسئلة في النص'); return; } exam.sections = s; renderEditor(); changed(); setStatus('✅ تم تحويل ' + s.length + ' أقسام'); $('pasteBox').style.display = 'none'; };
+
+/* ───────── حفظ الملفات (نفس فولدر الموقع) ───────── */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('bsh_savedir', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function dirGet() { try { const d = await idb(); return await new Promise(res => { const q = d.transaction('h').objectStore('h').get('root'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function dirSet(h) { try { const d = await idb(); d.transaction('h', 'readwrite').objectStore('h').put(h, 'root'); } catch (e) { } }
+let root = null;
+async function perm(ask) { if (!root) return false; if (typeof root.queryPermission !== 'function') return true; try { if ((await root.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return !!ask && (await root.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { return false; } }
+async function dirState() { const el = $('dirState'); if (!window.showDirectoryPicker) { el.textContent = 'متصفحك لا يدعم الحفظ في فولدر'; $('btnDir').disabled = true; return; } el.textContent = !root ? 'لم يُحدَّد فولدر — سيُنزَّل الملف في التحميلات' : (await perm(false)) ? '✅ الحفظ في: ' + root.name : '⚠️ يحتاج إذن (يُطلب عند التصدير)'; }
+$('btnDir').onclick = async () => { try { root = await showDirectoryPicker({ mode: 'readwrite', id: 'bsh-root' }); await dirSet(root); await root.getDirectoryHandle('09-الامتحانات', { create: true }); dirState(); } catch (e) { if (e && e.name !== 'AbortError') toast('⚠️ ' + (e.message || e)); } };
+async function saveFile(name, blob) {
+  name = name.replace(/[\/:*?"<>|]/g, '_');
+  if ($('fSave').checked && root && await perm(false)) {
+    try {
+      const dir = await root.getDirectoryHandle('09-الامتحانات', { create: true });
+      let fn = name, i = 1; const m = /^(.*?)(\.[^.]+)?$/.exec(name);
+      for (; ;) { try { await dir.getFileHandle(fn); i++; fn = m[1] + ' (' + i + ')' + (m[2] || ''); } catch (e) { break; } }
+      const w = await (await dir.getFileHandle(fn, { create: true })).createWritable(); await w.write(blob); await w.close();
+      toast('✅ تم الحفظ في: ' + root.name + ' / 09-الامتحانات / ' + fn, 6000); return;
+    } catch (e) { console.warn(e); toast('⚠️ تعذّر الحفظ في الفولدر — نُزّل في التحميلات'); }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const fileBase = () => 'امتحان_' + (exam.subject || '') + '_' + (exam.stage || '').replace(/\s+/g, '_') + '_' + (exam.year || '');
+
+/* ───────── تصدير PDF ───────── */
+async function exportPdf() {
+  if (busy) return; if (!exam.sections.length) { toast('أضف أسئلة أولاً'); return; }
+  busy = true; setBusy(true, 'جاري تجهيز الـ PDF…');
+  try {
+    if ($('fSave').checked && root) await perm(true);
+    await need('h2c'); await need('pdf'); await renderPreview(); try { await document.fonts.ready; } catch (e) { }
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
+    const stage = document.createElement('div'); stage.style.cssText = 'position:fixed;left:-99999px;top:0'; document.body.appendChild(stage);
+    const n = pagesCache.length;
+    for (let i = 0; i < n; i++) {
+      $('busyTxt').textContent = 'جاري رسم الصفحة ' + (i + 1) + ' / ' + n + '…';
+      const el = pageEl(i, pagesCache[i], i === n - 1); stage.appendChild(el); tfFix(el);
+      await new Promise(r => setTimeout(r, 60));
+      const cv = await html2canvas(el, { scale: 2.2, backgroundColor: '#fff', useCORS: true, logging: false });
+      if (i) doc.addPage('a4', 'portrait');
+      doc.addImage(cv.toDataURL('image/jpeg', .93), 'JPEG', 0, 0, 595.28, 841.89, undefined, 'FAST');
+      stage.removeChild(el); cv.width = 0; cv.height = 0;
+    }
+    stage.remove();
+    await saveFile(fileBase() + '.pdf', doc.output('blob'));
+  } catch (e) { console.error(e); toast('❌ فشل التصدير: ' + (e.message || e), 6000); }
+  finally { busy = false; setBusy(false); }
+}
+$('btnPdf').onclick = exportPdf;
+$('btnPrint').onclick = async () => { if (!exam.sections.length) { toast('أضف أسئلة أولاً'); return; } await renderPreview(); document.querySelectorAll('.pgbox').forEach(b => { b.dataset.w = b.style.width; b.dataset.h = b.style.height; }); window.print(); };
+
+/* ───────── تصدير Word (DOCX حقيقي) ───────── */
+const DOCX = window.__docxHook = {};
+$('btnDocx').onclick = async () => {
+  if (busy) return; if (!exam.sections.length) { toast('أضف أسئلة أولاً'); return; }
+  busy = true; setBusy(true, 'جاري تجهيز ملف Word…');
+  try { if ($('fSave').checked && root) await perm(true); await need('zip'); const blob = await buildDocx(); await saveFile(fileBase() + '.docx', blob); }
+  catch (e) { console.error(e); toast('❌ فشل التصدير: ' + (e.message || e), 6000); }
+  finally { busy = false; setBusy(false); }
+};
+/* ───────── مولّد DOCX ───────── */
+const EMU = 12700, TW = 20;
+const X = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function fetchBuf(u) { const r = await fetch(u); if (!r.ok) throw new Error('تعذّر تحميل ' + u); return new Uint8Array(await r.arrayBuffer()); }
+async function yearPng(txt) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 120; const x = c.getContext('2d');
+  x.translate(32, 60); x.rotate(-Math.PI / 2); x.fillStyle = '#000'; x.font = '44px "Times New Roman", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 0, 0);
+  const b = await new Promise(r => c.toBlob(r, 'image/png')); return new Uint8Array(await b.arrayBuffer());
+}
+async function buildDocx() {
+  const v = V[exam.variant], FONT = v.cls === 'cop' ? 'Arial' : 'Calibri', COP = 'CS Avva Shenouda';
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  let did = 10;
+  const pict = (rid, wpt, hpt, name) => '<wp:extent cx="' + Math.round(wpt * EMU) + '" cy="' + Math.round(hpt * EMU) + '"/>';
+  const gfx = (rid, wpt, hpt, name) => '<wp:docPr id="' + (++did) + '" name="' + name + '"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="' + name + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + Math.round(wpt * EMU) + '" cy="' + Math.round(hpt * EMU) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>';
+  const inline = (rid, wpt, hpt, name) => '<w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' + pict(rid, wpt, hpt, name) + gfx(rid, wpt, hpt, name) + '</wp:inline></w:drawing></w:r>';
+  const anchor = (rid, xpt, ypt, wpt, hpt, name) => '<w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="' + (251650000 + did) + '" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>' + Math.round(xpt * EMU) + '</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>' + Math.round(ypt * EMU) + '</wp:posOffset></wp:positionV>' + pict(rid, wpt, hpt, name) + '<wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>' + gfx(rid, wpt, hpt, name) + '</wp:anchor></w:drawing></w:r>';
+  const rpr = o => '<w:rPr>' + (o.cop ? '<w:rFonts w:ascii="' + COP + '" w:hAnsi="' + COP + '" w:cs="' + COP + '" w:eastAsia="' + COP + '"/>' : '<w:rFonts w:ascii="' + (o.font || FONT) + '" w:hAnsi="' + (o.font || FONT) + '" w:cs="' + (o.font || FONT) + '"/>') + (o.b ? '<w:b/><w:bCs/>' : '') + '<w:sz w:val="' + (o.sz || 36) + '"/><w:szCs w:val="' + (o.sz || 36) + '"/>' + (o.u ? '<w:u w:val="single"/>' : '') + (o.shd ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : '') + (o.cop || o.ltr ? '' : '<w:rtl/>') + '</w:rPr>';
+  const run = (t, o) => t ? '<w:r>' + rpr(Object.assign({}, o || {}, { ltr: (o && o.ltr) || /^[\s.\-–()]*[0-9][0-9\s.\-–()]*$/.test(t) && !/\s$/.test(t) && !/^\s/.test(t) })) + '<w:t xml:space="preserve">' + X(t) + '</w:t></w:r>' : '';
+  function runs(text, o, allCop) {
+    o = o || {}; let out = '';
+    const s = String(text == null ? '' : text);
+    if (allCop) return run(s.replace(/\{\{|\}\}/g, ''), Object.assign({}, o, { cop: true }));
+    s.split(/(\{\{[\s\S]*?\}\})/).forEach(part => {
+      if (!part) return;
+      if (/^\{\{[\s\S]*\}\}$/.test(part)) { out += run(part.slice(2, -2), Object.assign({}, o, { cop: true })); return; }
+      part.split(/([✓✔✗✘✕✖])/).forEach(p2 => {
+        if (!p2) return;
+        if (/[✓✔]/.test(p2)) out += inline('rIdTick', 17, 14.4, 'tick');
+        else if (/[✗✘✕✖]/.test(p2)) out += inline('rIdCross', 15, 15, 'cross');
+        else out += p2.split(/([0-9]+)/).map(x => x ? run(x, /^[0-9]+$/.test(x) ? Object.assign({}, o, { ltr: true }) : o) : '').join('');
+      });
+    });
+    return out;
+  }
+  const para = (inner, p) => { p = p || {}; return '<w:p><w:pPr>' + (p.keepNext ? '<w:keepNext/>' : '') + (p.bdr ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="444444"/></w:pBdr>' : '') + (p.tabs || '') + (p.ltr ? '' : '<w:bidi/>') + '<w:spacing w:before="' + (p.before || 0) + '" w:after="' + (p.after == null ? 220 : p.after) + '" w:line="' + (p.line || 500) + '" w:lineRule="' + (p.rule || 'atLeast') + '"/>' + (p.ind || '') + (p.jc ? '<w:jc w:val="' + p.jc + '"/>' : '') + '</w:pPr>' + inner + '</w:p>'; };
+  const AR = /[؀-ۿ]/, plain = s => String(s || '').replace(/\{\{|\}\}/g, '');
+  const nbsp = ' ';
+  let body = '';
+  exam.sections.forEach((sec, si) => {
+    body += para(runs('السؤال ' + (ORD[si] || (si + 1)) + (sec.text ? ': ' + sec.text : ':'), { u: true }), { keepNext: true, before: si ? 160 : 0 });
+    const items = sec.items || [];
+    if (sec.layout === 'cols2') {
+      const half = Math.ceil(items.length / 2), colW = 5050;
+      let rows = '';
+      for (let r = 0; r < half; r++) {
+        let cells = '';
+        [r, r + half].forEach(idx => { const it = items[idx]; cells += '<w:tc><w:tcPr><w:tcW w:w="' + colW + '" w:type="dxa"/></w:tcPr>' + para(it ? runs((idx + 1) + '. ' + plain(it.text), { ltr: true }, true) : '', { ltr: true, line: 600, after: 120 }) + '</w:tc>'; });
+        rows += '<w:tr>' + cells + '</w:tr>';
+      }
+      body += '<w:tbl><w:tblPr><w:tblW w:w="' + colW * 2 + '" w:type="dxa"/><w:tblInd w:w="-380" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid><w:gridCol w:w="' + colW + '"/><w:gridCol w:w="' + colW + '"/></w:tblGrid>' + rows + '</w:tbl>' + para('', { after: 60, line: 240 });
+      return;
+    }
+    items.forEach((it, i) => {
+      const t = it.text || '', n = (i + 1) + (v.mcq === 'line' ? '-' : '.');
+      if (sec.layout === 'trans') {
+        const ltr = !AR.test(plain(t)), allCop = ltr && !/\{\{/.test(t);
+        const tabs = ltr ? '<w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="9740"/></w:tabs>' : '<w:tabs><w:tab w:val="left" w:leader="underscore" w:pos="9740"/></w:tabs>';
+        body += para(runs(n, ltr ? { ltr: true } : {}) + run(' ', ltr ? { ltr: true } : {}) + runs(t, ltr ? { ltr: true } : {}, allCop) + '<w:r><w:tab/></w:r>', { ltr, tabs, line: 560, after: 160 });
+        return;
+      }
+      let inner = runs(n, {}) + run(' ', {}) + runs(t, {});
+      if (it.type === 'tf') inner += run(' ( ' + nbsp.repeat(8) + ')', {});
+      const hasCh = it.type === 'mcq' && (it.choices || []).length;
+      if (hasCh && v.mcq === 'inline') inner += run(' ( ', {}) + it.choices.map(c => runs(c, {})).join(run(' - ', {})) + run(' )', {});
+      if (hasCh && v.mcq !== 'inline') { body += para(inner, { keepNext: true }); body += para(run('(', {}) + it.choices.map(c => runs(c, {})).join(run(' – ', {})) + run(')', {}), { jc: 'center' }); }
+      else body += para(inner, {});
+      for (let k = 0; k < Math.min(12, +it.lines || 0); k++) body += para('', { bdr: true, line: 540, rule: 'exact', after: 0 });
+    });
+  });
+  if (!v.endAbs) body += para(inline('rIdEnd', 169, 26, 'end'), { jc: 'center', before: 120 });
+  else body += para(inline('rIdEnd', 169, 26, 'end'), { jc: 'center', before: 120 });
+  const sect = '<w:sectPr><w:headerReference w:type="default" r:id="rIdH2"/><w:headerReference w:type="first" r:id="rIdH1"/><w:footerReference w:type="default" r:id="rIdF1"/><w:footerReference w:type="first" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="567" w:right="1066" w:bottom="' + Math.round((841.92 - v.bottom) * TW) + '" w:left="1100" w:header="0" w:footer="' + Math.round(37 * TW) + '" w:gutter="0"/><w:cols w:space="708"/><w:titlePg/><w:bidi/><w:docGrid w:linePitch="360"/></w:sectPr>';
+  const document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + body + sect + '</w:body></w:document>';
+
+  const titlePara = (txt, tc, after) => { const ym = /^(.*\S)\s+(20\d\d)$/.exec(txt), to = { font: 'Times New Roman', b: true, sz: tc.size * 2, shd: true }; return para(ym ? run(ym[1], to) + run(' ', to) + run(ym[2], to) : run(txt, to), { line: 380, rule: 'exact', after: Math.round(after * TW), ind: '<w:ind w:start="' + Math.round((tc.right - 53.3) * TW) + '"/>' }); };
+  const spacer = (h, inner) => para(inner || '', { line: Math.round(h * TW), rule: 'exact', after: 0 });
+  let h1 = spacer(v.first.top, anchor('rIdFrame', 0, 0, 595.32, 841.92, 'frame') + anchor('rIdHdr', 0, 0, 595.32, 271.7, 'header'));
+  h1 += titlePara(titleFor(true), v.first, Math.max(0, v.firstTop - v.first.top - 19));
+  let h2;
+  if (v.later) { h2 = spacer(v.later.top, anchor('rIdFrame', 0, 0, 595.32, 841.92, 'frame') + (v.secret ? anchor('rIdSecret', 4, 29, 595, 52, 'secret') : '')); h2 += titlePara(titleFor(false), v.later, Math.max(0, v.laterTop - v.later.top - 19)); }
+  else h2 = spacer(v.laterTop, anchor('rIdFrame', 0, 0, 595.32, 841.92, 'frame'));
+  const H = inner => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ' + NS + '>' + inner + '</w:hdr>';
+  const pn = { sz: 28, font: 'Calibri', ltr: true };
+  const fld = (t) => '<w:r>' + rpr(pn) + t + '</w:r>';
+  let ftInner = v.pnum ? para(run('(', pn) + fld('<w:fldChar w:fldCharType="begin"/>') + fld('<w:instrText xml:space="preserve"> PAGE </w:instrText>') + fld('<w:fldChar w:fldCharType="separate"/>') + fld('<w:t>1</w:t>') + fld('<w:fldChar w:fldCharType="end"/>') + run(')', pn), { jc: 'center', after: 0, line: 300, ltr: true }) : para('', { after: 0, line: 240 });
+  if (v.year && exam.year) ftInner = ftInner.replace(/<\/w:p>$/, anchor('rIdYear', 543.5, 777, 16, 30, 'year') + '</w:p>');
+  const F = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '>' + ftInner + '</w:ftr>';
+  const rel = (id, t, target) => '<Relationship Id="' + id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + t + '" Target="' + target + '"/>';
+  const RELS = c => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + c + '</Relationships>';
+  const z = new JSZip(); const zf = z.file.bind(z); z.file = (n, d, o) => zf(n, d, Object.assign({ createFolders: false }, o || {}));
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
+  z.file('_rels/.rels', RELS(rel('rId1', 'officeDocument', 'word/document.xml')));
+  z.file('word/document.xml', document);
+  z.file('word/header1.xml', H(h1)); z.file('word/header2.xml', H(h2)); z.file('word/footer1.xml', F);
+  z.file('word/settings.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>');
+  z.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="' + FONT + '" w:hAnsi="' + FONT + '" w:cs="' + FONT + '" w:eastAsia="' + FONT + '"/><w:sz w:val="36"/><w:szCs w:val="36"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-EG"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>');
+  const imgs = { frame: 'exam-assets/frame.png', header: 'exam-assets/header.png', secret: 'exam-assets/secret.png', end: 'exam-assets/end.png', tick: 'exam-assets/tick.png', cross: 'exam-assets/cross.png' };
+  for (const k in imgs) z.file('word/media/' + k + '.png', await fetchBuf(imgs[k]));
+  z.file('word/_rels/document.xml.rels', RELS(rel('rIdS', 'styles', 'styles.xml') + rel('rIdSet', 'settings', 'settings.xml') + rel('rIdH1', 'header', 'header1.xml') + rel('rIdH2', 'header', 'header2.xml') + rel('rIdF1', 'footer', 'footer1.xml') + rel('rIdTick', 'image', 'media/tick.png') + rel('rIdCross', 'image', 'media/cross.png') + rel('rIdEnd', 'image', 'media/end.png')));
+  const hrel = rel('rIdFrame', 'image', 'media/frame.png') + rel('rIdHdr', 'image', 'media/header.png') + rel('rIdSecret', 'image', 'media/secret.png');
+  z.file('word/_rels/header1.xml.rels', RELS(hrel)); z.file('word/_rels/header2.xml.rels', RELS(hrel));
+  if (v.year && exam.year) { z.file('word/media/year.png', await yearPng(String(exam.year))); z.file('word/_rels/footer1.xml.rels', RELS(rel('rIdYear', 'image', 'media/year.png'))); }
+  return await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+}
+DOCX.build = buildDocx;
+
+
+/* ───────── تشغيل ───────── */
+$('zIn').onclick = () => { fit = false; zoom = Math.min(2, (zoom || 1) + .1); applyZoom(); };
+$('zOut').onclick = () => { fit = false; zoom = Math.max(.3, (zoom || 1) - .1); applyZoom(); };
+$('zFit').onclick = () => { fit = true; applyZoom(); };
+window.addEventListener('resize', () => { if (fit) applyZoom(); });
+window.__exam = { get: () => exam, set: v => { exam = Object.assign(blank(), v); initForm(); renderEditor(); changed(); }, render: renderPreview, pages: () => pagesCache, parsePlain, src: () => srcFiles };
+initForm(); renderEditor(); renderChips(); dirGet().then(h => { root = h; dirState(); });
+renderPreview();
+})();
+</script>
+</body>
+</html>
