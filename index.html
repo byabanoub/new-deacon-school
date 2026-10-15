@@ -6788,22 +6788,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         <div class="fg" style="min-width:155px"><label>المرحلة <span id="abs-student-count"
                                     class="badge b-info" style="margin-right:6px;font-size:11px"></span></label><select
                                 class="stage-nav" id="abs-stage-sel" onchange="absStageChanged()"></select></div>
-                        <div class="fg"><label>الشهر</label>
-                            <select id="abs-month-sel" onchange="renderAbsence()">
-                                <option value="9">سبتمبر</option>
-                                <option value="10">أكتوبر</option>
-                                <option value="11">نوفمبر</option>
-                                <option value="12">ديسمبر</option>
-                                <option value="1">يناير</option>
-                                <option value="2">فبراير</option>
-                                <option value="3">مارس</option>
-                                <option value="4">أبريل</option>
-                                <option value="5">مايو</option>
-                                <option value="6">يونيو</option>
-                                <option value="7">يوليو</option>
-                                <option value="8">أغسطس</option>
-                            </select>
-                        </div>
+                        <div id="abs-picker" class="abp-host"></div>
                         <div class="fg" style="min-width:140px"><label>المادة</label>
                             <select id="abs-subj-sel" onchange="renderAbsence()"></select>
                         </div>
@@ -6890,7 +6875,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <!-- المحددات المشتركة -->
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
                                 <div class="fg" style="margin-bottom:0">
-                                    <label style="font-size:11px">الترم (رصد / شهادات / أوائل)</label>
+                                    <label style="font-size:11px">الترم (رصد / شهادات / أوائل / غياب)</label>
                                     <select id="bulk-term" style="padding:8px 12px;border:2px solid var(--border);border-radius:9px;font-family:'Cairo',sans-serif;font-size:13px;background:var(--bg);width:100%">
                                         <option value="1">الترم الأول</option>
                                         <option value="2">الترم الثاني</option>
@@ -6898,21 +6883,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                     </select>
                                 </div>
                                 <div class="fg" style="margin-bottom:0">
-                                    <label style="font-size:11px">الشهر (كشف الغياب)</label>
-                                    <select id="bulk-month" style="padding:8px 12px;border:2px solid var(--border);border-radius:9px;font-family:'Cairo',sans-serif;font-size:13px;background:var(--bg);width:100%">
-                                        <option value="9">سبتمبر</option>
-                                        <option value="10">أكتوبر</option>
-                                        <option value="11">نوفمبر</option>
-                                        <option value="12">ديسمبر</option>
-                                        <option value="1">يناير</option>
-                                        <option value="2">فبراير</option>
-                                        <option value="3">مارس</option>
-                                        <option value="4">أبريل</option>
-                                        <option value="5">مايو</option>
-                                        <option value="6">يونيو</option>
-                                    <option value="7">يوليو</option>
-<option value="8">أغسطس</option>
-</select>
+                                    <label style="font-size:11px">كشف الغياب</label>
+                                    <div style="font-size:11.5px;color:var(--muted);padding:9px 4px;line-height:1.6">يُصدَّر لكل أشهر الترم المحدد (كشف لكل مادة)</div>
                                 </div>
                             </div>
 
@@ -7028,23 +7000,11 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         </div>
 
                         <div class="card">
-                            <div class="card-title">📅 كشف رصد الغياب</div>
+                            <div class="card-title">📅 كشف رصد الغياب (بالترم)</div>
                             <div class="fg" style="margin-bottom:8px"><label>المرحلة</label><select class="stage-nav"
                                     id="print-stage-abs"></select></div>
-                            <div class="fg" style="margin-bottom:12px"><label>الشهر</label><select id="print-month-abs">
-                                    <option value="9">سبتمبر</option>
-                                    <option value="10">أكتوبر</option>
-                                    <option value="11">نوفمبر</option>
-                                    <option value="12">ديسمبر</option>
-                                    <option value="1">يناير</option>
-                                    <option value="2">فبراير</option>
-                                    <option value="3">مارس</option>
-                                    <option value="4">أبريل</option>
-                                    <option value="5">مايو</option>
-                                    <option value="6">يونيو</option>
-                                <option value="7">يوليو</option>
-<option value="8">أغسطس</option>
-</select></div>
+                            <div id="print-abs-picker" style="margin-bottom:10px"></div>
+                            <div class="fg" style="margin-bottom:12px"><label>شكل الكشف</label><select id="print-abs-mode"><option value="subjects">📚 كشف لكل مادة (صفحة/صفحات لكل مادة)</option><option value="general">📋 كشف حضور عام واحد</option><option value="summary">📊 ملخص الترم (كل المواد في جدول)</option></select></div>
                             <button class="btn btn-primary allow-ro" style="width:100%" onclick="printAbsence()">📄
                                 تصدير PDF</button>
                         </div>
@@ -7053,21 +7013,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <div class="card-title" style="color:var(--green)">📅 كشف رصد الغياب (OCR Ready)</div>
                             <div class="fg" style="margin-bottom:8px"><label>المرحلة</label><select class="stage-nav"
                                     id="print-stage-abs-blank"></select></div>
-                            <div class="fg" style="margin-bottom:8px"><label>الشهر</label><select
-                                    id="print-month-abs-blank">
-                                    <option value="9">سبتمبر</option>
-                                    <option value="10">أكتوبر</option>
-                                    <option value="11">نوفمبر</option>
-                                    <option value="12">ديسمبر</option>
-                                    <option value="1">يناير</option>
-                                    <option value="2">فبراير</option>
-                                    <option value="3">مارس</option>
-                                    <option value="4">أبريل</option>
-                                    <option value="5">مايو</option>
-                                    <option value="6">يونيو</option>
-                                <option value="7">يوليو</option>
-<option value="8">أغسطس</option>
-</select></div>
+                            <div id="print-absb-picker" style="margin-bottom:10px"></div>
+                            <div class="fg" style="margin-bottom:8px"><label>شكل الكشف</label><select id="print-absb-mode"><option value="subjects">📚 كشف لكل مادة</option><option value="general">📋 كشف حضور عام واحد</option></select></div>
                             <div class="fg" style="margin-bottom:12px">
                                 <label>مصدر الأسماء</label>
                                 <select id="print-blank-abs-names-mode"
@@ -8584,7 +8531,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                                     <div style="font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:12px">
                                         عند التفعيل، يحسب البرنامج درجة «الحضور» لكل مادة تلقائيًا من سجل الغياب ودرجة الحضور القصوى للمادة:
                                         <b>درجة الحضور = الدرجة القصوى × (الحصص الحاضرة ÷ إجمالي الحصص)</b>،
-                                        وتُملأ خانة الحضور في كشف الرصد تلقائيًا (للقراءة فقط). حدّد شهور كل ترم بالأرقام (1=يناير … 12=ديسمبر) مفصولة بفواصل.
+                                        وتُملأ خانة الحضور في كشف الرصد تلقائيًا (للقراءة فقط). اختر أشهر كل ترم بالضغط على اسم الشهر (الشهر يتبع ترمًا واحدًا فقط) — كشوف الغياب والحضور تُعرَض وتُطبع لكل ترم على حدة.
                                     </div>
                                     <div class="fgrid">
                                         <div class="fg">
@@ -10144,26 +10091,14 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             </div>
 
             <div style="background:#f0fff4;border:1px solid #b8e6cc;border-radius:10px;padding:12px 14px;font-size:12px;color:#1a5c2a;margin:14px 0;line-height:1.9">
-                📷 <b>استخراج الغياب من صور الكشوف:</b> اطبع «كشف رصد الغياب (OCR)» الفارغ، علّم الحصص الغائبة بعلامة (✗) داخل المربعات، صوّر كل الصفحات وارفعها هنا — وسيقرأ الذكاء الاصطناعي الغياب تلقائيًا (الأسماء مطبوعة والعلامات فقط بخط اليد ⟵ دقة عالية). راجِع النتيجة ثم اضغط استيراد.
+                📷 <b>استخراج الغياب من صور الكشوف:</b> اطبع «كشف رصد الغياب (OCR)» الفارغ للترم (كشف لكل مادة أو كشف حضور عام)، علّم الحصص الغائبة بعلامة (✗) داخل المربعات، صوّر كل الصفحات وارفعها هنا — وسيقرأ الذكاء الاصطناعي الغياب تلقائيًا (الأسماء مطبوعة والعلامات فقط بخط اليد ⟵ دقة عالية). راجِع النتيجة ثم اضغط استيراد.
             </div>
 
             <!-- Stage / Month selectors -->
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
                 <div class="fg" style="min-width:160px"><label>المرحلة</label><select id="abs-import-stage"></select></div>
-                <div class="fg" style="min-width:130px"><label>الشهر</label><select id="abs-import-month">
-                        <option value="9">سبتمبر</option>
-                        <option value="10">أكتوبر</option>
-                        <option value="11">نوفمبر</option>
-                        <option value="12">ديسمبر</option>
-                        <option value="1">يناير</option>
-                        <option value="2">فبراير</option>
-                        <option value="3">مارس</option>
-                        <option value="4">أبريل</option>
-                        <option value="5">مايو</option>
-                        <option value="6">يونيو</option>
-                        <option value="7">يوليو</option>
-                        <option value="8">أغسطس</option>
-                    </select></div>
+                <div id="abs-import-picker"></div>
+                <div class="fg" style="min-width:160px"><label>المادة</label><select id="abs-import-subj"></select></div>
             </div>
 
             <!-- AI provider + key -->
@@ -17553,7 +17488,7 @@ tfoot{display:table-footer-group}
             if (type === 'certs-compact') { const st = (document.getElementById('cert-stage-sel') || { value: STAGES[0] }).value, tr = (document.getElementById('cert-term-sel') || { value: '1' }).value; printCertsCompactNative(st, tr); return; }
             if (type === 'annual') { const st = (document.getElementById('annual-stage-sel') || { value: STAGES[0] }).value; const _h = buildAnnualHTML(st); if (!_h) { showToast('⚠️ لا يوجد طلاب ناجحون'); return; } printCertsNativeRaw(_h, `النتيجة السنوية - ${st}`); return; }
             if (type === 'total') { const st = (document.getElementById('total-stage-sel') || { value: STAGES[0] }).value; setPrint(buildTotalHTML(st), `المجموع_الكلي_${st}`, 'landscape'); return; }
-            if (type === 'absence') { const st = (document.getElementById('abs-stage-sel') || { value: STAGES[0] }).value, mo = +((document.getElementById('abs-month-sel') || { value: 9 }).value); const months = ['', 'يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']; setPrint(buildAbsenceHTML(st, mo), `غياب_${st}_${months[mo] || mo}`); return; }
+            if (type === 'absence') { AB.printEntry(); return; }
             if (type === 'top') { const st = (document.getElementById('top-stage-sel') || { value: '' }).value; const tr = (document.getElementById('top-term-sel') || { value: 'all' }).value; setPrint(buildTopHTML(st, tr), st ? `الأوائل_${st}` : 'الأوائل_كل_المراحل'); return; }
         }
 
@@ -19921,7 +19856,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                 }
 
                 var term  = (document.getElementById('bulk-term') || {value:'1'}).value;
-                var month = +((document.getElementById('bulk-month') || {value:9}).value);
+                var month = 0;
                 var termLabels = { '1': 'الترم_الأول', '2': 'الترم_الثاني', '3': 'الترم_الثالث' };
                 var months = ['','يناير','فبراير','مارس','إبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
@@ -19953,7 +19888,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                     + '<div style="color:#e8c04a;font-size:15px;font-weight:700;margin-bottom:12px">📦 التصدير الشامل يشمل:</div>'
                     + typesSelected.map(function(t){ return '<div style="color:#fff;font-size:13px;margin-bottom:6px">' + t + '</div>'; }).join('')
                     + ((doExams||doCerts) ? '<div style="color:rgba(255,255,255,.5);font-size:11px;margin-top:8px">الترم: ' + termDisplay + '</div>' : '')
-                    + (doAbsence ? '<div style="color:rgba(255,255,255,.5);font-size:11px">الشهر: ' + months[month] + '</div>' : '')
+                    + (doAbsence ? '<div style="color:rgba(255,255,255,.5);font-size:11px">أشهر الغياب: ' + AB.monthsLabel(AB.termMonths(term)) + '</div>' : '')
                     + '</div></div>'
                 });
 
@@ -19964,7 +19899,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                     if (doCerts)    { var h = buildCertsHTML(st, term); if (h) chunks.push({ orientation: 'portrait', html: h }); }
                     if (doAnnual)   { var h = buildAnnualHTML(st); if (h) chunks.push({ orientation: 'portrait', html: h }); }
                     if (doTotal)    { var h = buildTotalHTML(st); if (h) chunks.push({ orientation: 'landscape', html: h }); }
-                    if (doAbsence)  { var h = buildAbsenceHTML(st, month); if (h) chunks.push({ orientation: 'landscape', html: h }); }
+                    if (doAbsence)  { var h = buildAbsenceHTML(st, AB.termMonths(term), 'subjects'); if (h) chunks.push({ orientation: 'landscape', html: h }); }
                 });
                 if (doTop) { var h = buildTopHTML('', term); if (h) chunks.push({ orientation: 'portrait', html: h }); }
 
@@ -25372,19 +25307,8 @@ ${_fcFrame()}
             const tots = terms.map(t => calcTotal(s.id, String(t), s.stage));
             const grandRaw = tots.reduce((a, b) => a + b, 0), gMax = getAnnualMax(s.stage), grand = applyMercyGrade(grandRaw, gMax), pct = gMax > 0 ? grand / gMax * 100 : 0;
             html += `<tr style="background:#f5f5f5;font-weight:900"><td>المجموع</td>${tots.map((t, i) => `<td style="text-align:center">${t}/${getTermMax(s.stage, terms[i])}</td>`).join('')}<td style="text-align:center">${grand}/${gMax} — <span class="${pct >= (DB.settings.vgPct || 80) ? 'gr' : pct >= (DB.settings.passPct || 50) ? 'gw' : 'gd'}">${pct.toFixed(1)}%</span></td></tr></tbody></table>`;
-            // Absence summary
-            const months = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
-            const mNames = { 1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو', 7: 'يوليو', 8: 'أغسطس', 9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر' };
-            const absSubjs = (DB.subjects[s.stage] || []).map(x => x.name);
-            let totAbs = 0;
-            const absRows = months.map(m => {
-                const se = getSessionCount(m);
-                let ab = absSubjs.reduce((a, sj) => { const d = DB.absence[`${s.id}_${m}_${sj}`] || {}; for (let w = 1; w <= se; w++)if (d[w]) a++; return a; }, 0);
-                const mx = absSubjs.length * se;
-                totAbs += ab;
-                return `<tr><td>${mNames[m]}</td><td style="text-align:center">${ab}</td><td style="text-align:center">${mx}</td><td style="text-align:center;font-weight:700">${mx > 0 ? (ab / mx * 100).toFixed(0) + '%' : '—'}</td></tr>`;
-            }).join('');
-            html += `<h3>سجل الغياب (إجمالي: ${totAbs} حصة)</h3><table><thead><tr><th>الشهر</th><th>غياب</th><th>إجمالي الحصص</th><th>النسبة</th></tr></thead><tbody>${absRows}</tbody></table>`;
+            // Absence summary (by term)
+            html += AB.reportHTML(s);
             // Add notes section to print report
             const notes = DB.notes || {};
             const termNotes = [1, 2, 3].map(t => ({ t, n: notes[s.id + '_term_' + t] || '' })).filter(x => x.n);
@@ -25496,19 +25420,8 @@ ${_fcFrame()}
                 }
             }
             else if (_waType === 'absence') {
-                const months = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
-                const mNames = { 9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر', 1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو', 7: 'يوليو', 8: 'أغسطس' };
-                const subjs = (DB.subjects[s.stage] || []).map(x => x.name);
-                let totAbs = 0, totSess = 0;
-                const absDetails = [];
-                months.forEach(m => {
-                    const se = getSessionCount(m);
-                    let monthAbs = 0;
-                    subjs.forEach(sj => { const d = DB.absence[`${s.id}_${m}_${sj}`] || {}; for (let w = 1; w <= se; w++)if (d[w]) monthAbs++; });
-                    const maxM = subjs.length * se;
-                    totAbs += monthAbs; totSess += maxM;
-                    if (monthAbs > 0) absDetails.push(`• ${mNames[m]}: ${monthAbs} حصة`);
-                });
+                const _wa = AB.whatsappText(s);
+                const totAbs = _wa.abs, totSess = _wa.tot, absDetails = _wa.lines;
                 const pct = totSess > 0 ? totAbs / totSess * 100 : 0;
                 const warn = pct >= (DB.settings.absMaxPct || 60) ? '🚨 تجاوز الحد الأقصى للغياب!' : pct >= (DB.settings.absWarnPct || 33) ? '⚠️ نسبة الغياب مرتفعة' : '';
                 msg = `باسم الآب والابن والروح القدس الإله الواحد، آمين.\n\n`;
@@ -25517,7 +25430,7 @@ ${_fcFrame()}
                 msg += `نُحيطكم علماً بأن ابنكم/ابنتكم غاب بمجموع:\n`;
                 msg += `❌ ${totAbs} حصة من أصل ${totSess} حصة\n`;
                 msg += `📊 نسبة الغياب: ${pct.toFixed(1)}%\n\n`;
-                if (absDetails.length) { msg += `📅 تفاصيل الغياب الشهري:\n${absDetails.join('\n')}\n\n`; }
+                if (absDetails.length) { msg += `📅 تفاصيل الغياب (لكل ترم):\n${absDetails.join('\n')}\n\n`; }
                 msg += `نرجو منكم متابعة الحضور المنتظم وإبلاغنا بأسباب الغياب.\n`;
                 msg += `ونصلي أن يحفظ الرب ابنكم/ابنتكم 🙏\n\n`;
                 msg += `مع تحياتنا\nإدارة ${school} ✞`;
@@ -25612,16 +25525,8 @@ ${_fcFrame()}
                 return pct < passPct;
             });
             const atAbsRisk = DB.students.filter(s => {
-                const months = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
-                const subjs = (DB.subjects[s.stage] || []).map(x => x.name);
-                if (!subjs.length) return false;
-                let tot = 0, sess = 0;
-                months.forEach(m => {
-                    const se = getSessionCount(m);
-                    sess += subjs.length * se;
-                    subjs.forEach(sj => { const d = DB.absence[`${s.id}_${m}_${sj}`] || {}; for (let w = 1; w <= se; w++)if (d[w]) tot++; });
-                });
-                return sess > 0 && tot / sess * 100 >= warnPct;
+                const y = AB.yearStat(s);
+                return y.tot > 0 && y.abs / y.tot * 100 >= warnPct;
             });
             if (!atRisk.length && !atAbsRisk.length) { cont.style.display = 'none'; return; }
             cont.style.display = 'block';
@@ -25647,10 +25552,7 @@ ${_fcFrame()}
                 return `<span style="background:#fde8e8;color:#c0392b;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:900;white-space:nowrap">${pct.toFixed(1)}%</span>`;
             }) : ''}
       ${atAbsRisk.length ? card('⚠️ غياب مرتفع', '#e67e22', '#fef9e8', atAbsRisk, s => {
-                const months = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
-                const subjs = (DB.subjects[s.stage] || []).map(x => x.name);
-                let tot = 0;
-                months.forEach(m => { const se = getSessionCount(m); subjs.forEach(sj => { const d = DB.absence[`${s.id}_${m}_${sj}`] || {}; for (let w = 1; w <= se; w++)if (d[w]) tot++; }); });
+                const tot = AB.yearStat(s).abs;
                 return `<span style="background:#fff3cd;color:#856404;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:900">${tot} حصة</span>`;
             }) : ''}
     </div>
@@ -31771,17 +31673,14 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
             }
         },
         absence: {
-            doc: 'الغياب. args: stage?, month? (رقم 1-12 أو "all"; الافتراضي all = كل العام), search? (اسم طالب), minPct? (أقل نسبة غياب للإظهار), limit?. absences = عدد حصص الغياب (مادة × أسبوع)، possible = إجمالي الحصص الممكنة، pct = النسبة. مرتّب الأكثر غيابًا أولاً.',
+            doc: 'الغياب. args: stage?, term? (1-3 = كل أشهر هذا الترم), month? (رقم 1-12 أو "all"; الافتراضي all = كل أشهر الترمات), search? (اسم طالب), minPct? (أقل نسبة غياب للإظهار), limit?. absences = عدد حصص الغياب (مادة × أسبوع)، possible = إجمالي الحصص الممكنة، pct = النسبة. مرتّب الأكثر غيابًا أولاً.',
             run: async a => {
-                const months = (a.month == null || a.month === 'all') ? MONTH_ORDER : [+a.month];
+                const months = a.term ? AB.termMonths(+a.term) : ((a.month == null || a.month === 'all') ? [...new Set([1, 2, 3].flatMap(t => AB.termMonths(t)))] : [+a.month]);
                 const rows = [];
                 pick(a).forEach(s => {
                     const subjs = (DB.subjects[s.stage] || []).map(x => x.name); if (!subjs.length) return;
                     let tot = 0, sess = 0;
-                    months.forEach(m => {
-                        const se = getSessionCount(m); sess += subjs.length * se;
-                        subjs.forEach(sj => { const d = (DB.absence || {})[`${s.id}_${m}_${sj}`] || {}; for (let w = 1; w <= se; w++) if (d[w]) tot++; });
-                    });
+                    months.forEach(m => { const r = AB.monthStat(s, m); tot += r.abs; sess += r.tot; });
                     if (!sess) return;
                     rows.push({ name: s.name, stage: s.stage, absences: tot, possible: sess, pct: r1(tot / sess * 100) });
                 });
@@ -32330,8 +32229,8 @@ ${toolDocs}
         }
         if (op.op === 'absence_set') {
             const s = findStudent(op), m = +digits(op.month), w = +digits(op.week);
-            if (!(m >= 1 && m <= 12)) throw new Error('رقم الشهر غير صالح'); const se = getSessionCount(m); if (!(w >= 1 && w <= se)) throw new Error(`رقم الأسبوع يجب أن يكون بين 1 و ${se} في هذا الشهر`);
-            const sub = (DB.subjects[s.stage] || []).find(x => nm(x.name) === nm(op.subject)); if (!sub) throw new Error('مادة غير موجودة لمرحلة ' + s.stage + ': ' + op.subject);
+            if (!(m >= 1 && m <= 12)) throw new Error('رقم الشهر غير صالح'); const se = AB.sess(m); if (!(w >= 1 && w <= se)) throw new Error(`رقم الأسبوع يجب أن يكون بين 1 و ${se} في هذا الشهر`);
+            const sub = nm(op.subject) === nm(AB.GEN) ? { name: AB.GEN } : (DB.subjects[s.stage] || []).find(x => nm(x.name) === nm(op.subject)); if (!sub) throw new Error('مادة غير موجودة لمرحلة ' + s.stage + ': ' + op.subject);
             const k = `${s.id}_${m}_${sub.name}`, cur = !!((DB.absence || {})[k] || {})[w], want = op.absent !== false && op.absent !== 'false';
             if (cur === want) return;
             items.push({ domain: 'db', text: `${s.name} — ${sub.name} شهر ${m} أسبوع ${w}: ${cur ? 'غائب' : 'حاضر'} ⟵ ${want ? 'غائب' : 'حاضر'}`, run: () => { if (!DB.absence) DB.absence = {}; if (!DB.absence[k]) DB.absence[k] = {}; if (want) DB.absence[k][w] = true; else delete DB.absence[k][w]; }, undo: () => { if (!DB.absence[k]) DB.absence[k] = {}; if (cur) DB.absence[k][w] = true; else delete DB.absence[k][w]; } });
@@ -32467,7 +32366,7 @@ ${toolDocs}
         teachers: { doc: 'المدرسون المسجّلون: الاسم والمواد.', run: async () => cap(_getRegisteredTeachers().map(t => ({ name: t.name, subjects: t.subjects || [] })), 200) },
         students: { doc: 'بحث الطلاب. args: search? (جزء اسم), stage?, limit?', run: async a => { let l = (DB.students || []); if (a.stage) { const st = fixStage(a.stage); l = l.filter(s => s.stage === st); } if (a.search) { const q = nm(a.search); l = l.filter(s => nm(s.name).includes(q)); } return cap(l.map(s => ({ id: s.id, name: s.name, stage: s.stage, gender: s.gender, phone: s.phone || '', phone2: s.phone2 || '', father: s.father || '', address: s.address || '', status: s.status || '', dob: s.dob || '' })), a.limit); } },
         student_grades: { doc: 'درجات طالب. args: student (اسم) أو id, stage?, term? (1/2/3)', run: async a => { const s = findStudent(a), rows = []; (DB.subjects[s.stage] || []).forEach(sub => ['1', '2', '3'].forEach(tm => { if (a.term && String(a.term) !== tm) return; const g = DB.grades[s.id + '_t' + tm + '_' + sub.name]; if (g) rows.push({ term: tm, subject: sub.name, ...g, max: { behavior: sub.behavior, oral: sub.oral, attendance: sub.attendance, written: sub.written } }); })); return { student: s.name, stage: s.stage, rows }; } },
-        student_absence: { doc: 'غياب طالب. args: student أو id, stage?, month? (1-12)', run: async a => { const s = findStudent(a), rows = []; (DB.subjects[s.stage] || []).forEach(sub => [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].forEach(m => { if (a.month && +a.month !== m) return; const d = (DB.absence || {})[`${s.id}_${m}_${sub.name}`] || {}; const w = Object.keys(d).filter(x => d[x]); if (w.length) rows.push({ month: m, subject: sub.name, absentWeeks: w.map(Number) }); })); return { student: s.name, rows }; } },
+        student_absence: { doc: 'غياب طالب. args: student أو id, stage?, term? (1-3), month? (1-12). كل صف = مادة (أو «حضور عام») + شهر + الأسابيع الغائبة', run: async a => { const s = findStudent(a), rows = []; const subs = (DB.subjects[s.stage] || []).map(x => x.name).concat([AB.GEN]); AB.ORDER.forEach(m => { if (a.month && +a.month !== m) return; if (a.term && AB.termOfMonth(m) !== +a.term) return; subs.forEach(sn => { const d = (DB.absence || {})[`${s.id}_${m}_${sn}`] || {}; const w = Object.keys(d).filter(x => d[x]); if (w.length) rows.push({ term: AB.termOfMonth(m), month: m, subject: sn, absentWeeks: w.map(Number) }); }); }); return { student: s.name, rows }; } },
         subjects: { doc: 'مواد مرحلة ودرجاتها العظمى. args: stage', run: async a => { const st = fixStage(a.stage); return (DB.subjects[st] || []).map(s => ({ subject: s.name, behavior: s.behavior, oral: s.oral, attendance: s.attendance, written: s.written })); } },
         services: { doc: 'خدمات الشمامسة. args: from?, to?, deacon?, limit?', run: async a => { await ensureSvc(); let l = (SERVICES_LIST || []).slice(); if (a.from) l = l.filter(s => s.date >= a.from); if (a.to) l = l.filter(s => s.date <= a.to); if (a.deacon) { const q = nm(a.deacon); l = l.filter(s => nm(s.deaconName).includes(q)); } l.sort((x, y) => String(x.date).localeCompare(String(y.date))); return cap(l.map(s => ({ id: s.id, date: s.date, deacon: s.deaconName, type: s.type, occasion: s.occasion || '', notes: s.notes || '' })), a.limit); } }
     };
@@ -32493,12 +32392,13 @@ ${toolDocs}
         }
     };
     READ.absence_sheet = {
-        doc: 'كشف غياب مرحلة لشهر: لكل طالب حالة كل أسبوع (غ=غائب، ح=حاضر) لكل مادة. args: stage, month (1-12), subject?',
+        doc: 'كشف غياب مرحلة لترم: لكل طالب حالة كل أسبوع (غ=غائب، ح=حاضر) في كل شهر من أشهر الترم. args: stage, term (1-3) أو month (1-12), subject? (اسم مادة أو «حضور عام»)',
         run: async a => {
-            const st = fixStage(a.stage), m = +digits(a.month); if (!(m >= 1 && m <= 12)) return { error: 'شهر غير صالح' };
-            const se = getSessionCount(m), subs = (DB.subjects[st] || []).filter(x => !a.subject || nm(x.name) === nm(a.subject));
-            const rows = activeInStage(st).map((s, i) => { const o = { n: i + 1, name: s.name }; subs.forEach(sub => { const d = (DB.absence || {})[`${s.id}_${m}_${sub.name}`] || {}; o[sub.name] = Array.from({ length: se }, (_, k) => d[k + 1] ? 'غ' : 'ح').join(' '); }); return o; });
-            return { stage: st, month: m, weeks: se, ...cap(rows, 300) };
+            const st = fixStage(a.stage), months = a.term ? AB.termMonths(+digits(a.term)) : (a.month ? [+digits(a.month)] : []);
+            if (!months.length || months.some(m => !(m >= 1 && m <= 12))) return { error: 'حدّد term (1-3) أو month (1-12)' };
+            const subs = (a.subject && nm(a.subject) === nm(AB.GEN)) ? [{ name: AB.GEN }] : (DB.subjects[st] || []).filter(x => !a.subject || nm(x.name) === nm(a.subject));
+            const rows = activeInStage(st).map((s, i) => { const o = { n: i + 1, name: s.name }; subs.forEach(sub => { o[sub.name] = months.map(m => { const se = AB.sess(m), d = (DB.absence || {})[`${s.id}_${m}_${sub.name}`] || {}; return Array.from({ length: se }, (_, k) => d[k + 1] ? 'غ' : 'ح').join(' '); }).join(' | '); }); return o; });
+            return { stage: st, months, weeksPerMonth: months.map(m => AB.sess(m)), ...cap(rows, 300) };
         }
     };
     // أدوات المستشار (ملخصات، درجات مجمّعة، غياب، أعياد ميلاد...) تُضاف لقراءة هذا المساعد
@@ -32604,7 +32504,7 @@ ${toolDocs}
         const p = curPage(), f = PAGE_FOCUS[p], name = PAGE_NAMES[p] || p;
         if (!f) return 'الصفحة المفتوحة: ' + name + ' (لا توجد عمليات تعديل مخصّصة لها؛ إن طلب المستخدم تعديلاً فاختر العملية الأنسب أو اشرح ما يمكن).';
         let extra = '';
-        if (p === 'absence') { const g = id => { const e = $(id); return e && e.value ? e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : e.value : ''; }; extra = ' — المختار الآن في الصفحة: مرحلة «' + g('abs-stage-sel') + '» شهر «' + g('abs-month-sel') + '» مادة «' + g('abs-subj-sel') + '».'; }
+        if (p === 'absence') { const g = id => { const e = $(id); return e && e.value ? e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : e.value : ''; }; extra = ' — المختار الآن في الصفحة: مرحلة «' + g('abs-stage-sel') + '» «' + g('abs-term') + '» أشهر «' + [].map.call(document.querySelectorAll('#abs-picker input:checked'), i => AB.MN[i.value]).join('، ') + '» مادة «' + g('abs-subj-sel') + '».'; }
         return 'الصفحة المفتوحة الآن: «' + name + '». ⚠️ المستخدم يريد أن تُطبَّق تعديلاته على بيانات هذه الصفحة تحديداً، فاعتبر كل طلب موجهاً لها واستخدم عملياتها (' + f.ops + ') ولا تستخدم عمليات صفحة أخرى إلا إذا ذكر المستخدم ذلك صراحة (هذا خاص بالتعديلات؛ طلبات إنتاج كشف/تقرير تُنفَّذ من أي بيانات بغض النظر عن الصفحة). ' + f.note + extra;
     }
     function buildSystem() {
@@ -32633,7 +32533,7 @@ ${readDocs}
 - {"op":"student_delete","student":"الاسم","stage":"(للتمييز عند تشابه الأسماء)"} — ينقل الطالب إلى سلة المحذوفات بدرجاته وغيابه (يمكن استرجاعه لاحقاً من زر «سلة المحذوفات» في صفحة الطلاب).
 - {"op":"student_add","fields":{"name","stage","gender","phone","phone2","father","address","status","dob"}} — يضيف طالباً جديداً.
 - {"op":"grade_set","student":"الاسم","term":"1|2|3","subject":"المادة","field":"behavior|oral|attendance|written","value":رقم}
-- {"op":"absence_set","student":"الاسم","month":رقم 1-12,"subject":"المادة","week":رقم الأسبوع,"absent":true|false}
+- {"op":"absence_set","student":"الاسم","month":رقم 1-12,"subject":"المادة أو حضور عام","week":رقم الأسبوع,"absent":true|false}
 - {"op":"service_update","id":"معرّف الخدمة (أو deacon+date)","fields":{"date":"YYYY-MM-DD","type","occasion","notes","deacon":"اسم الشماس"}}
 
 بروتوكول الرد — في كل رد أعد JSON فقط بأحد 3 أشكال:
@@ -33917,6 +33817,662 @@ ${readDocs}
     const css = document.createElement('style'); css.textContent = '.gi.gc-locked{background:#f1f5f9!important;color:#64748b!important;cursor:not-allowed;border-style:dashed!important}'; document.head.appendChild(css);
     window.__gc = { isLocked, anyLockIn, progress, lockAllComplete, setLock };
 })();
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════
+   📅 الحضور والغياب بنظام الترم
+   كل ترم لوحده — المستخدم يختار أشهر الترم، وكشف لكل مادة أو كشف حضور عام
+   (التخزين كما هو: DB.absence[sid_month_subject] = {week:1})
+   ═══════════════════════════════════════════════════════════ */
+(function () {
+    'use strict';
+    var GEN = 'حضور عام';
+    var ORDER = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
+    var MN = { 1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو', 7: 'يوليو', 8: 'أغسطس', 9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر' };
+    var TN = { 1: 'الترم الأول', 2: 'الترم الثاني', 3: 'الترم الثالث' };
+    var AB = window.AB = { GEN: GEN, MN: MN, TN: TN, ORDER: ORDER };
+
+    /* ── CSS للمحددات ── */
+    (function () {
+        var st = document.createElement('style');
+        st.textContent = '.abp-host{display:contents}.abp-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}' +
+            '.abp-row>.fg{margin:0}.abp-chips{display:flex;flex-wrap:wrap;gap:6px}' +
+            '.abp-chip{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border:2px solid var(--border);border-radius:20px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--bg);color:var(--navy);user-select:none;transition:all .12s}' +
+            '.abp-chip input{display:none}.abp-chip.on{background:var(--navy);border-color:var(--navy);color:#fff}' +
+            '.abp-chip.on::before{content:"✓";font-size:11px;color:#e8c04a}' +
+            '.abp-all{font-size:11px;color:var(--navy-light,#2a5298);cursor:pointer;margin-right:8px;text-decoration:underline;font-weight:600}' +
+            '.abm-grp{border-right:3px solid rgba(255,255,255,.55)!important}.abm-grp-c{border-right:3px solid #b8c4d6!important}' +
+            '.abs-col-btn2{border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);color:#fff;border-radius:5px;font-size:10px;padding:1px 5px;cursor:pointer;font-family:inherit;margin:1px}';
+        document.head.appendChild(st);
+    })();
+
+    /* ── مساعدات أساسية ── */
+    function ord(m) { return ORDER.indexOf(+m); }
+    function sortM(a) { return a.map(Number).sort(function (x, y) { return ord(x) - ord(y); }); }
+    function termsCount() { var n = (typeof DB !== 'undefined' && DB && DB.settings && DB.settings.termsCount) || 3; return Math.max(1, Math.min(3, +n || 3)); }
+    function termMonths(t) { return sortM((_attTermMonths()[+t] || []).slice()); }
+    function termOfMonth(m) { var map = _attTermMonths(); for (var t = 1; t <= 3; t++) if ((map[t] || []).indexOf(+m) >= 0) return t; return 0; }
+    function curTerm() { var t = termOfMonth(new Date().getMonth() + 1); return (t && t <= termsCount()) ? t : 1; }
+    function rec(sid, m, subj) { return ((typeof DB !== 'undefined' && DB && DB.absence) || {})[sid + '_' + m + '_' + subj] || {}; }
+    function sess(m) { return _sessionsInMonth(m); }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function monthsLabel(ms) {
+        ms = sortM(ms); if (!ms.length) return ''; if (ms.length === 1) return MN[ms[0]];
+        var cont = true; for (var i = 1; i < ms.length; i++) if (ord(ms[i]) !== ord(ms[i - 1]) + 1) cont = false;
+        return (cont && ms.length > 2) ? MN[ms[0]] + ' – ' + MN[ms[ms.length - 1]] : ms.map(function (m) { return MN[m]; }).join('، ');
+    }
+    function stageSubjects(stage) { return (DB.subjects[stage] || []).map(function (x) { return x.name; }); }
+    function isAbsFor(sid, m, subj, w) { return !!(rec(sid, m, subj)[w] || (subj !== GEN && rec(sid, m, GEN)[w])); }
+    AB.termMonths = termMonths; AB.termOfMonth = termOfMonth; AB.monthsLabel = monthsLabel; AB.sess = sess;
+
+    /* ── إحصاء الطالب (مواد × حصص، والحضور العام يُحتسب غيابًا في كل المواد) ── */
+    function monthStat(s, m) {
+        var subjs = stageSubjects(s.stage); if (!subjs.length) subjs = [GEN];
+        var se = sess(m), abs = 0;
+        subjs.forEach(function (sj) { for (var w = 1; w <= se; w++) if (isAbsFor(s.id, m, sj, w)) abs++; });
+        return { m: m, abs: abs, tot: subjs.length * se };
+    }
+    function termStat(s, term) {
+        var ms = termMonths(term), abs = 0, tot = 0, rows = [];
+        ms.forEach(function (m) { var r = monthStat(s, m); abs += r.abs; tot += r.tot; rows.push(r); });
+        return { term: term, abs: abs, tot: tot, months: rows };
+    }
+    function yearStat(s) {
+        var abs = 0, tot = 0, terms = [];
+        for (var t = 1; t <= termsCount(); t++) { var r = termStat(s, t); abs += r.abs; tot += r.tot; terms.push(r); }
+        return { abs: abs, tot: tot, terms: terms };
+    }
+    AB.monthStat = monthStat; AB.termStat = termStat; AB.yearStat = yearStat;
+
+    /* ── درجة الحضور التلقائية: غياب المادة أو الحضور العام ── */
+    window.computeAttendanceGrade = function (sid, term, subjName, attMax) {
+        if (!attMax || attMax <= 0) return 0;
+        var months = (_attTermMonths()[+term]) || [];
+        if (!months.length) return attMax;
+        var total = 0, absent = 0;
+        months.forEach(function (m) {
+            var se = sess(m); total += se;
+            for (var w = 1; w <= se; w++) if (isAbsFor(sid, m, subjName, w)) absent++;
+        });
+        if (total <= 0) return attMax;
+        var g = attMax * (Math.max(0, total - absent) / total);
+        g = Math.round(g * 2) / 2;
+        return Math.max(0, Math.min(attMax, g));
+    };
+
+    /* ═══════════ محدد الترم + أشهر الترم (شرائح) ═══════════ */
+    var SEL = {};
+    function pstate(p) {
+        var s = SEL[p] || (SEL[p] = { term: curTerm(), months: null });
+        if (s.term > termsCount()) s.term = 1;
+        var tm = termMonths(s.term);
+        s.months = s.months ? s.months.filter(function (m) { return tm.indexOf(m) >= 0; }) : tm.slice();
+        return s;
+    }
+    function renderPicker(p, cb) {
+        var host = document.getElementById(p + '-picker'); if (!host) return;
+        var s = pstate(p); if (cb) s.cb = cb; else if (p === 'abs' && !s.cb) s.cb = function () { window.renderAbsence(); }; else if (p === 'abs' && !s.cb) s.cb = function () { window.renderAbsence(); };
+        var tm = termMonths(s.term), opts = '';
+        for (var t = 1; t <= termsCount(); t++) opts += '<option value="' + t + '"' + (t === s.term ? ' selected' : '') + '>' + TN[t] + '</option>';
+        host.innerHTML = '<div class="abp-row"><div class="fg" style="min-width:130px"><label>الترم</label><select id="' + p + '-term" onchange="AB.onTerm(\'' + p + '\')">' + opts + '</select></div>' +
+            '<div class="fg"><label>أشهر الترم <span class="abp-all" onclick="AB.allMonths(\'' + p + '\')">تحديد الكل</span></label><div class="abp-chips">' +
+            tm.map(function (m) { var on = s.months.indexOf(m) >= 0; return '<label class="abp-chip' + (on ? ' on' : '') + '"><input type="checkbox" value="' + m + '"' + (on ? ' checked' : '') + ' onchange="AB.onChip(\'' + p + '\')">' + MN[m] + '</label>'; }).join('') +
+            (tm.length ? '' : '<span style="font-size:12px;color:var(--muted)">لا توجد أشهر لهذا الترم — حدّدها من الإعدادات</span>') + '</div></div></div>';
+    }
+    function fire(p) { var s = SEL[p]; if (s && typeof s.cb === 'function') s.cb(); }
+    AB.onTerm = function (p) { var s = pstate(p); s.term = +document.getElementById(p + '-term').value; s.months = null; renderPicker(p); fire(p); };
+    AB.onChip = function (p) {
+        var host = document.getElementById(p + '-picker'), s = pstate(p);
+        s.months = sortM([].slice.call(host.querySelectorAll('input[type=checkbox]:checked')).map(function (i) { return +i.value; }));
+        host.querySelectorAll('.abp-chip').forEach(function (l) { l.classList.toggle('on', l.firstChild.checked); });
+        fire(p);
+    };
+    AB.allMonths = function (p) { var s = pstate(p); s.months = null; renderPicker(p); fire(p); };
+    function getPick(p) {
+        var s = pstate(p);
+        var host = document.getElementById(p + '-picker');
+        if (host && !host.firstChild) renderPicker(p);
+        return { term: s.term, months: sortM(s.months.slice()) };
+    }
+    AB.getPick = getPick; AB.renderPicker = renderPicker;
+
+    /* ═══════════ شاشة الإدخال ═══════════ */
+    var ctx = null; // آخر عرض: {stage, term, months, subj, students}
+
+    window.absStageChanged = function () {
+        var stage = (document.getElementById('abs-stage-sel') || {}).value;
+        var sel = document.getElementById('abs-subj-sel'); if (!sel) return;
+        var subjs = stageSubjects(stage), cur = sel.value;
+        sel.innerHTML = subjs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') +
+            '<option value="' + GEN + '">📋 ' + GEN + ' (كل المواد)</option>';
+        if (cur && (subjs.indexOf(cur) >= 0 || cur === GEN)) sel.value = cur;
+        renderPicker('abs', window.renderAbsence);
+        window.renderAbsence();
+    };
+
+    function totBadge(abs, tot) {
+        var pct = tot > 0 ? Math.round(abs / tot * 100) : 0;
+        var cls = pct >= (DB.settings.absMaxPct || 60) ? 'b-danger' : pct >= (DB.settings.absWarnPct || 33) ? 'b-warn' : 'b-success';
+        return '<span class="badge ' + cls + '" style="font-size:13px;padding:5px 12px">' + abs + ' / ' + tot + '</span>';
+    }
+    function studentAbs(sid) {
+        var abs = 0; ctx.cols.forEach(function (c) { for (var w = 1; w <= c.n; w++) if (rec(sid, c.m, ctx.subj)[w]) abs++; });
+        return abs;
+    }
+    function updateTotal(sid) {
+        var el = document.getElementById('abs-total-' + sid); if (el) el.innerHTML = totBadge(studentAbs(sid), ctx.totalSess);
+    }
+    function renderStats() {
+        if (!ctx) return;
+        var st = ctx.students, absent = 0, crit = 0, maxPct = DB.settings.absMaxPct || 60;
+        st.forEach(function (s) { var a = studentAbs(s.id); if (a > 0) absent++; if (ctx.totalSess > 0 && a / ctx.totalSess * 100 >= maxPct) crit++; });
+        var sumEl = document.getElementById('abs-summary');
+        var lbl = ctx.subj === GEN ? '📋 <strong>' + GEN + '</strong>' : '📚 <strong>' + esc(ctx.subj) + '</strong>';
+        if (sumEl) sumEl.innerHTML = '<span style="color:var(--muted);font-size:12px">' + lbl + ' &nbsp;|&nbsp; ' + TN[ctx.term] + ' &nbsp;|&nbsp; مواظب: <strong style="color:var(--green)">' + (st.length - absent) + '</strong> &nbsp;|&nbsp; غاب: <strong style="color:#c0392b">' + absent + '</strong></span>';
+        var bar = document.getElementById('abs-stage-stats');
+        var box = function (bg, br, col, t) { return '<div style="background:' + bg + ';border:1px solid ' + br + ';border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;color:' + col + '">' + t + '</div>'; };
+        if (bar) bar.innerHTML = box('var(--card)', 'var(--border)', 'var(--navy)', '📋 ' + st.length + ' طالب') +
+            box('linear-gradient(135deg,#f0fdf4,#dcfce7)', '#86efac', '#166534', '✅ مواظب: ' + (st.length - absent)) +
+            box('linear-gradient(135deg,#fff8e1,#fef3c7)', '#fbbf24', '#92400e', '⚠️ غاب: ' + absent) +
+            box('var(--card)', 'var(--border)', 'var(--muted)', '📅 ' + TN[ctx.term] + ' — ' + monthsLabel(ctx.months) + ' — ' + ctx.totalSess + ' حصة') +
+            (crit ? box('linear-gradient(135deg,#fef2f2,#fee2e2)', '#fca5a5', '#991b1b', '🚨 غياب عالي: ' + crit + ' طالب') : '');
+    }
+
+    window.renderAbsence = function () {
+        var stage = (document.getElementById('abs-stage-sel') || { value: STAGES[0] }).value;
+        var subjSel = document.getElementById('abs-subj-sel'), subj = subjSel ? subjSel.value : '';
+        var pick = getPick('abs'), months = pick.months, term = pick.term;
+        var allowed = IS_TEACHER_MODE ? getTeacherAllowedStages() : null;
+        var students = _sortStudentsForPrint(DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s) && (!allowed || allowed.indexOf(s.stage) >= 0); }), stage, '1');
+        var wrap = document.getElementById('abs-table-wrap'), cntEl = document.getElementById('abs-student-count');
+        if (cntEl) cntEl.textContent = students.length + ' طالب';
+        var cols = months.map(function (m) { return { m: m, n: getSessionCount(m) }; });
+        var totalSess = cols.reduce(function (a, c) { return a + c.n; }, 0);
+        var badge = document.getElementById('abs-sessions-badge'); if (badge) badge.textContent = totalSess + ' حصة';
+        if (!students.length) { wrap.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted)">لا يوجد طلاب في هذه المرحلة</div>'; ctx = null; return; }
+        if (!subj) { wrap.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted)">اختر المادة أولاً</div>'; ctx = null; return; }
+        if (!months.length) { wrap.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted)">اختر شهرًا واحدًا على الأقل من أشهر الترم</div>'; ctx = null; return; }
+        ctx = { stage: stage, term: term, months: months, cols: cols, subj: subj, students: students, totalSess: totalSess };
+        var sz = totalSess <= 8 ? 50 : totalSess <= 14 ? 42 : totalSess <= 20 ? 36 : 30, fs = Math.round(sz * 0.5);
+        var q = JSON.stringify(subj).replace(/"/g, '&quot;');
+        var h = '<table><thead><tr><th rowspan="2" style="text-align:right;min-width:160px;position:sticky;right:0;z-index:3;background:linear-gradient(135deg,var(--navy),var(--navy-light))">الاسم (' + students.length + ' طالب)</th>';
+        cols.forEach(function (c) { h += '<th colspan="' + c.n + '" class="abm-grp" style="text-align:center;font-size:13px">' + MN[c.m] + ' <span style="font-size:10px;opacity:.7">(' + c.n + ' حصص)</span></th>'; });
+        h += '<th rowspan="2" style="min-width:80px">غياب / ' + totalSess + '</th></tr><tr>';
+        cols.forEach(function (c) {
+            for (var w = 1; w <= c.n; w++)
+                h += '<th class="' + (w === 1 ? 'abm-grp' : '') + '" style="min-width:' + (sz + 8) + 'px;font-size:11px;padding:4px 2px">ح' + w + '<br>' +
+                    '<button class="abs-col-btn2" onclick="absMarkAll(' + w + ',\'غ\',' + q + ',' + c.m + ')" title="كل الفصل غاب">غ</button>' +
+                    '<button class="abs-col-btn2" onclick="absMarkAll(' + w + ',\'ح\',' + q + ',' + c.m + ')" title="كل الفصل حضر">ح</button></th>';
+        });
+        h += '</tr></thead><tbody>';
+        students.forEach(function (st) {
+            var fail = (st.status || '').indexOf('راسب') !== -1 ? ' <span style="background:#fecaca;color:#991b1b;border-radius:6px;padding:0 5px;font-size:10px">راسب</span>' : '';
+            h += '<tr><td class="td-name sticky-col" onclick="openSP(\'' + st.id + '\')" style="cursor:pointer" title="عرض ملف الطالب">' + esc(st.name) + fail + '</td>';
+            cols.forEach(function (c) {
+                var d = rec(st.id, c.m, subj);
+                for (var w = 1; w <= c.n; w++) {
+                    var ab = d[w] ? 1 : 0;
+                    h += '<td class="' + (w === 1 ? 'abm-grp-c' : '') + '" style="text-align:center;padding:3px 2px"><div id="abs-cell-' + st.id + '-' + c.m + '-' + w + '" data-sid="' + st.id + '" data-month="' + c.m + '" data-subj="' + esc(subj) + '" data-week="' + w + '" data-absent="' + ab + '"' +
+                        (IS_EDIT_MODE ? ' onclick="toggleAbsCell(this)"' : '') + ' style="cursor:' + (IS_EDIT_MODE ? 'pointer' : 'default') + ';display:inline-flex;align-items:center;justify-content:center;width:' + sz + 'px;height:' + sz + 'px;border-radius:10px;border:2px solid ' + (ab ? '#c0392b' : '#c8e6c9') + ';background:' + (ab ? '#fdecea' : '#f0faf0') + ';transition:all .12s"><span style="font-size:' + fs + 'px;line-height:1;user-select:none;pointer-events:none">' + (ab ? '❌' : '✅') + '</span></div></td>';
+                }
+            });
+            h += '<td id="abs-total-' + st.id + '" style="text-align:center">' + totBadge(studentAbs(st.id), totalSess) + '</td></tr>';
+        });
+        wrap.innerHTML = h + '</tbody></table>';
+        renderStats();
+    };
+
+    function cellPaint(cell, isAbs) {
+        cell.dataset.absent = isAbs ? '1' : '0';
+        cell.style.border = '2px solid ' + (isAbs ? '#c0392b' : '#c8e6c9');
+        cell.style.background = isAbs ? '#fdecea' : '#f0faf0';
+        var sp = cell.querySelector('span'); if (sp) sp.textContent = isAbs ? '❌' : '✅';
+    }
+    var _saveT;
+    function deferSave(ms) { clearTimeout(_saveT); _saveT = setTimeout(function () { saveDB(); }, ms || 400); }
+
+    window.toggleAbsCell = function (el) {
+        if (!IS_EDIT_MODE) return;
+        var sid = el.dataset.sid, month = +el.dataset.month, subj = el.dataset.subj, week = +el.dataset.week;
+        var isAbs = el.dataset.absent !== '1', k = sid + '_' + month + '_' + subj;
+        if (!DB.absence) DB.absence = {};
+        if (!DB.absence[k]) DB.absence[k] = {};
+        if (isAbs) DB.absence[k][week] = 1; else delete DB.absence[k][week];
+        cellPaint(el, isAbs);
+        if (ctx) { updateTotal(sid); renderStats(); }
+        try { var stg = (document.getElementById('abs-stage-sel') || {}).value; if (stg) _recalcAttendanceForMonth(stg, month); } catch (e) { }
+        deferSave(400);
+    };
+    window.absMarkAll = function (week, type, subj, month) {
+        if (!IS_EDIT_MODE) { showToast('⚠️ وضع عرض فقط'); return; }
+        var stage = (document.getElementById('abs-stage-sel') || { value: '' }).value, isAbs = (type === 'غ');
+        var list = ctx ? ctx.students : DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); });
+        if (!DB.absence) DB.absence = {};
+        list.forEach(function (st) {
+            var k = st.id + '_' + month + '_' + subj;
+            if (!DB.absence[k]) DB.absence[k] = {};
+            if (isAbs) DB.absence[k][week] = 1; else delete DB.absence[k][week];
+            var cell = document.getElementById('abs-cell-' + st.id + '-' + month + '-' + week);
+            if (cell) cellPaint(cell, isAbs);
+            if (ctx) updateTotal(st.id);
+        });
+        renderStats();
+        try { _recalcAttendanceForMonth(stage, month); } catch (e) { }
+        clearTimeout(absMarkAll._t);
+        absMarkAll._t = setTimeout(function () { saveDB(); showToast(isAbs ? '✅ تم تسجيل غياب الجميع — ' + MN[month] + ' ح' + week : '✅ تم تسجيل حضور الجميع — ' + MN[month] + ' ح' + week); }, 300);
+    };
+    window.saveAbsence = function () {
+        if (!IS_EDIT_MODE) { showToast('⚠️ وضع عرض فقط — لا يمكن الحفظ'); return; }
+        var stage = (document.getElementById('abs-stage-sel') || {}).value || '', subj = (document.getElementById('abs-subj-sel') || {}).value || '';
+        var pk = getPick('abs');
+        try { logTeacherActivity('غياب', 'حفظ سجل الغياب — المرحلة: ' + stage + ' | ' + TN[pk.term] + ' (' + monthsLabel(pk.months) + ')' + (subj ? ' | المادة: ' + subj : '')); } catch (e) { }
+        try { if (stage) pk.months.forEach(function (m) { _recalcAttendanceForMonth(stage, m); }); } catch (e) { }
+        saveDB(); showToast('✅ تم حفظ سجل الغياب');
+    };
+    window.absSessionsChanged = function () { window.renderAbsence(); };
+    window.updateAbsenceSubjSess = function () { window.renderAbsence(); };
+
+    /* ═══════════ الطباعة: كشف مملوء ═══════════ */
+    var PB = 'page-break-before:always;break-before:page';
+    function titleFor(subj) { return subj === GEN ? 'كشف الحضور العام' : 'كشف غياب مادة ' + subj; }
+
+    function sheetHTML(stage, term, months, subj) {
+        var isGen = subj === GEN;
+        var students = _sortStudentsForPrint(DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); }), stage, '1');
+        var tStr = _getTeacherStrForPrint(stage);
+        if (tStr && !isGen) { var sr = (DB.subjects[stage] || []).find(function (x) { return x.name === subj; }); var tn = sr && _visibleTeacherNames(sr.teacher); if (tn) tStr = tn; }
+        var html = _getBuilderCSS() + _buildHeader(titleFor(subj) + ' — ' + TN[term], stage + ' — ' + DB.schoolYear + ' — ' + monthsLabel(months), tStr, students.length);
+        if (!students.length) return html + '<p style="text-align:center;padding:30px;color:#888">لا يوجد طلاب</p>';
+        var cols = months.map(function (m) { return { m: m, n: sess(m), y: getSchoolYearForMonth(m) }; });
+        var totalSess = cols.reduce(function (a, c) { return a + c.n; }, 0), absentStu = 0, grandAll = 0;
+        var rows = students.map(function (st, i) {
+            var grand = 0;
+            var cells = cols.map(function (c) {
+                var sub = 0, d = rec(st.id, c.m, subj), g = isGen ? {} : rec(st.id, c.m, GEN), tds = '';
+                for (var w = 1; w <= c.n; w++) {
+                    var v = (d[w] || g[w]) ? 1 : 0; sub += v;
+                    tds += '<td style="text-align:center;font-size:12px;color:' + (v ? '#c0392b' : '#155724') + ';' + (w === 1 ? 'border-right:2px solid #bbb' : '') + '">' + (v ? '✗' : '✓') + '</td>';
+                }
+                grand += sub;
+                return tds + '<td style="text-align:center;background:#f6f1e2"><span class="badge ' + (sub >= Math.ceil(c.n * 0.5) ? 'b-d' : sub > 0 ? 'b-w' : 'b-s') + '">' + sub + '</span></td>';
+            }).join('');
+            if (grand > 0) absentStu++; grandAll += grand;
+            return '<tr><td class="num">' + (i + 1) + '</td><td class="name">' + esc(st.name) + '</td>' + cells + '<td style="text-align:center;font-weight:700"><span class="badge ' + (grand >= Math.ceil(totalSess * 0.5) ? 'b-d' : grand > 0 ? 'b-w' : 'b-s') + '">' + grand + '</span></td></tr>';
+        }).join('');
+        html += _buildSummary([
+            { label: 'عدد الطلاب', val: students.length },
+            { label: 'غابوا في حصة+', val: absentStu, color: '#c0392b' },
+            { label: 'مواظبون', val: students.length - absentStu, color: '#155724' },
+            { label: 'إجمالي الحصص', val: totalSess },
+            { label: 'إجمالي الغياب', val: grandAll, color: grandAll ? '#c0392b' : '#155724' }
+        ]);
+        html += '<div class="sec-title">📅 ' + titleFor(subj) + ' — ' + TN[term] + ' — ' + stage + '</div>';
+        html += '<table class="data-table abs-table" style="width:100%;table-layout:fixed"><thead><tr><th rowspan="2" style="width:26px">#</th><th rowspan="2" style="text-align:right;width:130px">اسم الطالب</th>' +
+            cols.map(function (c) { return '<th colspan="' + (c.n + 1) + '" style="text-align:center;border-right:2px solid rgba(255,255,255,.4);font-size:11px">' + MN[c.m] + ' ' + c.y + '</th>'; }).join('') +
+            '<th rowspan="2" style="width:44px">الإجمالي</th></tr><tr>' +
+            cols.map(function (c) { var t = ''; for (var w = 1; w <= c.n; w++) t += '<th style="font-size:9px;font-weight:600;' + (w === 1 ? 'border-right:2px solid rgba(255,255,255,.4)' : '') + '">ح' + w + '</th>'; return t + '<th style="font-size:9px">غياب</th>'; }).join('') +
+            '</tr></thead><tbody>' + rows + '</tbody></table>';
+        return html + _buildPrintFooter(tStr);
+    }
+    function summaryHTML(stage, term, months) {
+        var students = _sortStudentsForPrint(DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); }), stage, '1');
+        var subjs = stageSubjects(stage), tStr = _getTeacherStrForPrint(stage);
+        var html = _getBuilderCSS() + _buildHeader('ملخص الحضور والغياب — ' + TN[term], stage + ' — ' + DB.schoolYear + ' — ' + monthsLabel(months), tStr, students.length);
+        if (!students.length) return html + '<p style="text-align:center;padding:30px;color:#888">لا يوجد طلاب</p>';
+        if (!subjs.length) return html + '<p style="text-align:center;padding:30px;color:#888">لا توجد مواد لهذه المرحلة</p>';
+        var totalPerSubj = months.reduce(function (a, m) { return a + sess(m); }, 0), tot = totalPerSubj * subjs.length;
+        var hasGen = students.some(function (s) { return months.some(function (m) { return Object.keys(rec(s.id, m, GEN)).length; }); });
+        function cnt(sid, sj) { var a = 0; months.forEach(function (m) { var se = sess(m); for (var w = 1; w <= se; w++) if (sj === GEN ? rec(sid, m, GEN)[w] : isAbsFor(sid, m, sj, w)) a++; }); return a; }
+        var absentStu = 0;
+        var body = students.map(function (st, i) {
+            var g = 0, tds = subjs.map(function (sj) { var a = cnt(st.id, sj); g += a; return '<td style="text-align:center"><span class="badge ' + (a >= Math.ceil(totalPerSubj * 0.5) ? 'b-d' : a > 0 ? 'b-w' : 'b-s') + '">' + a + '</span></td>'; }).join('');
+            if (g > 0) absentStu++;
+            var gen = hasGen ? '<td style="text-align:center;background:#f6f1e2">' + cnt(st.id, GEN) + '</td>' : '';
+            var pct = tot > 0 ? (g / tot * 100) : 0;
+            return '<tr><td class="num">' + (i + 1) + '</td><td class="name">' + esc(st.name) + '</td>' + tds + gen + '<td style="text-align:center;font-weight:700">' + g + '</td><td style="text-align:center;font-weight:700;color:' + (pct >= (DB.settings.absMaxPct || 60) ? '#c0392b' : pct >= (DB.settings.absWarnPct || 33) ? '#b9770e' : '#155724') + '">' + pct.toFixed(0) + '%</td></tr>';
+        }).join('');
+        html += _buildSummary([
+            { label: 'عدد الطلاب', val: students.length },
+            { label: 'غابوا في حصة+', val: absentStu, color: '#c0392b' },
+            { label: 'مواظبون', val: students.length - absentStu, color: '#155724' },
+            { label: 'حصص الترم لكل مادة', val: totalPerSubj }
+        ]);
+        html += '<div class="sec-title">📅 ملخص غياب ' + TN[term] + ' — ' + stage + '</div>';
+        html += '<table class="data-table abs-table" style="width:100%"><thead><tr><th style="width:26px">#</th><th style="text-align:right;width:150px">اسم الطالب</th>' +
+            subjs.map(function (sj) { return '<th style="font-size:10px">' + esc(sj) + '</th>'; }).join('') + (hasGen ? '<th style="font-size:10px">' + GEN + '</th>' : '') +
+            '<th style="width:48px">الإجمالي</th><th style="width:44px">النسبة</th></tr></thead><tbody>' + body + '</tbody></table>';
+        return html + _buildPrintFooter(tStr);
+    }
+    /* mode: 'subjects' | 'general' | 'summary' | subject-name */
+    window.buildAbsenceHTML = function (stage, months, mode) {
+        if (typeof months === 'number') months = [months];
+        months = sortM(months || []);
+        var term = termOfMonth(months[0]) || (getPick('abs').term) || 1;
+        if (!months.length) return '';
+        if (mode === 'general') return sheetHTML(stage, term, months, GEN);
+        if (!mode || mode === 'summary') return summaryHTML(stage, term, months);
+        if (mode === 'subjects') {
+            var subjs = stageSubjects(stage), out = '';
+            if (!subjs.length) return summaryHTML(stage, term, months);
+            subjs.forEach(function (sj, i) { var p = sheetHTML(stage, term, months, sj); out += i ? '<div style="' + PB + '">' + p + '</div>' : p; });
+            return out;
+        }
+        return sheetHTML(stage, term, months, mode);
+    };
+    AB.buildAbsenceHTML = window.buildAbsenceHTML;
+
+    function pickTerm(p) { var pk = getPick(p); return pk; }
+    function fname(base, st, pk, extra) { return base + '_' + (st || 'كل_المراحل') + '_' + TN[pk.term].replace(/ /g, '_') + (extra ? '_' + extra : ''); }
+
+    AB.printEntry = function () {
+        var stage = (document.getElementById('abs-stage-sel') || { value: STAGES[0] }).value, subj = (document.getElementById('abs-subj-sel') || {}).value;
+        var pk = getPick('abs'); if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
+        setPrint(window.buildAbsenceHTML(stage, pk.months, subj || 'summary'), fname('غياب', stage, pk, subj === GEN ? 'عام' : subj), 'landscape');
+    };
+    window.printAbsence = function () {
+        var st = (document.getElementById('print-stage-abs') || { value: '' }).value, pk = getPick('print-abs');
+        var mode = (document.getElementById('print-abs-mode') || { value: 'subjects' }).value;
+        if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
+        var one = function (s) { return window.buildAbsenceHTML(s, pk.months, mode); };
+        var html = st ? one(st) : _buildAllStagesHTML(one);
+        if (!html) { showToast('⚠️ لا يوجد طلاب'); return; }
+        setPrint(html, fname('غياب', st, pk, { subjects: 'كل_مادة', general: 'عام', summary: 'ملخص' }[mode]), 'landscape');
+    };
+    window.printAllAbsence = function () {
+        var pk = getPick('abs'); if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
+        var chunks = [];
+        STAGES.forEach(function (st) {
+            if (!DB.students.some(function (s) { return s.stage === st && !isGraduate(s); })) return;
+            stageSubjects(st).forEach(function (sj) { chunks.push({ html: sheetHTML(st, pk.term, pk.months, sj), orientation: 'landscape' }); });
+        });
+        if (!chunks.length) { showToast('⚠️ لا يوجد طلاب'); return; }
+        setPrintChunks(chunks, 'غياب_كل_المراحل_' + TN[pk.term].replace(/ /g, '_'), 'landscape');
+    };
+
+    /* ═══════════ الطباعة: كشف OCR فارغ ═══════════ */
+    function blankHTML(stage, term, months, subj, count) {
+        var useNames = count === 0, isGen = subj === GEN;
+        var names = useNames ? _sortStudentsForPrint(DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); }), stage, '1').map(function (s) { return s.name; }) : Array.from({ length: count }, function () { return ''; });
+        var rowCount = useNames ? names.length : count;
+        var cols = months.map(function (m) { return { m: m, n: Math.max(1, Math.min(6, sess(m))), y: getSchoolYearForMonth(m) }; });
+        var totalSess = cols.reduce(function (a, c) { return a + c.n; }, 0);
+        var avail = 214, bw = Math.max(4.2, Math.min(9, avail / (totalSess + 1) - 1.6)), bh = 8;
+        var stageIdx = STAGES.indexOf(stage), yy = (typeof shortYear === 'function') ? shortYear(DB.schoolYear) : '';
+        var subjIdx = isGen ? 'G' : stageSubjects(stage).indexOf(subj);
+        var PER = 10, chunks = [];
+        for (var i = 0; i < rowCount; i += PER) chunks.push([i, Math.min(i + PER, rowCount)]);
+        if (!chunks.length) chunks.push([0, 0]);
+        var html = _ocrCSS() + '<style>.abx{width:' + bw.toFixed(1) + 'mm;height:' + bh + 'mm;border:2.2px solid #000;background:#fff;display:inline-block;vertical-align:middle;margin:0 auto}.ab-subhdr{background:#0d2645;color:#fff;font-size:3mm;padding:1.5mm 1mm}.ocr-tbl td.mg,.ocr-tbl th.mg{border-right:3.4px solid #000}</style>';
+        var pageNo = 0;
+        chunks.forEach(function (rg) {
+            pageNo++;
+            var rs = rg[0], re = rg[1];
+            var idStr = 'BSH-ABS|S' + stageIdx + '|T' + term + '|M' + months.join('-') + '|W' + cols.map(function (c) { return c.n; }).join('-') + '|Y' + yy + '|U' + subjIdx + '|P' + pageNo + '/' + chunks.length + '|R' + (rs + 1) + '-' + re;
+            var qr = _ocrQR(idStr);
+            html += '<div class="ocr-page"><div class="amark tl"></div><div class="amark tr"></div><div class="amark bl"></div><div class="amark br"></div>' +
+                '<div class="ocr-top"><div class="ocr-qr">' + (qr ? '<img src="' + qr + '" alt="QR">' : '<div style="width:19mm;height:19mm;border:1px solid #000"></div>') + '<div class="ocr-qr-cap">معرّف الربط الآلي</div></div>' +
+                '<div class="ocr-top-mid"><div class="ocr-school">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس</div><div class="ocr-title">' + titleFor(subj) + ' — ' + TN[term] + ' — ' + esc(stage) + '</div>' +
+                '<div class="ocr-meta">' + DB.schoolYear + ' — ' + monthsLabel(months) + ' — ' + rowCount + ' طالب — ' + totalSess + ' حصة</div><div class="ocr-id">' + idStr + '</div></div>' +
+                '<div class="ocr-qr"><div style="font-size:3mm;font-weight:900">صفحة</div><div style="font-size:8mm;font-weight:900;line-height:1">' + pageNo + '</div><div style="font-size:3mm;font-weight:700">من ' + chunks.length + '</div></div></div>' +
+                '<div class="ocr-table-wrap"><table class="ocr-tbl"><thead><tr><th class="th-num" rowspan="2">#</th><th class="th-name" rowspan="2">اسم الطالب</th>' +
+                cols.map(function (c) { return '<th class="ab-subhdr mg" colspan="' + c.n + '">' + MN[c.m] + ' ' + c.y + '</th>'; }).join('') +
+                '<th class="th-num mg" rowspan="2" style="width:12mm">إجمالي<br>الغياب</th></tr><tr>' +
+                cols.map(function (c) { var t = ''; for (var w = 1; w <= c.n; w++) t += '<th class="' + (w === 1 ? 'mg' : '') + '" style="font-size:2.8mm;padding:1mm 0">ح' + w + '</th>'; return t; }).join('') +
+                '</tr></thead><tbody>';
+            for (var r = rs; r < re; r++) {
+                html += '<tr><td class="td-num" style="font-size:2.8mm">' + (r + 1) + '</td><td class="td-name" style="font-size:2.8mm;padding:0 2mm">' + esc(names[r] || '') + '</td>' +
+                    cols.map(function (c) { var t = ''; for (var w = 1; w <= c.n; w++) t += '<td class="oc ' + (w === 1 ? 'mg' : '') + '" style="padding:1mm 0"><span class="abx"></span></td>'; return t; }).join('') +
+                    '<td class="oc mg"><span class="abx" style="border-style:dashed;width:9mm"></span></td></tr>';
+            }
+            html += '</tbody></table></div><div class="ocr-note">📷 تعليمات المسح: صوّر الورقة كاملة بإضاءة جيدة بحيث تظهر علامات الأركان السوداء الأربعة. اكتب علامة (✗) واضحة داخل المربع إذا غاب الطالب في تلك الحصة، واترك المربع فارغًا تمامًا إن كان حاضرًا. الخط السميك يفصل بين الأشهر.</div>' +
+                '<div class="ocr-foot">كل عمود (ح) = حصة/أسبوع داخل الشهر · ' + (isGen ? 'كشف الحضور العام: الغياب يُحتسب في كل المواد' : 'كشف مادة ' + esc(subj)) + '</div></div>';
+        });
+        return html;
+    }
+    window.buildBlankAbsenceHTML = function (stage, months, count, mode) {
+        if (typeof months === 'number') months = [months];
+        months = sortM(months || []);
+        var term = termOfMonth(months[0]) || getPick('print-absb').term || 1;
+        if (mode === 'general') return blankHTML(stage, term, months, GEN, count);
+        var subjs = stageSubjects(stage); if (!subjs.length) subjs = ['مادة 1'];
+        return subjs.map(function (sj) { return blankHTML(stage, term, months, sj, count); }).join('');
+    };
+    window.printBlankAbsence = function (save) {
+        var st = (document.getElementById('print-stage-abs-blank') || { value: STAGES[0] }).value, pk = getPick('print-absb');
+        var mode = (document.getElementById('print-absb-mode') || { value: 'subjects' }).value;
+        var nm = (document.getElementById('print-blank-abs-names-mode') || { value: 'db' }).value;
+        var cnt = +(document.getElementById('print-blank-abs-count') || { value: 30 }).value || 30, cntArg = nm === 'db' ? 0 : cnt;
+        if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
+        var tag = fname('كشف_غياب_OCR', st, pk, mode === 'general' ? 'عام' : 'كل_مادة');
+        if (!st) {
+            var html = '';
+            STAGES.forEach(function (s) {
+                if (cntArg === 0 && !DB.students.some(function (x) { return x.stage === s && !isGraduate(x); })) return;
+                html += window.buildBlankAbsenceHTML(s, pk.months, cntArg, mode);
+            });
+            if (!html) { showToast('⚠️ لا يوجد طلاب لأي مرحلة'); return; }
+            _ocrOut(html, tag, save);
+        } else _ocrOut(window.buildBlankAbsenceHTML(st, pk.months, cntArg, mode), tag, save);
+    };
+
+    /* ═══════════ استيراد الغياب بـ OCR ═══════════ */
+    window.openAbsenceImport = function () {
+        var ss = document.getElementById('abs-import-stage');
+        if (ss) {
+            var cur = (document.getElementById('abs-stage-sel') || {}).value || '';
+            ss.innerHTML = STAGES.map(function (s) { return '<option>' + s + '</option>'; }).join('');
+            if (cur && STAGES.indexOf(cur) >= 0) ss.value = cur;
+            ss.onchange = fillImportSubj;
+        }
+        var ab = SEL['abs']; if (ab) { SEL['abs-import'] = { term: ab.term, months: ab.months ? ab.months.slice() : null }; }
+        renderPicker('abs-import');
+        fillImportSubj();
+        window._absImagesB64 = []; _renderAbsenceThumbs();
+        var r = document.getElementById('abs-ai-result'); if (r) r.innerHTML = '';
+        var ib = document.getElementById('abs-import-btn'); if (ib) ib.style.display = 'none';
+        onAbsAIProviderChange(); openModal('modal-import-absence');
+    };
+    function fillImportSubj() {
+        var sel = document.getElementById('abs-import-subj'); if (!sel) return;
+        var stage = (document.getElementById('abs-import-stage') || {}).value, cur = sel.value;
+        sel.innerHTML = '<option value="auto">🔎 تلقائي (من عنوان كل ورقة)</option>' + stageSubjects(stage).map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '<option value="' + GEN + '">📋 ' + GEN + '</option>';
+        var want = cur || (document.getElementById('abs-subj-sel') || {}).value;
+        if (want) sel.value = want; if (!sel.value) sel.value = 'auto';
+    }
+    window.analyzeAbsenceImagesAI = async function () {
+        var imgs = window._absImagesB64 || [];
+        if (!imgs.length) { showToast('⚠️ ارفع صورة واحدة على الأقل'); return; }
+        var provider = _getAbsAIProvider(), key = _getAbsAIKey();
+        if (!key && provider !== 'lovable') { showToast('⚠️ أدخل مفتاح الـ API أولاً واحفظه'); return; }
+        var stage = (document.getElementById('abs-import-stage') || { value: '' }).value;
+        if (!stage) { showToast('⚠️ اختر المرحلة أولاً'); return; }
+        var pk = getPick('abs-import'); if (!pk.months.length) { showToast('⚠️ اختر شهرًا واحدًا على الأقل'); return; }
+        var subjSel = (document.getElementById('abs-import-subj') || { value: 'auto' }).value;
+        var students = DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); }).map(function (s) { return s.name; });
+        var subjList = stageSubjects(stage).concat([GEN]);
+        var cols = pk.months.map(function (m) { return { m: m, n: Math.max(1, Math.min(6, sess(m))) }; });
+        var colDesc = cols.map(function (c) { return MN[c.m] + ' (شهر ' + c.m + ') = ' + c.n + ' حصص'; }).join('، ');
+        var subjRule = subjSel === 'auto' ? 'اقرأ اسم المادة من عنوان كل ورقة (مثال: «كشف غياب مادة ...» أو «كشف الحضور العام»). الحضور العام اسمه بالضبط «' + GEN + '». المواد الممكنة: ' + subjList.join('، ')
+            : 'كل الصور لكشف مادة واحدة هي: «' + subjSel + '».';
+        var prompt = 'أنت مساعد دقيق لاستخراج بيانات الغياب من كشوف رصد غياب مدرسية مصوّرة (نظام OCR).\n' +
+            'كل ورقة خاصة بمادة واحدة (أو كشف حضور عام) ولترم كامل: أسماء الطلاب مطبوعة في عمود «اسم الطالب»، ثم مجموعات أعمدة، كل مجموعة لشهر (عنوانها اسم الشهر) وتحتها أعمدة الحصص ح1، ح2، ... وفي الآخر عمود إجمالي الغياب (تجاهله).\n' +
+            'داخل كل مربع يكتب المدرس علامة (✗) إذا غاب الطالب، والمربع الفارغ تمامًا = حاضر.\n\n' +
+            'الأشهر وعدد الحصص بالترتيب (من اليمين لليسار): ' + colDesc + '\n' + subjRule + '\n\n' +
+            'أسماء الطلاب المتوقعة (طابِق الأسماء المطبوعة معها قدر الإمكان):\n' + students.join(' | ') + '\n\n' +
+            'أعِد JSON فقط بدون أي نص آخر بهذا الشكل بالضبط:\n' +
+            '{"sheets":[{"subject":"اسم المادة","rows":[{"name":"اسم الطالب","absence":{"9":[1,3],"10":[2]}}]}]}\n\n' +
+            'قواعد مهمة:\n- مفاتيح absence هي رقم الشهر (1-12) وقيمتها أرقام الحصص التي غاب فيها فقط.\n- لا تضف شهرًا لم يغب فيه الطالب. إن لم يغب الطالب إطلاقًا اجعل absence كائنًا فارغًا {}.\n' +
+            '- لا تتجاوز عدد الحصص المذكور لكل شهر.\n- ضع في sheets عنصرًا لكل ورقة/مادة مختلفة، ولا تخترع طلابًا غير موجودين.';
+        var statusEl = document.getElementById('abs-ai-status'), resultEl = document.getElementById('abs-ai-result');
+        statusEl.style.display = 'block'; resultEl.innerHTML = '';
+        try {
+            var text = await _callVision(provider, key, prompt, imgs);
+            var clean = String(text || '').replace(/```json|```/g, '').trim();
+            var parsed; try { parsed = JSON.parse(clean); } catch (e) { var a = clean.indexOf('{'), b = clean.lastIndexOf('}'); parsed = JSON.parse(clean.slice(a, b + 1)); }
+            statusEl.style.display = 'none';
+            var sheets = parsed.sheets || (parsed.rows ? [{ subject: subjSel === 'auto' ? '' : subjSel, rows: parsed.rows }] : []);
+            if (subjSel !== 'auto') sheets.forEach(function (sh) { sh.subject = subjSel; });
+            sheets = sheets.filter(function (sh) { return sh && sh.rows && sh.rows.length; });
+            if (!sheets.length) { resultEl.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px">لم يتم العثور على بيانات غياب — تأكد من وضوح الصور</div>'; return; }
+            window._absImportData = { sheets: sheets, stage: stage, term: pk.term, months: pk.months, cols: cols };
+            renderAIAbsencePreview(sheets, stage);
+        } catch (err) {
+            statusEl.style.display = 'none';
+            resultEl.innerHTML = '<div style="background:#fee;border:1px solid #fcc;border-radius:10px;padding:12px;color:#c00;font-size:12px">❌ فشل التحليل — ' + esc(err.message || err) + '<br><small>تأكد من صحة المفتاح، ووضوح الصور، واختيار الأشهر الصحيحة</small></div>';
+        }
+    };
+    function monthOfKey(k) {
+        var n = +k; if (n >= 1 && n <= 12) return n;
+        for (var m = 1; m <= 12; m++) if (String(k).indexOf(MN[m]) >= 0) return m;
+        return 0;
+    }
+    window.renderAIAbsencePreview = function (sheets, stage) {
+        var resultEl = document.getElementById('abs-ai-result'), d = window._absImportData || {};
+        var tot = 0, nStu = 0;
+        sheets.forEach(function (sh) { nStu += sh.rows.length; sh.rows.forEach(function (r) { Object.keys(r.absence || {}).forEach(function (k) { if (Array.isArray(r.absence[k])) tot += r.absence[k].length; }); }); });
+        var html = '<div style="background:#f0fff4;border:1px solid #b8e6cc;border-radius:10px;padding:10px 14px;font-size:12px;font-weight:700;color:#1a5c2a;margin-bottom:8px">✅ تم استخراج ' + sheets.length + ' كشف — ' + nStu + ' صف طالب — إجمالي ' + tot + ' علامة غياب</div>';
+        sheets.forEach(function (sh) {
+            var ms = d.months || [];
+            html += '<div style="font-weight:800;font-size:12px;margin:8px 0 4px;color:var(--navy)">' + (sh.subject ? esc(sh.subject) : 'مادة غير محددة') + '</div><div class="tw"><table><thead><tr><th style="text-align:right">الاسم</th>' + ms.map(function (m) { return '<th>' + MN[m] + '</th>'; }).join('') + '</tr></thead><tbody>';
+            sh.rows.slice(0, 8).forEach(function (r) {
+                var byM = {}; Object.keys(r.absence || {}).forEach(function (k) { var m = monthOfKey(k); if (m) byM[m] = r.absence[k]; });
+                html += '<tr><td style="text-align:right;font-weight:700;font-size:12px">' + esc(r.name) + '</td>' + ms.map(function (m) { var a = byM[m]; return '<td style="font-size:11px;color:' + (a && a.length ? '#c0392b' : '#155724') + '">' + (a && a.length ? '✗ ' + a.join('،') : '—') + '</td>'; }).join('') + '</tr>';
+            });
+            if (sh.rows.length > 8) html += '<tr><td colspan="' + (ms.length + 1) + '" style="text-align:center;color:var(--muted);font-size:11px">... و ' + (sh.rows.length - 8) + ' طالب آخر</td></tr>';
+            html += '</tbody></table></div>';
+        });
+        resultEl.innerHTML = html;
+        var ib = document.getElementById('abs-import-btn'); if (ib) ib.style.display = 'inline-flex';
+    };
+    window.confirmImportAbsence = function () {
+        if (!IS_EDIT_MODE) { showToast('⚠️ وضع عرض فقط — سجّل دخولك للتعديل'); return; }
+        var d = window._absImportData;
+        if (!d || !d.sheets || !d.sheets.length) { showToast('⚠️ لا توجد بيانات للاستيراد'); return; }
+        var stage = d.stage, students = DB.students.filter(function (s) { return s.stage === stage && !isGraduate(s); });
+        var subjNames = stageSubjects(stage);
+        if (!DB.absence) DB.absence = {};
+        function nAr(s) { return String(s || '').trim().replace(/[ًٌٍَُِّْ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' '); }
+        function fuzzyStu(nm) {
+            if (!nm) return null; nm = String(nm).trim();
+            var st = students.find(function (s) { return s.name === nm; }); if (st) return st;
+            var n = nAr(nm); st = students.find(function (s) { return nAr(s.name) === n; }); if (st) return st;
+            st = students.find(function (s) { return nAr(s.name).indexOf(n) >= 0 || n.indexOf(nAr(s.name)) >= 0; }); if (st) return st;
+            var parts = n.split(' ').slice(0, 2).join(' ');
+            return students.find(function (s) { return nAr(s.name).indexOf(parts) === 0; }) || null;
+        }
+        function fuzzySubj(sn) {
+            if (!sn) return null; var n = nAr(sn);
+            if (n === nAr(GEN) || n.indexOf('عام') >= 0 && n.indexOf('حضور') >= 0) return GEN;
+            if (subjNames.indexOf(sn) >= 0) return sn;
+            var f = subjNames.find(function (s) { return nAr(s) === n; }); if (f) return f;
+            return subjNames.find(function (s) { return nAr(s).indexOf(n) >= 0 || n.indexOf(nAr(s)) >= 0; }) || null;
+        }
+        var cap = {}; d.cols.forEach(function (c) { cap[c.m] = c.n; });
+        var applied = 0, marks = 0, skipped = 0, unknownSubj = [];
+        d.sheets.forEach(function (sh) {
+            var subj = fuzzySubj(sh.subject);
+            if (!subj) { unknownSubj.push(sh.subject || '؟'); return; }
+            sh.rows.forEach(function (row) {
+                var st = fuzzyStu(row.name); if (!st) { skipped++; return; }
+                var touched = false;
+                Object.keys(row.absence || {}).forEach(function (mk) {
+                    var m = monthOfKey(mk), weeks = row.absence[mk];
+                    if (!m || !cap[m] || !Array.isArray(weeks)) return;
+                    var k = st.id + '_' + m + '_' + subj;
+                    weeks.forEach(function (w) { var ww = +w; if (ww > 0 && ww <= cap[m]) { if (!DB.absence[k]) DB.absence[k] = {}; DB.absence[k][ww] = 1; marks++; touched = true; } });
+                });
+                if (touched) applied++;
+            });
+        });
+        try { d.months.forEach(function (m) { _recalcAttendanceForMonth(stage, m); }); } catch (e) { }
+        saveDB(); closeModal('modal-import-absence');
+        if (typeof renderAbsence === 'function') renderAbsence();
+        try { if (typeof renderExamsTable === 'function') renderExamsTable(); } catch (e) { }
+        try { logTeacherActivity('غياب', 'استيراد غياب من صور OCR — المرحلة: ' + stage + ' | ' + TN[d.term] + ' (' + monthsLabel(d.months) + ') | ' + applied + ' طالب | ' + marks + ' غياب'); } catch (e) { }
+        showToast('✅ تم استيراد غياب ' + applied + ' طالب (' + marks + ' علامة)' + (unknownSubj.length ? ' — تعذّر تحديد المادة: ' + unknownSubj.join('، ') : '') + (skipped ? ' — ' + skipped + ' اسم لم يُطابَق' : ''));
+    };
+
+    /* ═══════════ ملف الطالب / تقرير / واتساب / لوحة التنبيه ═══════════ */
+    function pctColor(p) { return p >= (DB.settings.absMaxPct || 60) ? '#c0392b' : p >= (DB.settings.absWarnPct || 33) ? '#e67e22' : '#27ae60'; }
+    window._spGetAbsTotal = function (s) { return yearStat(s).abs; };
+    window._spAbsence = function (s) {
+        var y = yearStat(s), sc = pctColor(y.tot > 0 ? y.abs / y.tot * 100 : 0), totalPct = y.tot > 0 ? y.abs / y.tot * 100 : 0;
+        var rows = y.terms.map(function (t) {
+            var tp = t.tot > 0 ? t.abs / t.tot * 100 : 0, tc = pctColor(tp);
+            return '<div style="margin-top:12px;border:1px solid var(--border);border-radius:12px;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg);font-weight:800;font-size:13px;color:var(--navy)"><span>' + TN[t.term] + '</span><span style="color:' + tc + '">' + t.abs + ' / ' + t.tot + ' — ' + tp.toFixed(0) + '%</span></div><div style="padding:2px 12px 6px">' +
+                (t.months.length ? t.months.map(function (r) {
+                    var p = r.tot > 0 ? r.abs / r.tot * 100 : 0, col = pctColor(p);
+                    return '<div style="display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--bg)"><div style="min-width:62px;font-size:12px;font-weight:700;color:var(--navy)">' + MN[r.m] + '</div><div style="flex:1;background:var(--bg);border-radius:5px;height:10px;overflow:hidden"><div style="background:' + col + ';height:100%;width:' + (r.tot > 0 ? p.toFixed(0) : 0) + '%;border-radius:5px"></div></div><div style="min-width:56px;text-align:center;font-size:12px;font-weight:700;color:' + col + '">' + r.abs + '/' + r.tot + '</div><span style="font-size:14px">' + (r.abs === 0 ? '✅' : '❌') + '</span></div>';
+                }).join('') : '<div style="padding:8px;color:var(--muted);font-size:12px">لا توجد أشهر محددة لهذا الترم</div>') + '</div></div>';
+        }).join('');
+        return '<div style="display:grid;gap:12px;margin-bottom:12px" class="resp-3col-grid"><div style="background:' + sc + '18;border:2px solid ' + sc + ';border-radius:12px;padding:14px;text-align:center"><div style="font-size:28px;font-weight:900;color:' + sc + '">' + y.abs + '</div><div style="font-size:11px;color:var(--muted)">حصص غياب</div></div>' +
+            '<div style="background:#e8f5e918;border:2px solid #27ae60;border-radius:12px;padding:14px;text-align:center"><div style="font-size:28px;font-weight:900;color:#27ae60">' + (y.tot - y.abs) + '</div><div style="font-size:11px;color:var(--muted)">حصور</div></div>' +
+            '<div style="background:' + sc + '18;border:2px solid ' + sc + ';border-radius:12px;padding:14px;text-align:center"><div style="font-size:28px;font-weight:900;color:' + sc + '">' + totalPct.toFixed(1) + '%</div><div style="font-size:11px;color:var(--muted)">نسبة الغياب</div></div></div>' +
+            '<div style="font-weight:700;font-size:12px;color:var(--muted)">التفاصيل لكل ترم</div>' + rows;
+    };
+    /* نص الغياب في تقرير الطالب المطبوع */
+    AB.reportHTML = function (s) {
+        var y = yearStat(s);
+        var body = y.terms.map(function (t) {
+            return '<tr style="background:#f6f1e2;font-weight:700"><td>' + TN[t.term] + '</td><td style="text-align:center">' + t.abs + '</td><td style="text-align:center">' + t.tot + '</td><td style="text-align:center">' + (t.tot > 0 ? (t.abs / t.tot * 100).toFixed(0) + '%' : '—') + '</td></tr>' +
+                t.months.map(function (r) { return '<tr><td style="padding-right:18px">' + MN[r.m] + '</td><td style="text-align:center">' + r.abs + '</td><td style="text-align:center">' + r.tot + '</td><td style="text-align:center;font-weight:700">' + (r.tot > 0 ? (r.abs / r.tot * 100).toFixed(0) + '%' : '—') + '</td></tr>'; }).join('');
+        }).join('');
+        return '<h3>سجل الغياب (إجمالي: ' + y.abs + ' حصة)</h3><table><thead><tr><th>الترم / الشهر</th><th>غياب</th><th>إجمالي الحصص</th><th>النسبة</th></tr></thead><tbody>' + body + '</tbody></table>';
+    };
+    AB.whatsappText = function (s) {
+        var y = yearStat(s), lines = [];
+        y.terms.forEach(function (t) {
+            if (t.abs <= 0) return;
+            lines.push('• ' + TN[t.term] + ': ' + t.abs + ' حصة من ' + t.tot);
+            t.months.forEach(function (r) { if (r.abs > 0) lines.push('   ◦ ' + MN[r.m] + ': ' + r.abs + ' حصة'); });
+        });
+        return { abs: y.abs, tot: y.tot, lines: lines };
+    };
+
+    /* ═══════════ الإعدادات: اختيار أشهر كل ترم بالضغط ═══════════ */
+    function readSettingsMonths(i) {
+        var el = document.getElementById('set-att-t' + i); if (!el) return [];
+        return String(el.value || '').split(/[،,\s]+/).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x >= 1 && x <= 12; });
+    }
+    function paintSettingsChips() {
+        for (var i = 1; i <= 3; i++) {
+            var inp = document.getElementById('set-att-t' + i); if (!inp) continue;
+            inp.style.display = 'none';
+            var box = document.getElementById('set-att-chips-' + i);
+            if (!box) { box = document.createElement('div'); box.id = 'set-att-chips-' + i; box.className = 'abp-chips'; inp.parentNode.appendChild(box); }
+            var cur = readSettingsMonths(i);
+            box.innerHTML = ORDER.map(function (m) { var on = cur.indexOf(m) >= 0; return '<label class="abp-chip' + (on ? ' on' : '') + '" onclick="AB.setMonth(' + i + ',' + m + ',event)">' + MN[m] + '</label>'; }).join('');
+        }
+    }
+    AB.setMonth = function (term, m, ev) {
+        if (ev) ev.preventDefault();
+        var cur = readSettingsMonths(term), has = cur.indexOf(m) >= 0;
+        for (var i = 1; i <= 3; i++) {   // الشهر ينتمي لترم واحد فقط
+            var arr = readSettingsMonths(i).filter(function (x) { return x !== m; });
+            if (i === term && !has) arr.push(m);
+            document.getElementById('set-att-t' + i).value = sortM(arr).join(',');
+        }
+        paintSettingsChips();
+    };
+    var _lsf = window.loadSettingsForm;
+    if (typeof _lsf === 'function') window.loadSettingsForm = function () { var r = _lsf.apply(this, arguments); try { paintSettingsChips(); } catch (e) { } return r; };
+    var _sas = window.saveAutoAttendanceSettings;
+    if (typeof _sas === 'function') window.saveAutoAttendanceSettings = function () {
+        var r = _sas.apply(this, arguments);
+        try { Object.keys(SEL).forEach(function (p) { SEL[p].months = null; }); } catch (e) { }
+        return r;
+    };
+
+    /* ═══════════ صفحة الطباعة ═══════════ */
+    var _pps = window.populatePrintSelects;
+    window.populatePrintSelects = function () {
+        var r = typeof _pps === 'function' ? _pps.apply(this, arguments) : undefined;
+        try { renderPicker('print-abs'); renderPicker('print-absb'); } catch (e) { }
+        return r;
+    };
+    window.AB_init = function () { try { renderPicker('print-abs'); renderPicker('print-absb'); } catch (e) { } };
+})();
+
 </script>
 </body>
 </html>
