@@ -7002,6 +7002,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <div style="font-size:11px;color:var(--muted);margin-bottom:8px;line-height:1.6">🔳 نموذج بخانات رقمية منفصلة + علامات محاذاة + QR — جاهز لاستخراج الدرجات تلقائياً بالذكاء الاصطناعي من صورة موبايل.</div>
                             <button class="btn btn-success allow-ro" style="width:100%" onclick="printBlankExams()">🖨️
                                 طباعة كشف OCR</button>
+                            <button class="btn btn-primary allow-ro" style="width:100%;margin-top:6px" onclick="printBlankExams(true)">💾 حفظ PDF في فولدر المدرسة</button>
                         </div>
 
                         <div class="card">
@@ -7081,6 +7082,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <div style="font-size:11px;color:var(--muted);margin-bottom:8px;line-height:1.6">🔲 نموذج OCR منظَّم: خانات منفصلة لكل حصة + علامات محاذاة + QR — جاهز لاستخراج الغياب تلقائيًا بالذكاء الاصطناعي من صورة موبايل (زر «استيراد غياب OCR» في صفحة سجل الغياب).</div>
                             <button class="btn btn-success allow-ro" style="width:100%" onclick="printBlankAbsence()">🖨️
                                 طباعة كشف OCR فارغ</button>
+                            <button class="btn btn-primary allow-ro" style="width:100%;margin-top:6px" onclick="printBlankAbsence(true)">💾 حفظ PDF في فولدر المدرسة</button>
                         </div>
 
                         <div class="card">
@@ -18218,6 +18220,21 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
             return html;
         }
 
+        // حفظ كشوف OCR كملف PDF (صفحة لكل ورقة، A4 أفقي) بدل نافذة الطباعة — فيتحفظ تلقائياً في فولدر المدرسة
+        async function _saveOCRPdf(bodyHTML, title) {
+            const doc = new DOMParser().parseFromString('<html><body>' + bodyHTML + '</body></html>', 'text/html');
+            const css = Array.from(doc.querySelectorAll('style')).map(x => x.outerHTML).join('');
+            const pages = Array.from(doc.querySelectorAll('.ocr-page'));
+            if (!pages.length) { showToast('⚠️ لا توجد صفحات للحفظ'); return; }
+            const font = '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap");</style>';
+            const extra = '<style>.ef-page .ocr-page{width:287mm!important;height:200mm!important;min-height:200mm!important;max-height:200mm!important;margin:5mm!important;overflow:hidden!important;page-break-after:auto!important}'
+                + '.ef-page .ocr-qr img{width:17mm!important;height:17mm!important;object-fit:fill!important;display:block!important;border:1px solid #000!important}</style>';
+            const html = pages.map(p => '<div class="ef-page">' + font + css + extra + p.outerHTML + '</div>').join('');
+            window.__pdfNoPageNums = true;
+            try { await _exportHTMLtoPDF(html, 'landscape', title, (i, n) => { try { showToast('⏳ صفحة ' + (i + 1) + ' من ' + n); } catch (e) { } }); }
+            finally { window.__pdfNoPageNums = false; }
+        }
+        const _ocrOut = (html, title, save) => save ? _saveOCRPdf(html, title) : _printOCRWindow(html, title);
         function _printOCRWindow(bodyHTML, title) {
             const head = `<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">`
                 + `<style>
@@ -19523,7 +19540,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
         }
 
 
-        function printBlankExams() {
+        function printBlankExams(save) {
             const st = (document.getElementById('print-stage-exams-blank') || { value: '' }).value;
             const tr = (document.getElementById('print-term-exams-blank') || { value: '1' }).value;
             const mode = (document.getElementById('print-blank-names-mode') || { value: 'db' }).value;
@@ -19537,9 +19554,9 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                     html += buildBlankExamsHTML(s, tr, cntArg);
                 });
                 if (!html) { showToast('⚠️ لا توجد مواد/طلاب لأي مرحلة'); return; }
-                _printOCRWindow(html, `كشف_OCR_كل_المراحل_الترم_${tr}`);
+                _ocrOut(html, save ? `كشف_رصد_درجات_OCR_كل_المراحل_الترم_${tr}` : `كشف_OCR_كل_المراحل_الترم_${tr}`, save);
             } else {
-                _printOCRWindow(buildBlankExamsHTML(st, tr, cntArg), `كشف_OCR_${st}_الترم_${tr}`);
+                _ocrOut(buildBlankExamsHTML(st, tr, cntArg), save ? `كشف_رصد_درجات_OCR_${st}_الترم_${tr}` : `كشف_OCR_${st}_الترم_${tr}`, save);
             }
         }
         // =========================================================
@@ -19713,7 +19730,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
 
         function printAnnualByStage() { const st = (document.getElementById('print-stage-annual') || { value: '' }).value; const html = st ? buildAnnualHTML(st) : _buildAllStagesHTML(s => buildAnnualHTML(s)); if (!html) { showToast('⚠️ لا يوجد طلاب'); return; } printCertsNativeRaw(html, st ? `النتيجة السنوية - ${st}` : 'النتيجة السنوية - كل المراحل'); }
         function printAbsence() { const st = (document.getElementById('print-stage-abs') || { value: '' }).value, mo = +((document.getElementById('print-month-abs') || { value: 9 }).value); const months = ['', 'يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']; const html = st ? buildAbsenceHTML(st, mo) : _buildAllStagesHTML(s => buildAbsenceHTML(s, mo)); if (!html) { showToast('⚠️ لا يوجد طلاب'); return; } setPrint(html, st ? `غياب_${st}_${months[mo] || mo}` : `غياب_كل_المراحل_${months[mo] || mo}`, 'landscape'); }
-        function printBlankAbsence() {
+        function printBlankAbsence(save) {
             const st = (document.getElementById('print-stage-abs-blank') || { value: STAGES[0] }).value;
             const mo = +((document.getElementById('print-month-abs-blank') || { value: 9 }).value);
             const mode = (document.getElementById('print-blank-abs-names-mode') || { value: 'db' }).value;
@@ -19728,9 +19745,9 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                     html += buildBlankAbsenceHTML(s, mo, cntArg);
                 });
                 if (!html) { showToast('⚠️ لا يوجد طلاب لأي مرحلة'); return; }
-                _printOCRWindow(html, `كشف_غياب_OCR_كل_المراحل_${months[mo] || mo}`);
+                _ocrOut(html, `كشف_غياب_OCR_كل_المراحل_${months[mo] || mo}`, save);
             } else {
-                _printOCRWindow(buildBlankAbsenceHTML(st, mo, cntArg), `كشف_غياب_OCR_${st}_${months[mo] || mo}`);
+                _ocrOut(buildBlankAbsenceHTML(st, mo, cntArg), `كشف_غياب_OCR_${st}_${months[mo] || mo}`, save);
             }
         }
         function printTop() { const st = (document.getElementById('print-stage-top') || { value: '' }).value; const tr = (document.getElementById('print-term-top') || document.getElementById('top-term-sel') || { value: 'all' }).value; setPrint(buildTopHTML(st, tr), st ? `الأوائل_${st}` : 'الأوائل_كل_المراحل'); }
@@ -21130,7 +21147,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                     // ✅ نموذج الالتحاق الفارغ: كل صفحة (صورة) = صفحة PDF مستقلة
                     const efFixCss = '<style>'
                         + 'html,body{margin:0!important;padding:0!important;background:#fff!important}'
-                        + '.ef-page{margin:0!important;width:210mm!important;height:297mm!important;box-sizing:border-box!important;'
+                        + '.ef-page{margin:0!important;width:' + (ori === 'landscape' ? '297mm' : '210mm') + '!important;height:' + (ori === 'landscape' ? '210mm' : '297mm') + '!important;box-sizing:border-box!important;'
                         + 'display:flex!important;align-items:center!important;justify-content:center!important;'
                         + 'page-break-after:auto!important;break-after:auto!important;'
                         + 'page-break-inside:avoid!important;break-inside:avoid!important;overflow:hidden!important}'
