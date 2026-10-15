@@ -541,10 +541,37 @@ const RULES = 'قواعد صارمة:\n' +
   '- النص القبطي بخط «البابا شنودة» القديم (حروف لاتينية بشكل قبطي): الرموز بين {{ }} في المدخل تعني نصاً قبطياً — أبقها حرفياً بنفس الأقواس. إن رأيت كلمات قبطية في الصورة ولم تكن في قائمة النصوص المرفقة فاكتبها بحروف قبطية Unicode بين {{ }}.\n' +
   '- تجاهل الترويسة (اسم الكنيسة/المدرسة/اسم الطالب/التاريخ/الرقم السري/عنوان الامتحان/«انتهت الأسئلة»/ترقيم الصفحات) — أريد الأسئلة فقط.\n' +
   '- لا تُضف أي نص خارج JSON.';
+/* ───────── تحويل القبطي Unicode إلى مفاتيح خط البابا شنودة (CS Avva Shenouda) ───────── */
+const U2L = (() => {
+  const pairs = { 'Ⲁ': 'A', 'ⲁ': 'a', 'Ⲃ': 'B', 'ⲃ': 'b', 'Ⲅ': 'G', 'ⲅ': 'g', 'Ⲇ': 'D', 'ⲇ': 'd', 'Ⲉ': 'E', 'ⲉ': 'e', 'Ⲍ': 'Z', 'ⲍ': 'z', 'Ⲏ': 'Y', 'ⲏ': 'y', 'Ⲑ': ':', 'ⲑ': ';', 'Ⲓ': 'I', 'ⲓ': 'i', 'Ⲕ': 'K', 'ⲕ': 'k', 'Ⲗ': 'L', 'ⲗ': 'l', 'Ⲙ': 'M', 'ⲙ': 'm', 'Ⲛ': 'N', 'ⲛ': 'n', 'Ⲝ': 'X', 'ⲝ': 'x', 'Ⲟ': 'O', 'ⲟ': 'o', 'Ⲡ': 'P', 'ⲡ': 'p', 'Ⲣ': 'R', 'ⲣ': 'r', 'Ⲥ': 'C', 'ⲥ': 'c', 'Ⲧ': 'T', 'ⲧ': 't', 'Ⲩ': 'U', 'ⲩ': 'u', 'Ⲫ': 'V', 'ⲫ': 'v', 'Ⲭ': '<', 'ⲭ': ',', 'Ⲯ': '"', 'ⲯ': "'", 'Ⲱ': 'W', 'ⲱ': 'w', 'Ϣ': 'S', 'ϣ': 's', 'Ϥ': 'F', 'ϥ': 'f', 'Ϧ': 'Q', 'ϧ': 'q', 'Ϩ': 'H', 'ϩ': 'h', 'Ϫ': 'J', 'ϫ': 'j', 'Ϭ': '{', 'ϭ': '[', 'Ϯ': ']', 'ϯ': ']', 'Ⲋ': 'S', 'ⲋ': 's' };
+  return pairs;
+})();
+const COP_RUN = /[\u2C80-\u2CFF\u03E2-\u03EF][\u2C80-\u2CFF\u03E2-\u03EF\u0300-\u0308\u033F\u0305]*(?:[\s\-]+[\u2C80-\u2CFF\u03E2-\u03EF][\u2C80-\u2CFF\u03E2-\u03EF\u0300-\u0308\u033F\u0305]*)*/g;
+function uni2leg(t) {
+  let out = '', pendingAccent = false;
+  const chars = Array.from(t.normalize('NFD'));
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    if (c === '\u0300' || c === '\u0301') { out = out.replace(/(.)$/, '`$1'); continue; }       // جنكم قبل الحرف
+    if (c === '\u0305' || c === '\u033F' || c === '\u0304') { out += '='; continue; }              // خط علوي
+    out += U2L[c] !== undefined ? U2L[c] : c;
+  }
+  return out;
+}
+function fixCoptic(str) {
+  str = String(str == null ? '' : str);
+  if (!/[\u2C80-\u2CFF\u03E2-\u03EF]/.test(str.normalize('NFC'))) return str;
+  str = str.normalize('NFC');
+  // أولاً: داخل {{ }}
+  str = str.replace(/\{\{([\s\S]*?)\}\}/g, (m, g) => '{{' + uni2leg(g) + '}}');
+  // ثانيًا: أي قبطي Unicode خارج الأقواس
+  const parts = str.split(/(\{\{[\s\S]*?\}\})/);
+  return parts.map(p => /^\{\{/.test(p) ? p : p.replace(COP_RUN, m => '{{' + uni2leg(m.trim()) + '}}' + (/\s$/.test(m) ? ' ' : ''))).join('');
+}
 function applyAI(j) {
   const secs = (Array.isArray(j.sections) ? j.sections : []).map(s => ({
-    id: uid(), text: String(s.title || s.text || '').trim(), layout: ['list', 'cols2', 'trans'].includes(s.layout) ? s.layout : 'list',
-    items: (Array.isArray(s.items) ? s.items : []).map(it => ({ id: uid(), type: ['plain', 'tf', 'mcq'].includes(it.type) ? it.type : 'plain', text: String(it.text || '').trim(), choices: (Array.isArray(it.choices) ? it.choices : []).map(x => String(x).trim()).filter(Boolean), lines: '' }))
+    id: uid(), text: fixCoptic(String(s.title || s.text || '').trim()), layout: ['list', 'cols2', 'trans'].includes(s.layout) ? s.layout : 'list',
+    items: (Array.isArray(s.items) ? s.items : []).map(it => ({ id: uid(), type: ['plain', 'tf', 'mcq'].includes(it.type) ? it.type : 'plain', text: fixCoptic(String(it.text || '').trim()), choices: (Array.isArray(it.choices) ? it.choices : []).map(x => fixCoptic(String(x).trim())).filter(Boolean), lines: '' }))
   })).filter(s => s.items.length || s.text);
   if (!secs.length) throw new Error('لم أجد أسئلة في الملف');
   exam.sections = secs; renderEditor(); changed();
@@ -596,7 +623,7 @@ function parsePlain(txt) {
   if (secs.length > 1 && !secs[0].items.length) secs.shift();
   return secs.filter(s => s.items.length || s.text);
 }
-$('btnParse').onclick = () => { const s = parsePlain($('pasteTxt').value); if (!s.length) { toast('مش لاقي أسئلة في النص'); return; } exam.sections = s; renderEditor(); changed(); setStatus('✅ تم تحويل ' + s.length + ' أقسام'); $('pasteBox').style.display = 'none'; };
+$('btnParse').onclick = () => { const s = parsePlain($('pasteTxt').value); s.forEach(sc => { sc.text = fixCoptic(sc.text); sc.items.forEach(it => { it.text = fixCoptic(it.text); it.choices = it.choices.map(fixCoptic); }); }); if (!s.length) { toast('مش لاقي أسئلة في النص'); return; } exam.sections = s; renderEditor(); changed(); setStatus('✅ تم تحويل ' + s.length + ' أقسام'); $('pasteBox').style.display = 'none'; };
 
 /* ───────── حفظ الملفات (نفس فولدر الموقع) ───────── */
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('bsh_savedir', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -770,7 +797,7 @@ $('zIn').onclick = () => { fit = false; zoom = Math.min(2, (zoom || 1) + .1); ap
 $('zOut').onclick = () => { fit = false; zoom = Math.max(.3, (zoom || 1) - .1); applyZoom(); };
 $('zFit').onclick = () => { fit = true; applyZoom(); };
 window.addEventListener('resize', () => { if (fit) applyZoom(); });
-window.__exam = { get: () => exam, set: v => { exam = Object.assign(blank(), v); initForm(); renderEditor(); changed(); }, render: renderPreview, pages: () => pagesCache, parsePlain, src: () => srcFiles };
+window.__exam = { fixCoptic, get: () => exam, set: v => { exam = Object.assign(blank(), v); initForm(); renderEditor(); changed(); }, render: renderPreview, pages: () => pagesCache, parsePlain, src: () => srcFiles };
 initForm(); renderEditor(); renderChips(); dirGet().then(h => { root = h; dirState(); });
 renderPreview();
 })();
