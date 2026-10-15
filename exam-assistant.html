@@ -505,11 +505,30 @@ function parseJson(raw) {
   throw new Error('تعذّر قراءة رد الذكاء الاصطناعي — أعد المحاولة');
 }
 async function ai(prompt, images) {
-  const { provider, key } = creds(); HOST.__llmDeadline = Date.now() + 170000;
-  try {
-    const raw = images && images.length ? await HOST._callVision(provider, key, prompt, images.map(i => ({ b64: i.b64, mtype: i.mtype }))) : await HOST.__advLlm(provider, key, 'أنت مساعد دقيق في تفريغ وتنسيق ورقات الامتحانات. أعد JSON فقط.', [{ role: 'user', text: prompt }]);
-    return parseJson(raw);
-  } finally { HOST.__llmDeadline = 0; }
+  const { provider, key } = creds();
+  const BUSY_RE = /high demand|overload|unavailable|503|429|rate.?limit|quota|try again|temporar|busy|timeout|timed out|fetch|network/i;
+  const waits = [4000, 9000, 18000, 30000];
+  let lastErr;
+  for (let attempt = 0; attempt <= waits.length; attempt++) {
+    HOST.__llmDeadline = Date.now() + 170000;
+    try {
+      const raw = images && images.length ? await HOST._callVision(provider, key, prompt, images.map(i => ({ b64: i.b64, mtype: i.mtype }))) : await HOST.__advLlm(provider, key, 'أنت مساعد دقيق في تفريغ وتنسيق ورقات الامتحانات. أعد JSON فقط.', [{ role: 'user', text: prompt }]);
+      return parseJson(raw);
+    } catch (e) {
+      lastErr = e;
+      const msg = String((e && e.message) || e);
+      if (attempt < waits.length && BUSY_RE.test(msg)) {
+        const sec = Math.round(waits[attempt] / 1000);
+        setStatus('⏳ خدمة الذكاء الاصطناعي مشغولة الآن — إعادة المحاولة بعد ' + sec + ' ثانية (' + (attempt + 1) + '/' + waits.length + ')…');
+        $('busyTxt').textContent = '⏳ الخدمة مشغولة — إعادة المحاولة بعد ' + sec + ' ثانية (' + (attempt + 1) + '/' + waits.length + ')…';
+        await new Promise(r => setTimeout(r, waits[attempt]));
+        continue;
+      }
+      break;
+    } finally { HOST.__llmDeadline = 0; }
+  }
+  const m = String((lastErr && lastErr.message) || lastErr);
+  throw new Error(BUSY_RE.test(m) ? 'خدمة الذكاء الاصطناعي مشغولة حاليًا بعد عدة محاولات — جرّب بعد دقيقتين، أو غيّر المزوّد (Groq / OpenRouter) من إعدادات الموقع، أو استخدم «لصق نص» ثم «تحويل للأسئلة» من غير ذكاء اصطناعي.' : m);
 }
 const SCHEMA = '{"sections":[{"title":"نص السؤال بدون كلمة «السؤال الأول:»","layout":"list|cols2|trans","items":[{"type":"plain|tf|mcq","text":"نص البند","choices":["اختيار1","اختيار2"]}]}]}';
 const RULES = 'قواعد صارمة:\n' +
