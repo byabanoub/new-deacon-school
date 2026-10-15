@@ -32322,6 +32322,7 @@ ${toolDocs}
             const field = op.field; if (!GFIELDS[field]) throw new Error('حقل درجة غير معروف: ' + field);
             const val = Number(digits(op.value)); if (!isFinite(val) || val < 0) throw new Error('قيمة الدرجة غير صالحة: ' + op.value);
             const max = Number(sub[field]); if (isFinite(max) && max > 0 && val > max) throw new Error(`${s.name}: ${GFIELDS[field]} ${val} أكبر من الدرجة العظمى ${max}`);
+            if (window.__gc && window.__gc.isLocked(s.stage, term, sub.name)) throw new Error(`${s.name}: درجات ${sub.name} (ترم ${term}) مقفولة — افتح القفل أولاً`);
             const k = s.id + '_t' + term + '_' + sub.name, cur = (DB.grades[k] || {})[field], had = cur !== undefined, hadObj = !!DB.grades[k];
             if (cur === val) return;
             items.push({ domain: 'db', text: `${s.name} — ${sub.name} (ترم ${term}) ${GFIELDS[field]}: ${had ? cur : 'فارغ'} ⟵ ${val}`, run: () => { if (!DB.grades[k]) DB.grades[k] = {}; DB.grades[k][field] = val; }, undo: () => { if (had) DB.grades[k][field] = cur; else if (DB.grades[k]) { delete DB.grades[k][field]; if (!hadObj && !Object.keys(DB.grades[k]).length) delete DB.grades[k]; } } });
@@ -33713,6 +33714,208 @@ ${readDocs}
         window.openGradeCheck();
     };
     window.__gcScan = scan;
+})();
+</script>
+<script>
+/* ═══════════════ قفل الدرجات: ترم كامل / مرحلة / مادة — مع إمكانية الفتح ═══════════════ */
+(function () {
+    const F = ['behavior', 'oral', 'attendance', 'written'], TN = { 1: 'الترم الأول', 2: 'الترم الثاني', 3: 'الترم الثالث' };
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const isAdmin = () => typeof IS_EDIT_MODE !== 'undefined' && IS_EDIT_MODE && !(typeof IS_TEACHER_MODE !== 'undefined' && IS_TEACHER_MODE);
+    const locks = () => { if (!DB.gradeLocks || typeof DB.gradeLocks !== 'object') DB.gradeLocks = {}; ['terms', 'stages', 'subjects'].forEach(k => { if (!DB.gradeLocks[k]) DB.gradeLocks[k] = {}; }); return DB.gradeLocks; };
+    const stageOf = sid => { const s = (DB.students || []).find(x => x.id == sid); return s ? s.stage : null; };
+    const normTerm = t => String(t).replace(/^t/i, '');
+    let blocked = 0, blockT = null;
+
+    /* ── القراءة ── */
+    function isLocked(stage, term, subj) {
+        const l = DB.gradeLocks; if (!l) return null; term = normTerm(term);
+        if (l.terms && l.terms[term]) return 'term';
+        if (l.stages && l.stages[stage + '|' + term]) return 'stage';
+        if (subj && l.subjects && l.subjects[stage + '|' + term + '|' + subj]) return 'subject';
+        return null;
+    }
+    function anyLockIn(stage, term) {
+        const l = DB.gradeLocks; if (!l) return false; term = normTerm(term);
+        if (l.terms && l.terms[term]) return true;
+        if (l.stages && l.stages[stage + '|' + term]) return true;
+        return Object.keys(l.subjects || {}).some(k => k.indexOf(stage + '|' + term + '|') === 0);
+    }
+    const anyLockAtAll = () => { const l = DB.gradeLocks; return !!l && (Object.keys(l.terms || {}).length + Object.keys(l.stages || {}).length + Object.keys(l.subjects || {}).length) > 0; };
+    const lockedFor = (sid, term, subj) => { const st = stageOf(sid); return st ? isLocked(st, term, subj) : null; };
+    function noteBlocked(n) {
+        blocked += (n || 1); clearTimeout(blockT);
+        blockT = setTimeout(() => { try { showToast('🔒 ' + blocked + ' درجة لم تُحفظ لأن المادة/المرحلة/الترم مقفول. افتح القفل لو لازم تعدّل.'); } catch (e) { } blocked = 0; }, 350);
+    }
+
+    /* ── التقدّم (نسبة اكتمال الرصد) ── */
+    function progress(stage, term, subjName) {
+        const studs = DB.students.filter(s => s.stage === stage && !isGraduate(s)); if (!studs.length) return { done: 0, need: 0, pct: 0 };
+        let done = 0, need = 0;
+        getActiveSubjects(stage, String(term)).forEach(sb => {
+            if (subjName && sb.name !== subjName) return;
+            F.forEach(f => { if ((+sb[f] || 0) > 0) studs.forEach(st => { need++; if (hasGradeVal(st.id, String(term), sb.name, f)) done++; }); });
+        });
+        return { done, need, pct: need ? Math.floor(done / need * 100) : 0 };
+    }
+    const started = (stage, term) => progress(stage, term).done > 0;
+
+    /* ── الكتابة ── */
+    async function setLock(kind, key, on) {
+        if (!isAdmin()) { showToast('⚠️ القفل والفتح للأدمن فقط'); return false; }
+        const l = locks(), box = l[kind];
+        if (on) box[key] = { at: Date.now() }; else delete box[key];
+        try { logTeacherActivity('درجات', (on ? 'قفل' : 'فتح') + ' الدرجات: ' + key.replace(/\|/g, ' / ')); } catch (e) { }
+        await saveDB(); return true;
+    }
+    async function lockAllComplete() {
+        if (!isAdmin()) { showToast('⚠️ للأدمن فقط'); return; }
+        const l = locks(); let n = 0;
+        STAGES.forEach(stage => {
+            if (!DB.students.some(s => s.stage === stage && !isGraduate(s))) return;
+            [1, 2, 3].forEach(t => {
+                if (l.terms[t] || l.stages[stage + '|' + t] || !started(stage, t)) return;
+                if (progress(stage, t).pct === 100) { l.stages[stage + '|' + t] = { at: Date.now(), auto: 1 }; n++; return; }
+                getActiveSubjects(stage, String(t)).forEach(sb => {
+                    const k = stage + '|' + t + '|' + sb.name;
+                    if (!l.subjects[k] && progress(stage, t, sb.name).pct === 100 && progress(stage, t, sb.name).need > 0) { l.subjects[k] = { at: Date.now(), auto: 1 }; n++; }
+                });
+            });
+        });
+        if (!n) { showToast('لا يوجد رصد مكتمل جديد لقفله'); return; }
+        try { logTeacherActivity('درجات', 'قفل الدرجات المكتملة تلقائياً (' + n + ')'); } catch (e) { }
+        await saveDB(); showToast('🔒 تم قفل ' + n + ' (مرحلة/مادة) مكتملة'); refresh();
+    }
+
+    /* ── الحماية: كل مسارات كتابة الدرجات ── */
+    const _setGrade = window.setGrade;
+    window.setGrade = function (sid, term, subj, field, val) { if (lockedFor(sid, term, subj)) { noteBlocked(1); return; } return _setGrade.apply(this, arguments); };
+    const _setGradeSafe = window.setGradeSafe;
+    window.setGradeSafe = function (sid, term, subj, field, val, allowOverwrite, counters) { if (lockedFor(sid, term, subj)) { counters = counters || {}; counters.locked = (counters.locked || 0) + 1; noteBlocked(1); return false; } return _setGradeSafe.apply(this, arguments); };
+    const _hgi = window.handleGradeInput;
+    window.handleGradeInput = function (el) {
+        if (lockedFor(el.dataset.sid, el.dataset.term, el.dataset.subj)) {
+            const r0 = getGradeRaw(el.dataset.sid, el.dataset.term, el.dataset.subj, el.dataset.field); el.value = r0 === undefined ? '' : r0;
+            showToast('🔒 هذه الدرجات مقفولة — افتح القفل أولاً لو لازم تعدّل'); return;
+        }
+        return _hgi.apply(this, arguments);
+    };
+    const _exDel = window.executeDeleteTermGrades;
+    window.executeDeleteTermGrades = function () {
+        const stage = (document.getElementById('exam-stage-sel') || {}).value, term = (document.getElementById('exam-term-sel') || {}).value;
+        if (anyLockIn(stage, term)) { try { closeModal('modal-delete-term-grades'); } catch (e) { } showToast('🔒 لا يمكن حذف درجات مقفولة — افتح القفل أولاً'); return; }
+        return _exDel.apply(this, arguments);
+    };
+    const _delStu = window.deleteStudentTermGrades;
+    window.deleteStudentTermGrades = function (sid, term, stage) { if (anyLockIn(stage, term)) { showToast('🔒 الدرجات مقفولة — افتح القفل أولاً'); return; } return _delStu.apply(this, arguments); };
+    const _undoImp = window.undoLastGradesImport;
+    window.undoLastGradesImport = function () { if (anyLockAtAll()) { showToast('🔒 فيه درجات مقفولة — افتح القفل قبل التراجع عن الاستيراد (التراجع بيرجّع كل الدرجات)'); return; } return _undoImp.apply(this, arguments); };
+    const _autoAtt = window.applyAutoAttendanceForStageTerm;
+    window.applyAutoAttendanceForStageTerm = function (stage, term) { if (anyLockIn(stage, term)) return 0; return _autoAtt.apply(this, arguments); };
+    const _ta = window.taGradeInput;
+    if (typeof _ta === 'function') window.taGradeInput = function (inp) { if (lockedFor(inp.dataset.sid, inp.dataset.term, inp.dataset.subj)) { showToast('🔒 هذه الدرجات مقفولة'); return; } return _ta.apply(this, arguments); };
+
+    /* ── واجهة صفحة رصد الدرجات ── */
+    function ensureBar() {
+        let bar = document.getElementById('lock-bar');
+        if (!bar) { const st = document.getElementById('exams-stats-bar'); if (!st) return null; bar = document.createElement('div'); bar.id = 'lock-bar'; bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px'; st.parentNode.insertBefore(bar, st); }
+        return bar;
+    }
+    function decorate() {
+        const stage = (document.getElementById('exam-stage-sel') || {}).value, term = (document.getElementById('exam-term-sel') || {}).value;
+        if (!stage || !DB) return;
+        const lvl = isLocked(stage, term), admin = isAdmin(), pr = progress(stage, term);
+        const bar = ensureBar();
+        if (bar) {
+            const chip = (bg, fg, t) => `<span style="background:${bg};color:${fg};border-radius:20px;padding:5px 13px;font-size:12.5px;font-weight:800">${t}</span>`;
+            let h = '';
+            if (lvl === 'term') h += chip('#fee2e2', '#991b1b', '🔒 ' + TN[term] + ' مقفول لكل المراحل');
+            else if (lvl === 'stage') h += chip('#fee2e2', '#991b1b', '🔒 رصد هذه المرحلة مقفول');
+            else h += chip('#dcfce7', '#166534', '🔓 مفتوح للتعديل');
+            h += chip('#f1f5f9', '#334155', 'اكتمال الرصد ' + pr.pct + '%' + (pr.need ? ' (' + pr.done + '/' + pr.need + ')' : ''));
+            const lockedSubs = getActiveSubjects(stage, String(term)).filter(s => isLocked(stage, term, s.name) === 'subject');
+            if (lockedSubs.length && !lvl) h += chip('#fef3c7', '#92400e', '🔒 مواد مقفولة: ' + lockedSubs.map(s => esc(s.name)).join('، '));
+            if (admin) {
+                if (lvl === 'stage') h += `<button class="btn btn-sm btn-outline" onclick="gcUnlockStage()">🔓 افتح المرحلة</button>`;
+                else if (!lvl) h += `<button class="btn btn-sm" style="background:${pr.pct === 100 ? '#15803d' : '#475569'};color:#fff" onclick="gcLockStage()">🔒 اقفل المرحلة${pr.pct === 100 ? ' (مكتملة ✅)' : ''}</button>`;
+                if (lvl === 'term') h += `<button class="btn btn-sm btn-outline" onclick="gcUnlockTerm(${term})">🔓 افتح الترم</button>`;
+                h += `<button class="btn btn-sm" style="background:linear-gradient(135deg,#0d2645,#1a3d6e);color:#fff" onclick="gcOpenManager()">🔒 إدارة القفل</button>`;
+            }
+            bar.innerHTML = h;
+        }
+        // خانات القفل + أيقونات المواد
+        document.querySelectorAll('#exams-tbody input.gi').forEach(el => {
+            const L = isLocked(stage, el.dataset.term, el.dataset.subj);
+            el.readOnly = !!L; el.classList.toggle('gc-locked', !!L); if (L) el.title = '🔒 مقفول'; else el.removeAttribute('title');
+        });
+        const subs = getActiveSubjects(stage, String(term)).filter(s => F.some(f => (+s[f] || 0) > 0)), ths = document.querySelectorAll('#exams-thead tr:first-child th');
+        subs.forEach((sb, i) => {
+            const th = ths[i + 1]; if (!th || th.querySelector('.gc-sub')) return;
+            const L = isLocked(stage, term, sb.name), sp = document.createElement('span');
+            sp.className = 'gc-sub'; sp.textContent = L ? ' 🔒' : (admin ? ' 🔓' : '');
+            if (admin && L !== 'term' && L !== 'stage') { sp.style.cursor = 'pointer'; sp.title = L ? 'افتح هذه المادة' : 'اقفل هذه المادة'; sp.onclick = () => gcToggleSubject(sb.name); }
+            th.appendChild(sp);
+        });
+    }
+    const _render = window.renderExamsTable;
+    window.renderExamsTable = function () { const r = _render.apply(this, arguments); try { decorate(); } catch (e) { console.warn('lock decorate', e); } return r; };
+    function refresh() { try { renderExamsTable(); } catch (e) { } const ov = document.getElementById('gl-overlay'); if (ov) renderManager(); }
+
+    window.gcLockStage = async function () {
+        const stage = document.getElementById('exam-stage-sel').value, term = document.getElementById('exam-term-sel').value, pr = progress(stage, term);
+        if (pr.pct < 100 && !confirm('رصد هذه المرحلة غير مكتمل (' + pr.pct + '%). تقفلها برضه؟')) return;
+        if (await setLock('stages', stage + '|' + term, true)) { showToast('🔒 تم قفل ' + stage + ' — ' + TN[term]); refresh(); }
+    };
+    window.gcUnlockStage = async function () {
+        const stage = document.getElementById('exam-stage-sel').value, term = document.getElementById('exam-term-sel').value;
+        if (!confirm('فتح رصد ' + stage + ' — ' + TN[term] + ' للتعديل؟')) return;
+        if (await setLock('stages', stage + '|' + term, false)) { showToast('🔓 تم فتح المرحلة'); refresh(); }
+    };
+    window.gcUnlockTerm = async function (t) { if (!confirm('فتح ' + TN[t] + ' لكل المراحل؟')) return; if (await setLock('terms', String(t), false)) { showToast('🔓 تم فتح الترم'); refresh(); } };
+    window.gcToggleSubject = async function (name) {
+        const stage = document.getElementById('exam-stage-sel').value, term = document.getElementById('exam-term-sel').value, k = stage + '|' + term + '|' + name, on = !(locks().subjects[k]);
+        if (!on && !confirm('فتح مادة «' + name + '» للتعديل؟')) return;
+        if (on) { const pr = progress(stage, term, name); if (pr.pct < 100 && !confirm('رصد «' + name + '» غير مكتمل (' + pr.pct + '%). تقفلها برضه؟')) return; }
+        if (await setLock('subjects', k, on)) { showToast((on ? '🔒 تم قفل ' : '🔓 تم فتح ') + name); refresh(); }
+    };
+
+    /* ── لوحة الإدارة ── */
+    function renderManager() {
+        const ov = document.getElementById('gl-overlay'); if (!ov) return;
+        const l = locks(), admin = isAdmin();
+        const head = `<tr><th style="text-align:right;padding:6px 10px;background:#0d2645;color:#fff">المرحلة</th>${[1, 2, 3].map(t => `<th style="padding:6px 10px;background:#0d2645;color:#fff">${TN[t]}<div style="margin-top:3px">${l.terms[t] ? `<button class="btn btn-sm" style="background:#fff;color:#991b1b" onclick="gcTermToggle(${t},false)">🔓 افتح الترم كله</button>` : `<button class="btn btn-sm" style="background:#e2e8f0;color:#0d2645" onclick="gcTermToggle(${t},true)">🔒 اقفل الترم كله</button>`}</div></th>`).join('')}</tr>`;
+        const rows = STAGES.filter(st => DB.students.some(s => s.stage === st && !isGraduate(s))).map(stage => `<tr><td style="padding:6px 10px;font-weight:800;text-align:right;border-bottom:1px solid #e2e8f0">${esc(stage)}</td>${[1, 2, 3].map(t => {
+            const pr = progress(stage, t), lvl = isLocked(stage, t), subL = getActiveSubjects(stage, String(t)).filter(s => isLocked(stage, t, s.name) === 'subject');
+            const state = lvl === 'term' ? '<span style="color:#991b1b">🔒 (الترم كله)</span>' : lvl === 'stage' ? '<span style="color:#991b1b">🔒 مقفولة</span>' : (pr.done ? `<span style="color:${pr.pct === 100 ? '#166534' : '#92400e'}">${pr.pct === 100 ? '✅ مكتمل' : pr.pct + '%'}</span>` : '<span style="color:#94a3b8">لم يبدأ</span>');
+            const btn = lvl === 'stage' ? `<button class="btn btn-sm btn-outline" onclick="gcStageToggle('${esc(stage)}',${t},false)">🔓 فتح</button>` : (!lvl && pr.done ? `<button class="btn btn-sm" style="background:${pr.pct === 100 ? '#15803d' : '#64748b'};color:#fff" onclick="gcStageToggle('${esc(stage)}',${t},true)">🔒 قفل</button>` : '');
+            return `<td style="padding:6px 10px;text-align:center;border-bottom:1px solid #e2e8f0;font-size:12.5px">${state} ${admin ? btn : ''}${subL.length ? `<div style="font-size:11px;color:#92400e">🔒 مواد: ${subL.map(s => esc(s.name)).join('، ')}</div>` : ''}</td>`;
+        }).join('')}</tr>`).join('');
+        ov.querySelector('#gl-body').innerHTML = `<div style="font-size:12.5px;color:#475569;margin-bottom:10px;line-height:1.9">القفل بيمنع أي تعديل أو حذف أو استيراد للدرجات (يدوي أو Excel أو صور أو المستشار). الفتح للأدمن وبتأكيد. لقفل <b>مادة</b> بعينها: من صفحة رصد الدرجات اضغط 🔓 جنب اسم المادة.</div>
+            <table style="width:100%;border-collapse:collapse"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+    }
+    window.gcOpenManager = function () {
+        let ov = document.getElementById('gl-overlay');
+        if (!ov) {
+            ov = document.createElement('div'); ov.id = 'gl-overlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:90000;background:rgba(15,23,42,.75);display:flex;align-items:center;justify-content:center;padding:14px';
+            ov.innerHTML = '<div style="background:#faf7ee;border:2px solid #0d2645;border-radius:16px;width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;direction:rtl"><div style="background:#0d2645;color:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center;font-weight:900"><span style="flex:1">🔒 إدارة قفل الدرجات</span><button class="btn btn-sm" style="background:#15803d;color:#fff" onclick="gcLockAllComplete()">🔒 اقفل كل المكتمل</button><button class="btn btn-sm" style="background:#dc2626;color:#fff" onclick="document.getElementById(\'gl-overlay\').remove()">✖</button></div><div id="gl-body" style="padding:14px 16px;overflow:auto"></div></div>';
+            document.body.appendChild(ov);
+        }
+        renderManager();
+    };
+    window.gcLockAllComplete = () => lockAllComplete();
+    window.gcTermToggle = async function (t, on) {
+        if (on && !confirm('قفل ' + TN[t] + ' لكل المراحل؟ لن يمكن تعديل أي درجة فيه إلا بعد الفتح.')) return;
+        if (!on && !confirm('فتح ' + TN[t] + ' لكل المراحل؟')) return;
+        if (await setLock('terms', String(t), on)) { showToast(on ? '🔒 تم قفل ' + TN[t] : '🔓 تم فتح ' + TN[t]); refresh(); }
+    };
+    window.gcStageToggle = async function (stage, t, on) {
+        const pr = progress(stage, t);
+        if (on && pr.pct < 100 && !confirm('رصد ' + stage + ' غير مكتمل (' + pr.pct + '%). تقفله برضه؟')) return;
+        if (!on && !confirm('فتح ' + stage + ' — ' + TN[t] + ' للتعديل؟')) return;
+        if (await setLock('stages', stage + '|' + t, on)) { showToast(on ? '🔒 تم القفل' : '🔓 تم الفتح'); refresh(); }
+    };
+    const css = document.createElement('style'); css.textContent = '.gi.gc-locked{background:#f1f5f9!important;color:#64748b!important;cursor:not-allowed;border-style:dashed!important}'; document.head.appendChild(css);
+    window.__gc = { isLocked, anyLockIn, progress, lockAllComplete, setLock };
 })();
 </script>
 </body>
