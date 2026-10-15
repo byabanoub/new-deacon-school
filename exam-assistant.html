@@ -109,7 +109,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
     <div class="row" style="display:none">
       <div class="fg"><label>شكل الورقة</label><select id="fVariant"><option value="taq">نموذج الطقس / الألحان (صندوق الرقم السري في كل صفحة + ترقيم)</option><option value="cop">نموذج القبطي (بدون ترقيم)</option></select></div>
     </div>
-    <div class="row"><div class="fg"><label>عنوان الامتحان <span class="hint">(يتولّد تلقائيًا — عدّله لو حبيت)</span></label><input type="text" id="fTitle"></div></div>
+    <div class="row"><div class="fg"><label>عنوان الامتحان <span class="hint">(يستخرجه الذكاء الاصطناعي من الملف — أو اكتبه بنفسك)</span></label><input type="text" id="fTitle" placeholder="اكتب العنوان هنا"></div></div>
   </div>
 
   <div class="card">
@@ -172,7 +172,7 @@ const V = {
 };
 
 /* ───────── الحالة ───────── */
-const blank = () => ({ subject: 'طقس', stage: '', year: '', variant: 'taq', title: '', titleAuto: true, sections: [] });
+const blank = () => ({ subject: 'طقس', stage: '', year: '', variant: 'taq', title: '', titleAuto: false, sections: [] });
 let exam = (() => { try { const d = JSON.parse(lsg(DRAFT) || 'null'); if (d && Array.isArray(d.sections)) return Object.assign(blank(), d); } catch (e) { } return blank(); })();
 let srcFiles = [];       // {name, kind, images[], text, copRuns[]}
 let busy = false;
@@ -197,7 +197,7 @@ function autoTitle() {
   return (base + ' للصف ' + stageAr(st)).trim();
 }
 const yearVal = () => String(exam.year || new Date().getFullYear());
-function titleFor(first) { const v = V[exam.variant]; const t = exam.title || ''; return first && v.titleYear && !t.includes(yearVal()) ? (t + ' ' + yearVal()).trim() : t; }
+function titleFor(first) { const v = V[exam.variant]; const t = (exam.title || '').trim(); if (!t) return ''; return first && v.titleYear && !t.includes(yearVal()) ? (t + ' ' + yearVal()).trim() : t; }
 
 /* ───────── تحويل النص إلى HTML (قبطي بين {{ }}) ───────── */
 const AR_RE = /[؀-ۿ]/;
@@ -306,7 +306,7 @@ function pageEl(pi, groups, isLast) {
   if (first) h += '<img class="hdrimg" src="exam-assets/header.png" alt="">';
   else if (v.secret) h += '<img class="secret" src="exam-assets/secret.png" alt="">';
   const tc = first ? v.first : v.later;
-  if (tc && (first || v.later)) h += '<div class="ttl" style="top:' + tc.top + 'pt;right:' + tc.right + 'pt;font-size:' + tc.size + 'pt">' + esc(titleFor(first)) + '</div>';
+  if (tc && (first || v.later) && titleFor(first)) h += '<div class="ttl" style="top:' + tc.top + 'pt;right:' + tc.right + 'pt;font-size:' + tc.size + 'pt">' + esc(titleFor(first)) + '</div>';
   const top = first ? v.firstTop : v.laterTop;
   let bodyH = '';
   let firstBlk = true;
@@ -418,13 +418,12 @@ function initForm() {
   if (!exam.year) { let y = ''; try { const sy = String((HOST && HOST.DB && HOST.DB.schoolYear) || ''); const m = sy.match(/(20\d\d)\D+(20\d\d)/); y = m ? m[2] : (sy.match(/20\d\d/) || [''])[0]; } catch (e) { } exam.year = y || String(new Date().getFullYear()); }
   if (!exam.stage) exam.stage = stages().includes('ثالث ابتدائي') ? 'ثالث ابتدائي' : stages()[0];
   $('fSubject').value = SUBJECTS.includes(exam.subject) ? exam.subject : 'طقس'; $('fStage').value = exam.stage; $('fYear').value = exam.year; exam.variant = exam.subject === 'قبطي' ? 'cop' : 'taq'; $('fVariant').value = exam.variant;
-  if (exam.titleAuto || !exam.title) { exam.title = autoTitle(); exam.titleAuto = true; }
-  $('fTitle').value = exam.title;
+  if (exam.titleAuto) { exam.title = ''; exam.titleAuto = false; }
+  $('fTitle').value = exam.title || '';
 }
 ['fSubject', 'fStage', 'fYear', 'fVariant'].forEach(id => $(id).addEventListener('change', () => {
   exam.subject = $('fSubject').value; exam.stage = $('fStage').value; exam.year = $('fYear').value;
   if (id === 'fSubject') { exam.variant = exam.subject === 'قبطي' ? 'cop' : 'taq'; $('fVariant').value = exam.variant; } else exam.variant = $('fVariant').value;
-  if (exam.titleAuto) { exam.title = autoTitle(); $('fTitle').value = exam.title; }
   changed();
 }));
 $('fYear').addEventListener('input', () => { exam.year = $('fYear').value; changed(); });
@@ -549,7 +548,7 @@ async function ai(prompt, images) {
   const m = String((lastErr && lastErr.message) || lastErr);
   throw new Error(BUSY_RE.test(m) ? 'خدمة الذكاء الاصطناعي مشغولة حاليًا بعد عدة محاولات — جرّب بعد دقيقتين، أو غيّر المزوّد (Groq / OpenRouter) من إعدادات الموقع، أو استخدم «لصق نص» ثم «تحويل للأسئلة» من غير ذكاء اصطناعي.' : m);
 }
-const SCHEMA = '{"sections":[{"title":"نص السؤال بدون كلمة «السؤال الأول:»","layout":"list|cols2|trans","items":[{"type":"plain|tf|mcq","text":"نص البند","choices":["اختيار1","اختيار2"]}]}]}';
+const SCHEMA = '{"title":"عنوان الامتحان كما هو مكتوب بالورقة بدون السنة (مثال: امتحان لغة قبطية اولي اعدادي)","sections":[{"title":"نص السؤال بدون كلمة «السؤال الأول:»","layout":"list|cols2|trans","items":[{"type":"plain|tf|mcq","text":"نص البند","choices":["اختيار1","اختيار2"]}]}]}';
 const RULES = 'قواعد صارمة:\n' +
   '- انسخ النصوص حرفياً كما هي بدون تلخيص أو تصحيح أو ترجمة، وحافظ على التشكيل. لا تحل الأسئلة ولا تضف إجابات.\n' +
   '- title = نص عنوان السؤال بعد «السؤال الأول/الثاني…:» (مثال: اختار الإجابة الصحيحة :) ولا تكتب كلمة «السؤال الأول» نفسها.\n' +
@@ -558,7 +557,7 @@ const RULES = 'قواعد صارمة:\n' +
   '- type=mcq للاختيار من متعدد: ضع الاختيارات في choices (بدون الأقواس والفواصل - أو –)، ولا تكرّرها في text. إذا كانت الاختيارات في نهاية الجملة بين أقواس فهي choices.\n' +
   '- layout=cols2 لقسم «أكمل» الذي بنوده كلمات قبطية قصيرة ناقصة حروف (مثل ....iakwn) وتُعرض في عمودين؛ layout=trans لقسم الترجمة (كلمة ثم خط للإجابة). غير ذلك layout=list.\n' +
   '- النص القبطي بخط «البابا شنودة» القديم (حروف لاتينية بشكل قبطي): الرموز بين {{ }} في المدخل تعني نصاً قبطياً — أبقها حرفياً بنفس الأقواس. إن رأيت كلمات قبطية في الصورة ولم تكن في قائمة النصوص المرفقة فاكتبها بحروف قبطية Unicode بين {{ }}.\n' +
-  '- تجاهل الترويسة (اسم الكنيسة/المدرسة/اسم الطالب/التاريخ/الرقم السري/عنوان الامتحان/«انتهت الأسئلة»/ترقيم الصفحات) — أريد الأسئلة فقط.\n' +
+  '- title = سطر عنوان الامتحان الخاص بالمادة والصف (مثل «امتحان لغة قبطية اولي اعدادي» أو «اللاهوت الطقسي للصف الثالث الابتدائي») إن وُجد، بدون السنة؛ وإلا اتركه فارغًا. تجاهل باقي الترويسة (اسم الكنيسة/المدرسة/«امتحانات نهاية الترم»/اسم الطالب/التاريخ/الرقم السري/رقم الجلوس/«انتهت الأسئلة»/ترقيم الصفحات) — أريد العنوان والأسئلة فقط.\n' +
   '- لا تُضف أي نص خارج JSON.';
 /* ───────── تحويل القبطي Unicode إلى مفاتيح خط البابا شنودة (CS Avva Shenouda) ───────── */
 const U2L = (() => {
@@ -593,7 +592,10 @@ function applyAI(j) {
     items: (Array.isArray(s.items) ? s.items : []).map(it => ({ id: uid(), type: ['plain', 'tf', 'mcq'].includes(it.type) ? it.type : 'plain', text: fixCoptic(String(it.text || '').trim()), choices: (Array.isArray(it.choices) ? it.choices : []).map(x => fixCoptic(String(x).trim())).filter(Boolean), lines: '' }))
   })).filter(s => s.items.length || s.text);
   if (!secs.length) throw new Error('لم أجد أسئلة في الملف');
-  exam.sections = secs; renderEditor(); changed();
+  exam.sections = secs;
+  const tt = fixCoptic(String(j.title || '').replace(/\s*20\d\d\s*$/, '').trim());
+  if (tt) { exam.title = tt; $('fTitle').value = tt; }
+  renderEditor(); changed();
 }
 async function runAI(textOverride) {
   if (busy) return; busy = true; setBusy(true, '✨ جاري استخراج الأسئلة بالذكاء الاصطناعي…');
@@ -639,10 +641,10 @@ function parsePlain(txt) {
     }
   });
   secs.forEach(sc => { const m = sc.text.match(/\(\s*\)/g); if (m && m.length === 2 && /علامة/.test(sc.text)) { let k = 0; sc.text = sc.text.replace(/\(\s*\)/g, () => (k++ ? '( ✗ )' : '( ✓ )')); } });
-  if (secs.length > 1 && !secs[0].items.length) secs.shift();
-  return secs.filter(s => s.items.length || s.text);
+  let titleLine = ''; if (secs.length > 1 && !secs[0].items.length) titleLine = secs.shift().text;
+  const out = secs.filter(s => s.items.length || s.text); out.titleLine = titleLine; return out;
 }
-$('btnParse').onclick = () => { const s = parsePlain($('pasteTxt').value); s.forEach(sc => { sc.text = fixCoptic(sc.text); sc.items.forEach(it => { it.text = fixCoptic(it.text); it.choices = it.choices.map(fixCoptic); }); }); if (!s.length) { toast('مش لاقي أسئلة في النص'); return; } exam.sections = s; renderEditor(); changed(); setStatus('✅ تم تحويل ' + s.length + ' أقسام'); $('pasteBox').style.display = 'none'; };
+$('btnParse').onclick = () => { const s = parsePlain($('pasteTxt').value); s.forEach(sc => { sc.text = fixCoptic(sc.text); sc.items.forEach(it => { it.text = fixCoptic(it.text); it.choices = it.choices.map(fixCoptic); }); }); if (s.titleLine && !exam.title) { exam.title = fixCoptic(s.titleLine.replace(/\s*20\d\d\s*$/, '').trim()); $('fTitle').value = exam.title; } if (!s.length) { toast('مش لاقي أسئلة في النص'); return; } exam.sections = s; renderEditor(); changed(); setStatus('✅ تم تحويل ' + s.length + ' أقسام'); $('pasteBox').style.display = 'none'; };
 
 /* ───────── حفظ الملفات (نفس فولدر الموقع) ───────── */
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('bsh_savedir', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
