@@ -106,7 +106,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
       <div class="fg"><label>المرحلة</label><select id="fStage"></select></div>
       <div class="fg" style="max-width:90px"><label>السنة</label><input type="number" id="fYear" min="2000" max="2100"></div>
     </div>
-    <div class="row">
+    <div class="row" style="display:none">
       <div class="fg"><label>شكل الورقة</label><select id="fVariant"><option value="taq">نموذج الطقس / الألحان (صندوق الرقم السري في كل صفحة + ترقيم)</option><option value="cop">نموذج القبطي (بدون ترقيم)</option></select></div>
     </div>
     <div class="row"><div class="fg"><label>عنوان الامتحان <span class="hint">(يتولّد تلقائيًا — عدّله لو حبيت)</span></label><input type="text" id="fTitle"></div></div>
@@ -398,7 +398,7 @@ function initForm() {
   $('fSubject').innerHTML = SUBJECTS.map(s => '<option>' + s + '</option>').join('');
   if (!exam.year) { let y = ''; try { const sy = String((HOST && HOST.DB && HOST.DB.schoolYear) || ''); const m = sy.match(/(20\d\d)\D+(20\d\d)/); y = m ? m[2] : (sy.match(/20\d\d/) || [''])[0]; } catch (e) { } exam.year = y || String(new Date().getFullYear()); }
   if (!exam.stage) exam.stage = stages().includes('ثالث ابتدائي') ? 'ثالث ابتدائي' : stages()[0];
-  $('fSubject').value = SUBJECTS.includes(exam.subject) ? exam.subject : 'طقس'; $('fStage').value = exam.stage; $('fYear').value = exam.year; $('fVariant').value = exam.variant;
+  $('fSubject').value = SUBJECTS.includes(exam.subject) ? exam.subject : 'طقس'; $('fStage').value = exam.stage; $('fYear').value = exam.year; exam.variant = exam.subject === 'قبطي' ? 'cop' : 'taq'; $('fVariant').value = exam.variant;
   if (exam.titleAuto || !exam.title) { exam.title = autoTitle(); exam.titleAuto = true; }
   $('fTitle').value = exam.title;
 }
