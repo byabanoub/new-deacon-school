@@ -202,7 +202,7 @@ function titleFor(first) { const v = V[exam.variant]; const t = exam.title || ''
 /* ───────── تحويل النص إلى HTML (قبطي بين {{ }}) ───────── */
 const AR_RE = /[؀-ۿ]/;
 function rich(s, allCop) {
-  s = String(s == null ? '' : s);
+  s = fixCoptic(String(s == null ? '' : s));
   if (allCop) return '<span class="cop" dir="ltr">' + esc(s.replace(/\{\{|\}\}/g, '')) + '</span>';
   return esc(s).replace(/\{\{([\s\S]*?)\}\}/g, '<span class="cop" dir="ltr">$1</span>').replace(/[✓✔]/g, '<img class="mk" src="exam-assets/tick.png" alt="✓">').replace(/[✗✘✕✖]/g, '<img class="mk" src="exam-assets/cross.png" alt="✗">');
 }
@@ -705,7 +705,7 @@ async function buildDocx() {
   const run = (t, o) => t ? '<w:r>' + rpr(Object.assign({}, o || {}, { ltr: (o && o.ltr) || /^[\s.\-–()]*[0-9][0-9\s.\-–()]*$/.test(t) && !/\s$/.test(t) && !/^\s/.test(t) })) + '<w:t xml:space="preserve">' + X(t) + '</w:t></w:r>' : '';
   function runs(text, o, allCop) {
     o = o || {}; let out = '';
-    const s = String(text == null ? '' : text);
+    const s = fixCoptic(String(text == null ? '' : text));
     if (allCop) return run(s.replace(/\{\{|\}\}/g, ''), Object.assign({}, o, { cop: true }));
     s.split(/(\{\{[\s\S]*?\}\})/).forEach(part => {
       if (!part) return;
