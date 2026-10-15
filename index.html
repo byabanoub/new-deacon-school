@@ -6612,6 +6612,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         <button class="btn btn-sm" onclick="openPasteModal()"
                             style="background:linear-gradient(135deg,#0369a1,#0284c7);color:#fff">📋 لصق من
                             Excel</button>
+                        <button class="btn btn-sm" onclick="openGradeCheck()" title="يكشف الدرجات الزائدة عن الحد والنواقص والسجلات اليتيمة" style="background:linear-gradient(135deg,#0d9488,#0f766e);color:#fff">🔍 فحص الدرجات</button>
                         <button class="btn btn-danger btn-sm" onclick="confirmDeleteTermGrades()">🗑️ حذف درجات
                             الترم</button>
                     </div>
@@ -33567,6 +33568,128 @@ ${readDocs}
         _dbg: { get tpl() { return tpl; }, get exam() { return exam; }, set exam(v) { exam = sanitizeExam(v); }, get legacy() { return legacy; }, set legacy(v) { legacy = v; }, get tplDocx() { return tplDocx; }, wordHtml, pdfHtml, paginate, previewDoc, flowHtml, sanitizeExam, sanitizeTpl, parseJson, docxParse, ingest, rich, pdfToImages, docxOutline, docxPlain }
     };
     window.examAsstInit = () => XA.init();
+})();
+</script>
+<script>
+/* ═══════════════ فحص الدرجات: درجات فوق الحد، نواقص، سجلات يتيمة (مع تنظيف آمن) ═══════════════ */
+(function () {
+    const F = ['behavior', 'oral', 'attendance', 'written'], FN = { behavior: 'سلوك', oral: 'شفوي', attendance: 'حضور', written: 'تحريري' };
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const TN = { 1: 'الترم الأول', 2: 'الترم الثاني', 3: 'الترم الثالث' };
+    let last = null;
+
+    function scan() {
+        const out = { over: [], noGrades: [], partial: [], badNum: [], noSubject: [], orphan: { grades: [], absence: [], notes: [] }, studentsChecked: 0, termsChecked: 0 };
+        const sids = new Set((DB.students || []).map(s => s.id));
+        const nTerms = (DB.settings && DB.settings.termsCount) || 3;
+        STAGES.forEach(stage => {
+            const studs = DB.students.filter(s => s.stage === stage && !isGraduate(s));
+            if (!studs.length) return;
+            for (let t = 1; t <= nTerms; t++) {
+                const subs = getActiveSubjects(stage, String(t));
+                if (!subs.length) continue;
+                if (!studs.some(s => hasAnyGradeVal(s.id, t, stage))) continue;   // الترم لم يبدأ رصده لهذه المرحلة
+                out.termsChecked++;
+                studs.forEach(st => {
+                    out.studentsChecked++;
+                    if (!hasAnyGradeVal(st.id, t, stage)) { out.noGrades.push({ name: st.name, stage, t }); return; }
+                    const miss = [];
+                    subs.forEach(s => {
+                        F.forEach(f => {
+                            const max = +s[f] || 0, g = (DB.grades[st.id + '_t' + t + '_' + s.name] || {}), raw = g[f];
+                            if (max > 0 && !hasGradeVal(st.id, String(t), s.name, f)) miss.push(s.name + ' (' + FN[f] + ')');
+                            if (raw !== undefined && raw !== null && raw !== '') {
+                                const v = +raw;
+                                if (!isFinite(v)) out.badNum.push({ name: st.name, stage, t, subj: s.name, field: f, val: raw });
+                                else if (v > max) out.over.push({ name: st.name, stage, t, subj: s.name, field: f, val: v, max });
+                            }
+                        });
+                    });
+                    if (miss.length) out.partial.push({ name: st.name, stage, t, miss });
+                });
+            }
+        });
+        const nameOf = new Map(DB.students.map(s => [s.id, s]));
+        Object.keys(DB.grades || {}).forEach(k => {
+            const m = /^(S\d+)_t(\d)_(.+)$/.exec(k); if (!m) return;
+            const st = nameOf.get(m[1]);
+            if (!st) { out.orphan.grades.push(k); return; }
+            if (!(DB.subjects[st.stage] || []).some(x => x.name === m[3])) out.noSubject.push({ name: st.name, stage: st.stage, t: m[2], subj: m[3] });
+        });
+        ['absence', 'notes'].forEach(c => Object.keys(DB[c] || {}).forEach(k => { const m = /^(S\d+)_/.exec(k); if (m && !sids.has(m[1])) out.orphan[c].push(k); }));
+        return out;
+    }
+    function table(title, color, head, rows, cap) {
+        if (!rows.length) return '';
+        return `<div style="margin:14px 0 4px;font-weight:900;color:${color}">${title} (${rows.length})</div>
+            <div style="max-height:260px;overflow:auto;border:1px solid #e5dcc0;border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+            <thead><tr>${head.map(h => `<th style="background:#f1f5f9;padding:5px 8px;text-align:right;border-bottom:1px solid #e2e8f0;position:sticky;top:0">${h}</th>`).join('')}</tr></thead>
+            <tbody>${rows.slice(0, cap || 150).map(r => `<tr>${r.map(c => `<td style="padding:4px 8px;border-bottom:1px solid #f1f5f9">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${rows.length > (cap || 150) ? `<div style="font-size:11px;color:#64748b">… و ${rows.length - (cap || 150)} آخرين (حمّل Excel لرؤية الكل)</div>` : ''}`;
+    }
+    const goBtn = (stage, t) => `<button class="btn btn-outline btn-sm" onclick="gcOpen('${esc(stage).replace(/'/g, '')}',${t})">فتح</button>`;
+    function render(r) {
+        const orphanTotal = r.orphan.grades.length + r.orphan.absence.length + r.orphan.notes.length;
+        const issues = r.over.length + r.badNum.length + r.noGrades.length + r.partial.length + r.noSubject.length;
+        const kpi = (n, l, bad) => `<div style="flex:1;min-width:120px;text-align:center;border:1.5px solid ${n && bad ? '#fca5a5' : '#bbf7d0'};background:${n && bad ? '#fef2f2' : '#f0fdf4'};border-radius:10px;padding:8px"><div style="font-size:22px;font-weight:900;color:${n && bad ? '#b91c1c' : '#15803d'}">${n}</div><div style="font-size:11px;color:#475569">${l}</div></div>`;
+        return `<div style="font-size:12.5px;color:#475569;margin-bottom:10px">تم فحص ${r.studentsChecked} حالة (طالب × ترم مرصود) في ${r.termsChecked} ترم/مرحلة. الفحص للقراءة فقط ولا يغيّر أي درجة.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${kpi(r.over.length, 'درجات فوق الحد الأقصى', true)}${kpi(r.noGrades.length, 'طلاب بلا درجات', true)}${kpi(r.partial.length, 'طلاب ناقص لهم خانات', true)}${kpi(r.badNum.length, 'قيم غير رقمية', true)}${kpi(r.noSubject.length, 'درجات لمادة غير موجودة', true)}${kpi(orphanTotal, 'سجلات يتيمة (طلاب محذوفون)', false)}</div>
+        ${!issues && !orphanTotal ? '<div style="margin-top:14px;padding:10px;border-radius:8px;background:#f0fdf4;border:1px solid #86efac;color:#166534;font-weight:800">✅ الدرجات سليمة — لا توجد مشاكل.</div>' : ''}
+        ${table('⚠️ درجات فوق الحد الأقصى للمادة', '#b91c1c', ['الطالب', 'المرحلة', 'الترم', 'المادة', 'الخانة', 'الدرجة', 'الحد', ''], r.over.map(x => [esc(x.name), esc(x.stage), TN[x.t] || x.t, esc(x.subj), FN[x.field], `<b style="color:#b91c1c">${x.val}</b>`, x.max, goBtn(x.stage, x.t)]))}
+        ${table('❌ قيم غير رقمية', '#b91c1c', ['الطالب', 'المرحلة', 'الترم', 'المادة', 'الخانة', 'القيمة'], r.badNum.map(x => [esc(x.name), esc(x.stage), TN[x.t] || x.t, esc(x.subj), FN[x.field], esc(x.val)]))}
+        ${table('🚫 طلاب بلا أي درجة في ترم مرصود لمرحلتهم', '#b45309', ['الطالب', 'المرحلة', 'الترم', ''], r.noGrades.map(x => [esc(x.name), esc(x.stage), TN[x.t] || x.t, goBtn(x.stage, x.t)]))}
+        ${table('📝 درجات ناقصة', '#b45309', ['الطالب', 'المرحلة', 'الترم', 'الخانات الناقصة', ''], r.partial.map(x => [esc(x.name), esc(x.stage), TN[x.t] || x.t, esc(x.miss.slice(0, 4).join('، ') + (x.miss.length > 4 ? ' …' : '')), goBtn(x.stage, x.t)]))}
+        ${table('❓ درجات لمادة غير موجودة بمرحلة الطالب', '#b45309', ['الطالب', 'المرحلة', 'الترم', 'المادة'], r.noSubject.map(x => [esc(x.name), esc(x.stage), TN[x.t] || x.t, esc(x.subj)]))}
+        ${orphanTotal ? `<div style="margin-top:14px;padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px;line-height:1.9">🧹 <b>سجلات يتيمة:</b> ${r.orphan.grades.length} سجل درجات، ${r.orphan.absence.length} غياب، ${r.orphan.notes.length} ملاحظات لطلاب غير موجودين في النظام (أعوام سابقة). مش بتأثر على أي نتيجة، لكنها بتكبّر قاعدة البيانات. التنظيف بياخد نسخة احتياطية محلية الأول.<br><button class="btn btn-outline btn-sm" onclick="gcClean()">🧹 نظّف السجلات اليتيمة</button></div>` : ''}`;
+    }
+    function ensureOverlay() {
+        let ov = document.getElementById('gc-overlay');
+        if (!ov) {
+            ov = document.createElement('div'); ov.id = 'gc-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:90000;background:rgba(15,23,42,.75);display:flex;align-items:center;justify-content:center;padding:14px';
+            ov.innerHTML = '<div style="background:#faf7ee;border:2px solid #0d2645;border-radius:16px;width:min(980px,100%);max-height:94vh;display:flex;flex-direction:column;overflow:hidden;direction:rtl"><div style="background:#0d2645;color:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center;font-weight:900"><span style="flex:1">🔍 فحص الدرجات</span><button id="gc-xl" class="btn btn-sm" style="background:#15803d;color:#fff">📊 Excel</button><button id="gc-re" class="btn btn-sm" style="background:#475569;color:#fff">🔄 إعادة الفحص</button><button id="gc-x" class="btn btn-sm" style="background:#dc2626;color:#fff">✖</button></div><div id="gc-body" style="padding:14px 16px;overflow:auto"></div></div>';
+            document.body.appendChild(ov);
+            ov.querySelector('#gc-x').onclick = () => ov.remove();
+            ov.querySelector('#gc-re').onclick = () => window.openGradeCheck();
+            ov.querySelector('#gc-xl').onclick = () => window.gcExcel();
+        }
+        return ov;
+    }
+    window.openGradeCheck = function () {
+        if (typeof DB === 'undefined' || !DB) return;
+        last = scan(); const ov = ensureOverlay();
+        ov.querySelector('#gc-body').innerHTML = render(last);
+    };
+    window.gcOpen = function (stage, t) {
+        const ov = document.getElementById('gc-overlay'); if (ov) ov.remove();
+        navigate('exams');
+        const s = document.getElementById('exam-stage-sel'), tm = document.getElementById('exam-term-sel');
+        if (s) s.value = stage; if (tm) tm.value = String(t); renderExamsTable();
+    };
+    window.gcExcel = function () {
+        if (!last || typeof XLSX === 'undefined') { showToast('⚠️ Excel غير متاح'); return; }
+        const wb = XLSX.utils.book_new(), add = (n, head, rows) => { if (rows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), n); };
+        add('فوق الحد', ['الطالب', 'المرحلة', 'الترم', 'المادة', 'الخانة', 'الدرجة', 'الحد'], last.over.map(x => [x.name, x.stage, TN[x.t], x.subj, FN[x.field], x.val, x.max]));
+        add('بلا درجات', ['الطالب', 'المرحلة', 'الترم'], last.noGrades.map(x => [x.name, x.stage, TN[x.t]]));
+        add('درجات ناقصة', ['الطالب', 'المرحلة', 'الترم', 'الخانات الناقصة'], last.partial.map(x => [x.name, x.stage, TN[x.t], x.miss.join('، ')]));
+        add('غير رقمية', ['الطالب', 'المرحلة', 'الترم', 'المادة', 'الخانة', 'القيمة'], last.badNum.map(x => [x.name, x.stage, TN[x.t], x.subj, FN[x.field], x.val]));
+        if (!wb.SheetNames.length) { showToast('✅ لا توجد مشاكل لتصديرها'); return; }
+        XLSX.writeFile(wb, 'فحص_الدرجات_' + (DB.schoolYear || '').replace(/\//g, '-') + '.xlsx');
+    };
+    window.gcClean = async function () {
+        if (typeof IS_EDIT_MODE !== 'undefined' && !IS_EDIT_MODE) { showToast('⚠️ وضع عرض فقط'); return; }
+        if (typeof IS_TEACHER_MODE !== 'undefined' && IS_TEACHER_MODE) { showToast('⚠️ غير مسموح — للأدمن فقط'); return; }
+        const r = scan(), n = r.orphan.grades.length + r.orphan.absence.length + r.orphan.notes.length;
+        if (!n) { showToast('لا توجد سجلات يتيمة'); return; }
+        if (!confirm('حذف ' + n + ' سجل يتيم (درجات: ' + r.orphan.grades.length + ' / غياب: ' + r.orphan.absence.length + ' / ملاحظات: ' + r.orphan.notes.length + ') لطلاب غير موجودين؟\n\nسيتم حفظ نسخة احتياطية على هذا الجهاز قبل الحذف.')) return;
+        const bk = { takenAt: Date.now(), year: DB.schoolYear, grades: {}, absence: {}, notes: {} };
+        ['grades', 'absence', 'notes'].forEach(c => r.orphan[c].forEach(k => { bk[c][k] = DB[c][k]; }));
+        try { await storeSave('school_orphan_backup_v1', JSON.stringify(bk)); } catch (e) { showToast('❌ تعذّر حفظ النسخة الاحتياطية — لم يُحذف شيء'); return; }
+        ['grades', 'absence', 'notes'].forEach(c => r.orphan[c].forEach(k => { delete DB[c][k]; }));
+        await saveDB();
+        showToast('🧹 تم حذف ' + n + ' سجل يتيم (النسخة الاحتياطية محفوظة على الجهاز)');
+        window.openGradeCheck();
+    };
+    window.__gcScan = scan;
 })();
 </script>
 </body>
