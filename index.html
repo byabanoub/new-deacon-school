@@ -20847,6 +20847,17 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                             rowBreaks.sort((a, b) => a - b);
                         } catch (e) { }
 
+                        // رأس كل جدول (thead) — يتكرر أعلى كل صفحة تكمل الجدول (Freeze header)
+                        const tableHeads = [];
+                        try {
+                            const bTop2 = body.getBoundingClientRect().top;
+                            body.querySelectorAll('table').forEach(tb => {
+                                const th = tb.tHead; if (!th || !th.rows.length) return;
+                                const tr0 = th.getBoundingClientRect(), tbr = tb.getBoundingClientRect();
+                                tableHeads.push({ headTop: tr0.top - bTop2, headBottom: tr0.bottom - bTop2, tableBottom: tbr.bottom - bTop2 });
+                            });
+                        } catch (e) { }
+
                         // مناطق الفوتر تُستخدم لمنع صفحة أخيرة لا تحتوي إلا على التوقيعات/الاعتماد.
                         const footerZones = [];
                         const footerEls = body.querySelectorAll('.print-footer,[data-print-footer="1"],.footer-sigs,.report-footer,.print-credit');
@@ -20886,7 +20897,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                             clearTimeout(timer); return fail(new Error('canvas فارغ'));
                         }
                         clearTimeout(timer);
-                        done({ canvas, totalH, noBreakZones, footerZones, rowBreaks, scale: usedScale });
+                        done({ canvas, totalH, noBreakZones, footerZones, rowBreaks, tableHeads, scale: usedScale });
                     } catch (e) { clearTimeout(timer); fail(e); }
                 };
 
@@ -20913,7 +20924,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
         // v38: يستخدم كشف الصفوف البيضاء (whitespace rows) على الـ canvas الفعلي
         //      لضمان القطع في الفراغ بين السطور — لا تقطيع نص ولا تراكب بين الصفحات.
         function _tileCanvasToPdf(pdf, rendered, opts, isFirst) {
-            const { canvas, totalH, noBreakZones, footerZones, rowBreaks } = rendered;
+            const { canvas, totalH, noBreakZones, footerZones, rowBreaks, tableHeads } = rendered;
             const PAGE_H_PX = opts.pageHpx, PW = opts.pageWmm, PH = opts.pageHmm, SCALE = rendered.scale || opts.scale;
 
             // هامش أمان أسفل كل صفحة لمنع لمس النص لحافة القص
@@ -21056,18 +21067,28 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
 
             let curY = 0, addedFirst = !isFirst;
             let safety = 0;
+            const PAD_TOP = 22; // هامش علوي لكل صفحة بعد الأولى (px)
             while (curY < CONTENT_END_Y && safety++ < 400) {
                 const remaining = CONTENT_END_Y - curY;
                 let sliceH;
 
-                if (remaining <= PAGE_H_PX) {
+                // الصفحات التالية: هامش علوي + تكرار رأس الجدول لو الصفحة بتكمل جدول
+                let extra = 0, repeatHead = null;
+                if (curY > 0) {
+                    extra = PAD_TOP;
+                    repeatHead = (tableHeads || []).find(t => curY > t.headBottom + 2 && curY < t.tableBottom - 5 && (t.headBottom - t.headTop) < PAGE_H_PX * 0.3) || null;
+                    if (repeatHead) extra += (repeatHead.headBottom - repeatHead.headTop);
+                }
+                const PAGE_CAP = PAGE_H_PX - extra;
+
+                if (remaining <= PAGE_CAP) {
                     // آخر صفحة — لا تضفها إلا إذا كان فيها محتوى فعلي داخل نطاقها
                     const lastContentInSlice = findLastContentRowCss(CONTENT_END_Y - 1, curY + 1);
                     if (lastContentInSlice === null) break;
                     sliceH = Math.min(remaining, (lastContentInSlice - curY) + Math.min(SAFETY_PX, 20));
                     if (sliceH * SCALE <= MIN_REAL_CONTENT_PX) break;
                 } else {
-                    const idealCut = curY + EFFECTIVE_PAGE_H;
+                    const idealCut = curY + EFFECTIVE_PAGE_H - extra;
                     let cutY = findCut(Math.min(idealCut, CONTENT_END_Y), curY);
 
                     // لا تترك صفحة أخيرة لا تحتوي إلا على التوقيعات/الختم/الاعتماد.
@@ -21086,19 +21107,27 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
 
                     sliceH = cutY - curY;
                     // fallback آمن: لا تُنتج شريحة صغيرة جداً ولا أكبر من الصفحة
-                    if (sliceH < PAGE_H_PX * 0.3 || sliceH > PAGE_H_PX) sliceH = EFFECTIVE_PAGE_H;
+                    if (sliceH < PAGE_CAP * 0.3 || sliceH > PAGE_CAP) sliceH = EFFECTIVE_PAGE_H - extra;
                 }
 
                 const pageCanvas = document.createElement('canvas');
                 pageCanvas.width = canvas.width;
-                pageCanvas.height = Math.max(1, Math.round(sliceH * SCALE));
+                pageCanvas.height = Math.max(1, Math.round((sliceH + extra) * SCALE));
                 const ctx = pageCanvas.getContext('2d');
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+                let drawY = PAD_TOP * (extra ? SCALE : 0);
+                if (repeatHead) {
+                    const hH = repeatHead.headBottom - repeatHead.headTop;
+                    ctx.drawImage(canvas,
+                        0, Math.round(repeatHead.headTop * SCALE), canvas.width, Math.round(hH * SCALE),
+                        0, Math.round(drawY), canvas.width, Math.round(hH * SCALE));
+                    drawY += hH * SCALE;
+                }
                 ctx.drawImage(canvas,
                     0, Math.round(curY * SCALE), canvas.width, Math.round(sliceH * SCALE),
-                    0, 0, pageCanvas.width, pageCanvas.height);
-                const imgH_mm = PH * (sliceH / PAGE_H_PX);
+                    0, Math.round(drawY), canvas.width, Math.round(sliceH * SCALE));
+                const imgH_mm = PH * ((sliceH + extra) / PAGE_H_PX);
                 if (addedFirst) pdf.addPage([PW, PH], opts.orientation || 'portrait');
                 addedFirst = true;
                 try {
