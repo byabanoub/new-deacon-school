@@ -10050,8 +10050,9 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     <p style="font-weight:700;color:#15803d">اضغط لرفع صور الكشف (يمكن اختيار عدة صفحات معًا)</p>
                     <p style="font-size:11px;color:var(--muted);margin-top:4px">JPG / PNG / WEBP — صوّر بوضوح وإضاءة جيدة</p>
                     <input type="file" id="grade-image-file" accept="image/*" multiple style="display:none"
-                        onchange="handleGradeImageFiles(event)">
+                        onchange="OCRX.onFiles(event)">
                 </div>
+                <button type="button" class="btn btn-outline" onclick="OCRX.openCamera()" style="margin-top:8px;width:100%;justify-content:center">📷 تصوير بالكاميرا — كشف تلقائي لأركان الورقة وتعديل الميل</button>
                 <div id="grade-image-preview" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"></div>
                 <div style="display:flex;gap:8px;margin-top:10px">
                     <button class="btn btn-success" id="grade-ai-analyze-btn" style="display:none;flex:1"
@@ -14275,6 +14276,7 @@ ${students.join(' | ')}
             const failed = [];
             const allConflicts = [];
             window._lastGradePages = imgs.length;
+            window._ocrPageNames = []; try { OCRX.clear(); } catch (e) { }
             try {
                 // تحليل كل صورة على حدة (بالتتابع) مع تحقق مزدوج: قراءتين مستقلتين + قراءة ثالثة للترجيح عند الاختلاف
                 for (let i = 0; i < imgs.length; i++) {
@@ -14295,6 +14297,7 @@ ${students.join(' | ')}
                             } catch (e3) { /* نكمل بالقراءتين */ }
                         }
                         const rec = _reconcileReadings(readings, i + 1);
+                        window._ocrPageNames[i] = rec.rows.map(r => r.name);
                         _mergeAIRows(merged, rec.rows);
                         rec.conflicts.forEach(c => allConflicts.push(c));
                     } catch (e) {
@@ -14312,6 +14315,12 @@ ${students.join(' | ')}
                 window._lastGradeConflicts = allConflicts;
                 _excelGradesData = { fromImage: true, rows: merged };
                 renderAIGradesPreview(merged, stage, failed);
+                // 🔍 مراجعة بالصور: نحتفظ بالصور المعدّلة في الذاكرة فقط لحد ما تأكد الاستيراد
+                try {
+                    OCRX.keepReview(imgs.slice(), window._ocrPageNames, stage, (document.getElementById('grade-import-term') || { value: '1' }).value)
+                        .then(ok => { if (ok) renderAIGradesPreview(merged, stage, failed); })
+                        .catch(e => console.warn('OCRX review:', e));
+                } catch (e) { }
                 _purgeGradeImages(); // الصور تُحذف من الذاكرة فور انتهاء التحليل ولا تُحفظ أبدًا
             } catch (err) {
                 statusEl.style.display = 'none';
@@ -14344,6 +14353,14 @@ ${students.join(' | ')}
             (rows || []).forEach(r => {
                 Object.keys((r && r.grades) || {}).forEach(sub => {
                     const cell = r.grades[sub] || {};
+                    // الحقول اللي مالهاش درجة في المادة (مش موجودة في الكشف) ما تتحسبش مشكوك فيها
+                    const subjDef = (DB.subjects[stage] || []).find(x => x.name === sub || _normName(x.name) === _normName(sub));
+                    if (subjDef) _GFIELDS.forEach(f => {
+                        if (!(Number(subjDef[f]) > 0) && (cell[f] === null || cell[f] === undefined)) {
+                            cell[f] = 0;
+                            if (conflicts) for (let ci = conflicts.length - 1; ci >= 0; ci--) { const c = conflicts[ci]; if (c.name === r.name && c.subject === sub && c.field === f) conflicts.splice(ci, 1); }
+                        }
+                    });
                     _GFIELDS.forEach(f => {
                         const v = cell[f];
                         if (v === null || v === undefined) return;
@@ -18016,6 +18033,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
 .amark.bl{bottom:2mm;left:2mm;}
 .amark.br{bottom:2mm;right:2mm;}
 .amark::after{content:'';position:absolute;width:2.4mm;height:2.4mm;background:#fff;top:2.3mm;left:2.3mm;}
+.amark.br::after{display:none;} /* الركن السفلي الأيمن مصمت = تحديد اتجاه الورقة عند التصوير */
 /* شريط علوي: العنوان + المعرّف + QR */
 .ocr-top{display:flex;justify-content:space-between;align-items:center;gap:3mm;border:2.2px solid #000;padding:2mm 3mm;margin-bottom:2mm;flex-shrink:0;}
 .ocr-top-mid{flex:1;text-align:center;}
@@ -18039,6 +18057,8 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
 .td-name{font-size:2.6mm;font-weight:700;text-align:right;padding:0 1.5mm;white-space:nowrap;font-family:'Cairo',sans-serif;}
 .oc{padding:1.5mm 0.5mm;}
 .obs{white-space:nowrap;display:inline-block;line-height:0;}
+/* تظليل خفيف بالتبادل للصفوف (المربعات تفضل بيضاء) */
+.ocr-tbl tbody tr:nth-child(even) td{background:#efefef;}
 /* مربع رقمي منفصل: حد أسود سميك، 10مم، خلفية بيضاء، دليل رمادي فاتح */
 .ob{width:10mm;height:9mm;border:2.2px solid #000;background:#fff;display:inline-block;vertical-align:middle;text-align:center;line-height:8.5mm;font-size:5.5mm;color:#e0e0e0;font-family:Arial,Helvetica,sans-serif;font-weight:400;margin:0 0.4mm;overflow:hidden;}
 .ocr-note{margin-top:2mm;border:1.5px solid #000;padding:1.5mm 2.5mm;font-size:2.5mm;font-weight:700;color:#000;flex-shrink:0;}
@@ -18183,13 +18203,13 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
                         return `<tr>
       <td class="td-num" style="font-size:2.8mm">${r + 1}</td>
       <td class="td-name" style="font-size:2.8mm;padding:0 2mm">${names[r] || ''}</td>
-      ${pageGroups.map(g => g.fields.map(f => `<td class="oc">${_ocrDigitBoxes(f.max)}</td>`).join('')).join('')}
+      ${pageGroups.map(g => g.fields.map(f => `<td class="oc" data-sub="${String(g.name).replace(/"/g, '&quot;')}" data-f="${f.key}">${_ocrDigitBoxes(f.max)}</td>`).join('')).join('')}
     </tr>`;
                     }).join('')}
   </tbody>
 </table>
 </div>
-<div class="ocr-note">📷 تعليمات المسح: صوّر الورقة كاملة بإضاءة جيدة بحيث تظهر علامات الأركان السوداء الأربعة. اكتب رقماً واحداً فقط داخل كل مربع بقلم جاف أزرق أو أسود. الرقم الرمادي (0) دليل فقط — اكتب فوقه.</div>
+<div class="ocr-note">📷 تعليمات المسح: صوّر الورقة كاملة بإضاءة جيدة بحيث تظهر علامات الأركان السوداء الأربعة. اكتب رقماً واحداً فقط داخل كل مربع بقلم جاف أزرق أو أسود (الآحاد في المربع الأيمن). لو الدرجة صفر اكتب 0 — لا تترك الخانة فارغة.</div>
 <div class="ocr-foot">المجموع الكلي للمادة من ${termMax} · يُحسب تلقائياً بعد إدخال الدرجات — هذا الكشف مخصّص لرصد الدرجات الخام فقط.</div>
 </div>`;
                 });
@@ -33936,6 +33956,507 @@ ${readDocs}
     window.AB_init = function () { try { renderPicker('print-abs'); renderPicker('print-absb'); } catch (e) { } };
 })();
 
+</script>
+<script id="ocrx-module">
+/* ═══ OCRX — كشف علامات الأركان + تعديل الميل + قصّ الخانات لمراجعة الرصد ═══ */
+window.OCRX = (function () {
+    var DEST_W = 1900, MARGIN = 38, ASPECT_KNOWN = 189 / 276;
+
+    function _canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+    /* ── 1) كشف علامات الأركان (مربع أسود بداخله مربع أبيض صغير، والركن السفلي الأيمن مصمت) ── */
+    function detect(src, dbg) {
+        var maxD = 1400, sc = Math.min(1, maxD / Math.max(src.width, src.height));
+        var w = Math.max(8, Math.round(src.width * sc)), h = Math.max(8, Math.round(src.height * sc));
+        var t = _canvas(w, h), cx = t.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(src, 0, 0, w, h);
+        var d = cx.getImageData(0, 0, w, h).data, n = w * h, g = new Uint8Array(n), i, x, y;
+        for (i = 0; i < n; i++) g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+        // integral image لمتوسط الإضاءة المحلي (يتحمل الظلال)
+        var W1 = w + 1, I = new Float64Array(W1 * (h + 1));
+        for (y = 0; y < h; y++) { var rs = 0; for (x = 0; x < w; x++) { rs += g[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + rs; } }
+        var R = Math.max(12, Math.round(Math.max(w, h) / 14)), mask = new Uint8Array(n);
+        for (y = 0; y < h; y++) {
+            var y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+            for (x = 0; x < w; x++) {
+                var x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+                var mean = (I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0]) / ((x1 - x0) * (y1 - y0));
+                var v = g[y * w + x];
+                if (v < mean * 0.62 && v < 120) mask[y * w + x] = 1;
+            }
+        }
+        var r0 = Math.max(1, Math.min(3, Math.round(Math.max(w, h) / 700))), rs = r0 > 1 ? [r0, 1, 0] : [1, 0], res = null, k;
+        for (k = 0; k < rs.length; k++) {
+            // فتح مورفولوجي (تآكل ثم تمدد) لفصل المربعات السميكة عن خطوط الجدول الرفيعة الملاصقة لها
+            res = _analyze(rs[k] > 0 ? _open(mask, w, h, rs[k]) : mask, w, h, sc, dbg);
+            if (res.marks) break;
+        }
+        return res;
+    }
+    function _analyze(mask, w, h, sc, dbg) {
+        var n = w * h, i;
+        var seen = new Uint8Array(n), stack = new Int32Array(n), cands = [];
+        var big = Math.max(w, h), minS = Math.max(6, big * 0.006), maxS = big * 0.12;
+        for (i = 0; i < n; i++) {
+            if (!mask[i] || seen[i]) continue;
+            var sp = 0, minx = w, maxx = 0, miny = h, maxy = 0, area = 0;
+            stack[sp++] = i; seen[i] = 1;
+            while (sp) {
+                var p = stack[--sp], px = p % w, py = (p / w) | 0;
+                area++;
+                if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
+                if (px > 0 && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[sp++] = p - 1; }
+                if (px < w - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[sp++] = p + 1; }
+                if (py > 0 && mask[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[sp++] = p - w; }
+                if (py < h - 1 && mask[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[sp++] = p + w; }
+            }
+            var bw = maxx - minx + 1, bh = maxy - miny + 1;
+            if (bw < minS || bh < minS || bw > maxS || bh > maxS) continue;
+            var asp = bw / bh, fill = area / (bw * bh);
+            if (dbg) dbg.push({ x: Math.round((minx + maxx) / 2 / sc), y: Math.round((miny + maxy) / 2 / sc), bw: bw, bh: bh, asp: +asp.toFixed(2), fill: +fill.toFixed(2) });
+            if (asp < 0.6 || asp > 1.65) continue;
+            if (fill < 0.55) continue;
+            // اختبار المركز: مصمت (غامق) أو بفتحة بيضاء
+            var cx0 = Math.round(minx + bw * 0.36), cx1 = Math.round(minx + bw * 0.64), cy0 = Math.round(miny + bh * 0.36), cy1 = Math.round(miny + bh * 0.64), dk = 0, tot = 0;
+            for (var yy = cy0; yy <= cy1; yy++) for (var xx = cx0; xx <= cx1; xx++) { tot++; if (mask[yy * w + xx]) dk++; }
+            var dc = tot ? dk / tot : 0, solid = null;
+            if (dc > 0.75 && fill > 0.7) solid = true; else if (dc < 0.55) solid = false; else continue;
+            cands.push({ x: (minx + maxx + 1) / 2 / sc, y: (miny + maxy + 1) / 2 / sc, s: (bw + bh) / 2 / sc, solid: solid });
+        }
+        var res = { found: cands.length, cands: cands, marks: null, oriented: false, scale: sc };
+        if (cands.length < 4) return res;
+        cands.sort(function (a, b) { return b.s - a.s; });
+        cands = cands.slice(0, 9);
+        var best = null, bestA = 0, a, b, c, e;
+        for (a = 0; a < cands.length; a++) for (b = a + 1; b < cands.length; b++) for (c = b + 1; c < cands.length; c++) for (e = c + 1; e < cands.length; e++) {
+            var q = _order([cands[a], cands[b], cands[c], cands[e]]); if (!q) continue;
+            var nsolid = q.filter(function (p) { return p.solid; }).length; if (nsolid > 1) continue; // علامة مصمتة واحدة فقط
+            var sA = (_dist(q[0], q[1]) + _dist(q[2], q[3])) / 2, sB = (_dist(q[1], q[2]) + _dist(q[3], q[0])) / 2, qa = Math.max(sA, sB) / Math.min(sA, sB);
+            if (qa < 1.15 || qa > 2.1) continue; // الورقة أفقية بنسبة ~1.46
+            var area2 = _polyArea(q); if (area2 > bestA) { bestA = area2; best = q; }
+        }
+        if (!best) return res;
+        // الاتجاه: العلامة المصمتة = الركن السفلي الأيمن
+        var si = -1, ns = 0; best.forEach(function (p, k) { if (p.solid) { si = k; ns++; } });
+        var tl, tr, br, bl;
+        if (ns === 1) { br = best[si]; bl = best[(si + 1) % 4]; tl = best[(si + 2) % 4]; tr = best[(si + 3) % 4]; res.oriented = true; }
+        else {
+            var k0 = 0, mv = 1e18; best.forEach(function (p, k) { var v = p.x + p.y; if (v < mv) { mv = v; k0 = k; } });
+            tl = best[k0]; tr = best[(k0 + 1) % 4]; br = best[(k0 + 2) % 4]; bl = best[(k0 + 3) % 4];
+        }
+        var dx = (_dist(tl, tr) + _dist(bl, br)) / 2, dy = (_dist(tl, bl) + _dist(tr, br)) / 2;
+        if (!res.oriented && dy > dx) { var o = [tr, br, bl, tl]; tl = o[0]; tr = o[1]; br = o[2]; bl = o[3]; }
+        res.marks = { tl: tl, tr: tr, br: br, bl: bl };
+        return res;
+    }
+    function _open(m, w, h, r) {
+        var t = new Uint8Array(w * h), o = new Uint8Array(w * h), x, y, k, ok;
+        // erode أفقي ثم رأسي
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) { ok = 1; for (k = -r; k <= r && ok; k++) { var xx = x + k; if (xx < 0 || xx >= w || !m[y * w + xx]) ok = 0; } t[y * w + x] = ok; }
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) { ok = 1; for (k = -r; k <= r && ok; k++) { var yy = y + k; if (yy < 0 || yy >= h || !t[yy * w + x]) ok = 0; } o[y * w + x] = ok; }
+        // dilate أفقي ثم رأسي
+        t.fill(0); var any;
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) { any = 0; for (k = -r; k <= r && !any; k++) { var x2 = x + k; if (x2 >= 0 && x2 < w && o[y * w + x2]) any = 1; } t[y * w + x] = any; }
+        o.fill(0);
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) { any = 0; for (k = -r; k <= r && !any; k++) { var y2 = y + k; if (y2 >= 0 && y2 < h && t[y2 * w + x]) any = 1; } o[y * w + x] = any; }
+        return o;
+    }
+    function _dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+    function _polyArea(q) { var s = 0; for (var i = 0; i < 4; i++) { var j = (i + 1) % 4; s += q[i].x * q[j].y - q[j].x * q[i].y; } return Math.abs(s) / 2; }
+    // ترتيب 4 نقاط حسب الزاوية (مع عقارب الساعة) + فحص أنها رباعي محدب بأحجام متقاربة
+    function _order(pts) {
+        var mx = 0, my = 0; pts.forEach(function (p) { mx += p.x / 4; my += p.y / 4; });
+        var q = pts.slice().sort(function (a, b) { return Math.atan2(a.y - my, a.x - mx) - Math.atan2(b.y - my, b.x - mx); });
+        var smin = 1e9, smax = 0; q.forEach(function (p) { smin = Math.min(smin, p.s); smax = Math.max(smax, p.s); });
+        if (smax / smin > 1.8) return null;
+        var sign = 0;
+        for (var i = 0; i < 4; i++) {
+            var a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+            var cr = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+            if (Math.abs(cr) < 1e-6) return null;
+            if (!sign) sign = cr > 0 ? 1 : -1; else if ((cr > 0 ? 1 : -1) !== sign) return null;
+        }
+        var d1 = _dist(q[0], q[1]), d2 = _dist(q[1], q[2]), d3 = _dist(q[2], q[3]), d4 = _dist(q[3], q[0]);
+        if (Math.max(d1, d3) / Math.min(d1, d3) > 1.8 || Math.max(d2, d4) / Math.min(d2, d4) > 1.8) return null;
+        return q;
+    }
+
+    /* ── 2) تحويل المنظور ── */
+    function _solve(A, b) { // Gaussian elimination 8x8
+        var n = b.length, i, j, k;
+        for (i = 0; i < n; i++) {
+            var mx = i; for (j = i + 1; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[mx][i])) mx = j;
+            var t = A[i]; A[i] = A[mx]; A[mx] = t; var tb = b[i]; b[i] = b[mx]; b[mx] = tb;
+            for (j = i + 1; j < n; j++) { var f = A[j][i] / A[i][i]; for (k = i; k < n; k++) A[j][k] -= f * A[i][k]; b[j] -= f * b[i]; }
+        }
+        var x = new Array(n);
+        for (i = n - 1; i >= 0; i--) { var s = b[i]; for (j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; }
+        return x;
+    }
+    function _homography(dst, src) { // يحوّل نقاط الوجهة -> نقاط المصدر
+        var A = [], b = [];
+        for (var i = 0; i < 4; i++) {
+            var x = dst[i].x, y = dst[i].y, u = src[i].x, v = src[i].y;
+            A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+            A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+        }
+        return _solve(A, b);
+    }
+
+    /* ── 3) تعديل الميل: يرجّع Canvas للورقة بمقياس ثابت (علامات الأركان عند MARGIN) ── */
+    function rectify(srcCanvas, det) {
+        det = det || detect(srcCanvas);
+        if (!det.marks) return null;
+        var m = det.marks;
+        var dx = (_dist(m.tl, m.tr) + _dist(m.bl, m.br)) / 2, dy = (_dist(m.tl, m.bl) + _dist(m.tr, m.br)) / 2;
+        var asp = dy / dx; if (Math.abs(asp / ASPECT_KNOWN - 1) < 0.12) asp = ASPECT_KNOWN;
+        if (asp < 0.45 || asp > 0.9) return null;
+        var DW = DEST_W, DH = Math.round(DEST_W * asp), OW = DW + 2 * MARGIN, OH = DH + 2 * MARGIN;
+        var dstPts = [{ x: MARGIN, y: MARGIN }, { x: MARGIN + DW, y: MARGIN }, { x: MARGIN + DW, y: MARGIN + DH }, { x: MARGIN, y: MARGIN + DH }];
+        var H = _homography(dstPts, [m.tl, m.tr, m.br, m.bl]);
+        var sw = srcCanvas.width, sh = srcCanvas.height;
+        var sd = srcCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+        var out = _canvas(OW, OH), octx = out.getContext('2d'), od = octx.createImageData(OW, OH), o = od.data;
+        var h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7];
+        for (var y = 0; y < OH; y++) for (var x = 0; x < OW; x++) {
+            var den = h6 * x + h7 * y + 1, u = (h0 * x + h1 * y + h2) / den, v = (h3 * x + h4 * y + h5) / den, p = (y * OW + x) * 4;
+            if (u < 0 || v < 0 || u >= sw - 1 || v >= sh - 1) { o[p] = o[p + 1] = o[p + 2] = 255; o[p + 3] = 255; continue; }
+            var iu = u | 0, iv = v | 0, fu = u - iu, fv = v - iv, q = (iv * sw + iu) * 4, q2 = q + sw * 4;
+            var w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
+            o[p] = sd[q] * w00 + sd[q + 4] * w10 + sd[q2] * w01 + sd[q2 + 4] * w11;
+            o[p + 1] = sd[q + 1] * w00 + sd[q + 5] * w10 + sd[q2 + 1] * w01 + sd[q2 + 5] * w11;
+            o[p + 2] = sd[q + 2] * w00 + sd[q + 6] * w10 + sd[q2 + 2] * w01 + sd[q2 + 6] * w11;
+            o[p + 3] = 255;
+        }
+        octx.putImageData(od, 0, 0);
+        return { canvas: out, DW: DW, DH: DH, margin: MARGIN, aspect: asp, oriented: det.oriented };
+    }
+
+
+    /* ═══ 4) قياس تخطيط الكشف (مواضع الصفوف والخانات) من نفس HTML اللي بيتطبع ═══ */
+    var _layoutCache = {};
+    function _measure(stage, term) {
+        var key = stage + '|' + term + '|' + ((DB.students || []).length);
+        if (_layoutCache[key]) return Promise.resolve(_layoutCache[key]);
+        return new Promise(function (resolve, reject) {
+            var html = buildBlankExamsHTML(stage, term, 0);
+            var tmp = new DOMParser().parseFromString('<html><body>' + html + '</body></html>', 'text/html');
+            var css = Array.from(tmp.querySelectorAll('style')).map(function (x) { return x.outerHTML; }).join('');
+            var pages = Array.from(tmp.querySelectorAll('.ocr-page')).map(function (p) { return p.outerHTML; }).join('<div style="height:12mm"></div>');
+            if (!pages) { resolve([]); return; }
+            var f = document.createElement('iframe');
+            f.setAttribute('aria-hidden', 'true');
+            f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1120px;height:800px;border:0;visibility:hidden';
+            f.srcdoc = '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">'
+                + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">' + css
+                + '<style>html,body{margin:0;padding:0;background:#fff;font-family:Cairo,sans-serif}'
+                + '.ocr-page{width:287mm!important;height:200mm!important;min-height:200mm!important;max-height:200mm!important;margin:0!important;overflow:hidden!important;page-break-after:auto!important}</style>'
+                + '</head><body dir="rtl">' + pages + '</body></html>';
+            var killed = setTimeout(function () { try { f.remove(); } catch (e) { } reject(new Error('انتهت مهلة قياس الكشف')); }, 15000);
+            f.onload = function () {
+                var doc = f.contentDocument, wait = (doc.fonts && doc.fonts.ready) ? Promise.race([doc.fonts.ready, new Promise(function (r) { setTimeout(r, 3000); })]) : Promise.resolve();
+                wait.then(function () { return new Promise(function (r) { setTimeout(r, 250); }); }).then(function () {
+                    try {
+                        var out = [];
+                        doc.querySelectorAll('.ocr-page').forEach(function (pg) {
+                            var cen = function (sel) { var el = pg.querySelector(sel); if (!el) return null; var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+                            var tl = cen('.amark.tl'), tr = cen('.amark.tr'), bl = cen('.amark.bl'), br = cen('.amark.br');
+                            if (!tl || !tr || !bl || !br) return;
+                            var ox = (tl.x + bl.x) / 2, oy = (tl.y + tr.y) / 2;
+                            var W = (tr.x + br.x) / 2 - ox, H = (bl.y + br.y) / 2 - oy, rows = [];
+                            pg.querySelectorAll('.ocr-tbl tbody tr').forEach(function (tr0) {
+                                var nameTd = tr0.querySelector('.td-name'); if (!nameTd) return;
+                                var rr = tr0.getBoundingClientRect(), nm = (nameTd.textContent || '').trim(), cells = [];
+                                tr0.querySelectorAll('td.oc').forEach(function (td) {
+                                    var c = td.getBoundingClientRect();
+                                    cells.push({ sub: td.getAttribute('data-sub'), f: td.getAttribute('data-f'), x0: c.left - ox, x1: c.right - ox });
+                                });
+                                rows.push({ name: nm, key: _normName(nm), y0: rr.top - oy, y1: rr.bottom - oy, x0: rr.left - ox, x1: rr.right - ox, cells: cells });
+                            });
+                            out.push({ W: W, H: H, rows: rows });
+                        });
+                        clearTimeout(killed); try { f.remove(); } catch (e) { }
+                        _layoutCache[key] = out; resolve(out);
+                    } catch (e) { clearTimeout(killed); try { f.remove(); } catch (e2) { } reject(e); }
+                });
+            };
+            document.body.appendChild(f);
+        });
+    }
+
+    /* ═══ 5) قص الصفوف/الخانات من صورة الورقة المعدّلة ═══ */
+    var review = null; // { entries: { key: {rect, page, row} } }
+    function _crop(e, x0, y0, x1, y1, maxW, q) {
+        var rc = e.rect, sx = rc.DW / e.page.W, sy = rc.DH / e.page.H, M = rc.margin;
+        var X0 = Math.max(0, Math.round(M + x0 * sx)), X1 = Math.min(rc.canvas.width, Math.round(M + x1 * sx));
+        var Y0 = Math.max(0, Math.round(M + y0 * sy)), Y1 = Math.min(rc.canvas.height, Math.round(M + y1 * sy));
+        var w = X1 - X0, h = Y1 - Y0; if (w < 8 || h < 8) return null;
+        var k = Math.min(1, maxW / w), c = _canvas(Math.round(w * k), Math.round(h * k));
+        c.getContext('2d').drawImage(rc.canvas, X0, Y0, w, h, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', q || 0.82);
+    }
+    function _entry(name) { return (review && review.entries[_normName(name)]) || null; }
+    function rowStrip(name) {
+        var e = _entry(name); if (!e) return null;
+        var r = e.row, pad = (r.y1 - r.y0) * 0.22;
+        return _crop(e, r.x0, r.y0 - pad, r.x1, r.y1 + pad, 1100, 0.8);
+    }
+    function cellCrop(name, sub, field) { // يتحمل اختلاف كتابة اسم المادة
+        var e = _entry(name); if (!e) return null;
+        var r = e.row, cell = null, i;
+        for (i = 0; i < r.cells.length; i++) if (r.cells[i].f === field && _normName(r.cells[i].sub) === _normName(sub)) { cell = r.cells[i]; break; }
+        if (!cell) return null;
+        var padX = (cell.x1 - cell.x0) * 0.12, padY = (r.y1 - r.y0) * 0.18;
+        return _crop(e, cell.x0 - padX, r.y0 - padY, cell.x1 + padX, r.y1 + padY, 230, 0.85);
+    }
+
+    function clear() { review = null; }
+    // يحتفظ بالصور المعدّلة (في الذاكرة فقط) ويربط كل صفحة بصفحتها في تخطيط الكشف عن طريق أسماء الطلاب المقروءة
+    function keepReview(imgs, pageNames, stage, term) {
+        var kept = (imgs || []).map(function (im, i) { return im && im._rect ? { rect: im._rect, names: (pageNames && pageNames[i]) || [] } : null; }).filter(Boolean);
+        if (!kept.length) { review = null; return Promise.resolve(false); }
+        return _measure(stage, term).then(function (layout) {
+            var entries = {}, any = false;
+            kept.forEach(function (k) {
+                var keys = k.names.map(_normName), best = null, bestN = 0;
+                layout.forEach(function (pg) {
+                    var n = 0; pg.rows.forEach(function (r) { if (keys.indexOf(r.key) >= 0) n++; });
+                    if (n > bestN) { bestN = n; best = pg; }
+                });
+                if (!best) return;
+                best.rows.forEach(function (r) { entries[r.key] = { rect: k.rect, page: best, row: r }; any = true; });
+            });
+            review = any ? { entries: entries, at: Date.now() } : null;
+            return any;
+        });
+    }
+
+    /* ═══ 6) شاشة المراجعة: صورة الخانة جنب القراءة + ألوان الشك ═══ */
+    function _esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+    function _conf(name, sub, field) {
+        var list = window._lastGradeConflicts || [], k = _normName(name), s = _normName(sub);
+        for (var i = 0; i < list.length; i++) { var c = list[i]; if (_normName(c.name) === k && _normName(c.subject) === s && c.field === field) return c; }
+        return null;
+    }
+    function _confKind(c) { // over: تجاوز الحد الأقصى (أحمر) | diff: اختلاف/شك في القراءة (أصفر)
+        if (!c) return null;
+        return (c.values || []).some(function (v) { return String(v).indexOf('>') >= 0; }) ? 'over' : 'diff';
+    }
+    function _confText(c) {
+        if (!c) return '';
+        var vs = (c.values || []).map(function (v) { return (v === null || v === undefined) ? '؟' : v; });
+        return _confKind(c) === 'over' ? ('قراءة الـ AI: ' + vs.join(' / ')) : ('قراءات الـ AI: ' + vs.join(' ، '));
+    }
+    function decorate(rows, stage) {
+        if (!review) return;
+        var res = document.getElementById('grade-ai-result'); if (!res || !rows || !rows.length) return;
+        // (1) صور مقصوصة داخل بطاقات الخانات المشكوك فيها + تلوينها
+        var box = document.getElementById('uncertain-box'), unc = _collectUncertain(rows);
+        var grid = box && box.querySelector('div[style*="grid-template-columns"]');
+        if (grid) {
+            grid.style.gridTemplateColumns = 'repeat(auto-fill,minmax(min(360px,100%),1fr))';
+            for (var k = 0; k < grid.children.length && k < unc.length; k++) {
+                var u = unc[k], card = grid.children[k], crop = cellCrop(u.name, u.subject, u.field), c = _conf(u.name, u.subject, u.field), kind = _confKind(c);
+                if (kind === 'over') { card.style.borderColor = '#e74c3c'; card.style.background = '#fff5f5'; }
+                else if (kind === 'diff') { card.style.borderColor = '#f0b429'; card.style.background = '#fffaf0'; }
+                if (c && card.children[0]) card.children[0].insertAdjacentHTML('beforeend', '<div style="font-size:10px;font-weight:800;color:' + (kind === 'over' ? '#c0392b' : '#a06b00') + '">' + _esc(_confText(c)) + '</div>');
+                if (crop) card.insertAdjacentHTML('afterbegin', '<img src="' + crop + '" alt="" style="width:130px;max-width:42%;border:1px solid #bbb;border-radius:6px;background:#fff;flex:none">');
+            }
+        }
+        // (2) مراجعة كل الصفوف بصورها (تُبنى عند الفتح)
+        if (document.getElementById('ocrx-review')) return;
+        var withImg = rows.filter(function (r) { return !!_entry(r.name); }).length;
+        if (!withImg) return;
+        var det = document.createElement('details'); det.id = 'ocrx-review';
+        det.style.cssText = 'margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff';
+        det.innerHTML = '<summary style="cursor:pointer;font-weight:800;font-size:13px;color:var(--navy)">🔍 مراجعة كل الصفوف بالصور (' + withImg + ' طالب) — صورة الصف من الورقة وتحتها القراءات</summary><div id="ocrx-review-body" style="margin-top:10px"></div>';
+        res.appendChild(det);
+        var built = false;
+        det.addEventListener('toggle', function () { if (det.open && !built) { built = true; _buildReviewBody(rows, stage); } });
+    }
+    function _cellStyle(kind, filled) {
+        if (kind === 'over') return 'border:2px solid #e74c3c;background:#fdecea';
+        if (kind === 'diff') return 'border:2px solid #f0b429;background:#fff6dd';
+        return 'border:1px solid ' + (filled ? '#9bd3ae' : '#ccc') + ';background:' + (filled ? '#f3fbf5' : '#fff');
+    }
+    function _buildReviewBody(rows, stage) {
+        var body = document.getElementById('ocrx-review-body'); if (!body) return;
+        var h = '<div style="font-size:11px;margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap"><span><b style="color:#c0392b">■</b> أكبر من الدرجة العظمى</span><span><b style="color:#d49a00">■</b> مشكوك فيها / القراءات مختلفة</span><span><b style="color:#2e9e5a">■</b> مؤكدة</span></div>';
+        var stageJ = JSON.stringify(stage).replace(/"/g, '&quot;');
+        rows.forEach(function (r, ri) {
+            var strip = rowStrip(r.name); if (!strip) return;
+            h += '<div style="border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px"><div style="font-weight:800;font-size:12px;margin-bottom:4px">' + _esc(r.name) + '</div>'
+                + '<img src="' + strip + '" alt="" style="width:100%;border:1px solid #ccc;border-radius:6px;background:#fff">'
+                + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">';
+            Object.keys(r.grades || {}).forEach(function (sub) {
+                var g = r.grades[sub] || {};
+                _GFIELDS.forEach(function (f) {
+                    if (g[f] === undefined) return;
+                    var mx = _maxForField(stage, sub, f); if (!mx) return;
+                    var c = _conf(r.name, sub, f), kind = g[f] === null ? (_confKind(c) || 'diff') : null;
+                    h += '<label style="font-size:10px;line-height:1.4;text-align:center;padding:3px 5px;border-radius:8px;' + _cellStyle(kind, g[f] !== null) + '">'
+                        + _esc(sub) + ' · ' + _GFIELDS_AR[f] + ' <span style="color:var(--muted)">/' + mx + '</span><br>'
+                        + '<input type="number" min="0" max="' + mx + '" inputmode="numeric" value="' + (g[f] === null ? '' : g[f]) + '" placeholder="?" style="width:58px;text-align:center;font-weight:800;padding:4px;border:1px solid #bbb;border-radius:6px" '
+                        + 'onchange="_setUncertainVal(' + ri + ',' + JSON.stringify(sub).replace(/"/g, '&quot;') + ',\'' + f + '\',this.value,' + stageJ + ');this.parentNode.style.background=\'#f3fbf5\';this.parentNode.style.border=\'1px solid #9bd3ae\'">'
+                        + (c && g[f] === null ? '<br><span style="font-size:9px;color:' + (kind === 'over' ? '#c0392b' : '#a06b00') + '">' + _esc(_confText(c)) + '</span>' : '')
+                        + '</label>';
+                });
+            });
+            h += '</div></div>';
+        });
+        body.innerHTML = h;
+    }
+
+    /* ═══ 7) استقبال الصور: كشف الأركان + تعديل الميل تلقائياً ═══ */
+    function _fileToCanvas(file) {
+        return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(file), im = new Image();
+            im.onload = function () {
+                var k = Math.min(1, 2600 / Math.max(im.naturalWidth, im.naturalHeight));
+                var c = _canvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k));
+                c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url); resolve(c);
+            };
+            im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('تعذّر فتح الصورة')); };
+            im.src = url;
+        });
+    }
+    // كائن صورة بنفس شكل _compressGradeImage + _rect (للمراجعة بالصور)
+    function _toImageObj(rr) {
+        var c = _canvas(rr.canvas.width, rr.canvas.height), ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(rr.canvas, 0, 0);
+        try { if (typeof _enhanceDocumentCanvas === 'function') _enhanceDocumentCanvas(ctx, c.width, c.height); } catch (e) { }
+        var dataUrl = c.toDataURL('image/jpeg', 0.92);
+        c.width = 0; c.height = 0;
+        return { b64: dataUrl.split(',')[1], mtype: 'image/jpeg', dataUrl: dataUrl, _rect: rr };
+    }
+    function processCanvas(canvas) {
+        var det = detect(canvas), rr = det.marks ? rectify(canvas, det) : null;
+        return { ok: !!rr, found: det.found, img: rr ? _toImageObj(rr) : null };
+    }
+    function _push(img) {
+        window._gradeImagesB64 = window._gradeImagesB64 || [];
+        window._gradeImagesB64.push(img);
+        _renderGradeThumbs();
+    }
+    async function onFiles(e) {
+        var files = Array.from((e.target && e.target.files) || []); if (!files.length) return;
+        showToast('⏳ جاري فحص ' + files.length + ' صورة وتعديل ميلها...');
+        var okN = 0, rawN = 0, i;
+        for (i = 0; i < files.length; i++) {
+            try {
+                var c = await _fileToCanvas(files[i]), r = processCanvas(c);
+                c.width = 0; c.height = 0;
+                if (r.ok) { _push(r.img); okN++; continue; }
+            } catch (err) { console.warn('OCRX:', err); }
+            try { _push(await _compressGradeImage(files[i])); rawN++; } catch (err2) { showToast('⚠️ تعذّر فتح الصورة: ' + files[i].name); }
+        }
+        if (e.target) e.target.value = '';
+        showToast((okN ? '✅ ' + okN + ' صفحة اتعدّل ميلها تلقائياً' : '') + (okN && rawN ? ' — ' : '') + (rawN ? '⚠️ ' + rawN + ' صفحة علامات الأركان مش واضحة (هتتقرا بدون صور مراجعة)' : ''));
+    }
+
+    /* ═══ 8) كاميرا داخل التطبيق: إطار إرشادي + تنبيه الأركان + التقاط تلقائي ═══ */
+    async function openCamera() {
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { showToast('⚠️ الكاميرا غير متاحة على هذا المتصفح — استخدم رفع الصور'); return; }
+        var stream;
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false }); }
+        catch (err) { showToast('⚠️ مفيش صلاحية للكاميرا: ' + ((err && err.message) || err)); return; }
+        var ov = document.createElement('div'); ov.id = 'ocrx-cam';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column;font-family:Cairo,sans-serif;direction:rtl';
+        ov.innerHTML = '<div style="flex:1;position:relative;overflow:hidden;min-height:0">'
+            + '<video playsinline autoplay muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></video>'
+            + '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>'
+            + '<div data-msg style="position:absolute;top:10px;left:10px;right:10px;text-align:center;color:#fff;font-weight:800;font-size:15px;text-shadow:0 1px 5px #000">…</div>'
+            + '<div data-flash style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div></div>'
+            + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#111">'
+            + '<button data-close style="background:#333;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-weight:800;font-size:14px">✕ إغلاق</button>'
+            + '<button data-shot style="width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #c9a227;flex:none"></button>'
+            + '<div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><button data-done style="background:#15803d;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:14px">✔ تم (0)</button>'
+            + '<label style="color:#ddd;font-size:11px;display:flex;gap:5px;align-items:center;justify-content:center"><input type="checkbox" data-auto checked> التقاط تلقائي</label></div></div>';
+        document.body.appendChild(ov);
+        var video = ov.querySelector('video'), cv = ov.querySelector('canvas'), msg = ov.querySelector('[data-msg]'), flash = ov.querySelector('[data-flash]');
+        var autoCk = ov.querySelector('[data-auto]'), doneBtn = ov.querySelector('[data-done]'), shotBtn = ov.querySelector('[data-shot]');
+        video.srcObject = stream; try { await video.play(); } catch (e) { }
+        var count = 0, stable = 0, lastC = null, armed = true, shotC = null, alive = true, busy = false, timer = null;
+        var small = _canvas(10, 10), sctx = small.getContext('2d', { willReadFrequently: true });
+
+        function setMsg(t, ok) { msg.textContent = t; msg.style.color = ok ? '#7CFC9A' : '#fff'; }
+        function guide(det, up) {
+            var cw = cv.clientWidth, ch = cv.clientHeight; if (cv.width !== cw) cv.width = cw; if (cv.height !== ch) cv.height = ch;
+            var g = cv.getContext('2d'); g.clearRect(0, 0, cw, ch);
+            var vw = video.videoWidth || 1, vh = video.videoHeight || 1, k = Math.min(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
+            var P = function (p) { return { x: ox + p.x * up * k, y: oy + p.y * up * k }; };
+            var ins = 0.06, x0 = ox + vw * k * ins, x1 = ox + vw * k * (1 - ins), y0 = oy + vh * k * ins, y1 = oy + vh * k * (1 - ins), L = 34;
+            g.strokeStyle = det && det.marks ? '#7CFC9A' : 'rgba(255,255,255,.75)'; g.lineWidth = 4;
+            [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0], c[1] + c[3] * L); g.lineTo(c[0], c[1]); g.lineTo(c[0] + c[2] * L, c[1]); g.stroke(); });
+            if (!det) return;
+            if (det.marks) {
+                var m = det.marks, q = [m.tl, m.tr, m.br, m.bl].map(P);
+                g.strokeStyle = '#7CFC9A'; g.lineWidth = 3; g.beginPath(); q.forEach(function (p, i) { if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath(); g.stroke();
+                q.forEach(function (p) { g.fillStyle = '#7CFC9A'; g.beginPath(); g.arc(p.x, p.y, 7, 0, 7); g.fill(); });
+            } else {
+                (det.cands || []).slice(0, 8).forEach(function (c) { var p = P(c); g.strokeStyle = '#ffb300'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 12, 0, 7); g.stroke(); });
+            }
+        }
+        async function shot() {
+            if (busy || !video.videoWidth) return; busy = true;
+            try {
+                var c = _canvas(video.videoWidth, video.videoHeight); c.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0);
+                var big = Math.max(c.width, c.height);
+                if (big > 2600) { var k = 2600 / big, c2 = _canvas(Math.round(c.width * k), Math.round(c.height * k)); c2.getContext('2d', { willReadFrequently: true }).drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
+                flash.style.opacity = '.85'; setTimeout(function () { flash.style.opacity = '0'; }, 120);
+                var r = processCanvas(c);
+                if (r.ok) { _push(r.img); count++; doneBtn.textContent = '✔ تم (' + count + ')'; setMsg('✅ اتصورت صفحة ' + count + ' — حرّك الورقة التالية', true); }
+                else { setMsg('⚠️ الأركان الأربعة مش ظاهرة — صوّر تاني', false); }
+                armed = false; shotC = lastC;
+            } catch (e) { console.warn('OCRX shot', e); setMsg('⚠️ تعذّر الالتقاط', false); }
+            busy = false;
+        }
+        function close() {
+            alive = false; clearInterval(timer);
+            try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+            ov.remove();
+            if (count) showToast('✅ ' + count + ' صفحة جاهزة — اضغط "استخراج الدرجات"');
+        }
+        ov.querySelector('[data-close]').onclick = close; doneBtn.onclick = close; shotBtn.onclick = shot;
+        setMsg('وجّه الكاميرا على الورقة — لازم الأركان السودا الأربعة تظهر', false);
+        timer = setInterval(function () {
+            if (!alive || busy || !video.videoWidth) return;
+            var vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 800 / Math.max(vw, vh)), up = 1 / k;
+            small.width = Math.round(vw * k); small.height = Math.round(vh * k); sctx.drawImage(video, 0, 0, small.width, small.height);
+            var det = detect(small);
+            guide(det, up);
+            if (!det.marks) { stable = 0; lastC = null; armed = true; setMsg(det.found ? ('شايف ' + Math.min(det.found, 4) + ' من 4 أركان — قرّب/اضبط الإضاءة') : 'وجّه الكاميرا على الورقة — لازم الأركان الأربعة تظهر', false); return; }
+            var m = det.marks, nrm = Math.max(small.width, small.height);
+            var cx = (m.tl.x + m.tr.x + m.br.x + m.bl.x) / 4, cy = (m.tl.y + m.tr.y + m.br.y + m.bl.y) / 4;
+            var span = Math.max(Math.hypot(m.tl.x - m.tr.x, m.tl.y - m.tr.y), Math.hypot(m.tl.x - m.bl.x, m.tl.y - m.bl.y)) / nrm;
+            if (span < 0.45) { stable = 0; lastC = { x: cx, y: cy }; setMsg('قرّب الكاميرا من الورقة شوية', false); return; }
+            var mv = lastC ? Math.hypot(cx - lastC.x, cy - lastC.y) / nrm : 1; lastC = { x: cx, y: cy };
+            stable = mv < 0.012 ? stable + 1 : 0;
+            if (!armed && shotC && Math.hypot(cx - shotC.x, cy - shotC.y) / nrm > 0.08) armed = true; // الورقة اتحركت بعد آخر لقطة
+            if (stable >= 3) setMsg(autoCk.checked ? (armed ? '✅ ثابت — جاري الالتقاط…' : '✅ اتصورت — حرّك الورقة التالية') : '✅ الأركان ظاهرة — اضغط زر التصوير', true);
+            else setMsg('ثبّت الموبايل…', false);
+            if (autoCk.checked && armed && stable >= 3) shot();
+        }, 300);
+    }
+
+    /* ═══ 9) ربط بالتطبيق (يلفّ الدوال الموجودة دون تغيير منطقها) ═══ */
+    function _wrap() {
+        if (typeof renderAIGradesPreview === 'function' && !renderAIGradesPreview.__ocrx) {
+            var o1 = renderAIGradesPreview;
+            var w1 = function (rows, stage, failed) { var r = o1.apply(this, arguments); try { decorate(rows, stage); } catch (e) { console.warn('OCRX decorate', e); } return r; };
+            w1.__ocrx = true; renderAIGradesPreview = w1;
+        }
+        if (typeof confirmExcelImportGrades === 'function' && !confirmExcelImportGrades.__ocrx) {
+            var o2 = confirmExcelImportGrades;
+            var w2 = function () { var r = o2.apply(this, arguments); setTimeout(clear, 1500); return r; };
+            w2.__ocrx = true; confirmExcelImportGrades = w2;
+        }
+    }
+    setTimeout(function () { try { _wrap(); } catch (e) { } }, 0);
+
+    return { detect: detect, rectify: rectify, processCanvas: processCanvas, onFiles: onFiles, openCamera: openCamera, keepReview: keepReview, clear: clear, decorate: decorate, rowStrip: rowStrip, cellCrop: cellCrop, _measure: _measure, _consts: { DEST_W: DEST_W, MARGIN: MARGIN, ASPECT_KNOWN: ASPECT_KNOWN } };
+})();
 </script>
 <style id="print-logo-style">
 #print-school-logo{display:none}
