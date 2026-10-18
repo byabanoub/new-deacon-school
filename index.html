@@ -10436,6 +10436,23 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             } catch (e) { return null; }
         }
 
+        // ── لوجو المدرسة على Firebase (عقدة settings_logo) — نخزّن الرابط فقط ──
+        function _logoCloudUrl() { return FIREBASE_URL.replace(/\/+$/, '') + '/settings_logo.json' + (FIREBASE_SECRET ? '?auth=' + FIREBASE_SECRET : ''); }
+        async function logoCloudSave(url) {
+            if (!FIREBASE_URL) return false;
+            try { const r = await fetch(_logoCloudUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(url || null) }); return r.ok; } catch (e) { return false; }
+        }
+        async function logoCloudLoad() {
+            if (!FIREBASE_URL) return null;
+            try {
+                const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+                let r; try { r = await fetch(_logoCloudUrl(), { signal: c.signal }); } finally { clearTimeout(t); }
+                if (!r.ok) return null;
+                const d = await r.json();
+                return typeof d === 'string' && d ? d : null;
+            } catch (e) { return null; }
+        }
+
         // ── الأرشيف السنوي على Firebase (عقدة yrarchive) — نخزّن النص كما هو (String) بلا أي فقد للبيانات ──
         const ARC_RE = /^(school_yr_.+|school_yrs_idx)$/;
         let _arcBackfilled = false;
@@ -12089,7 +12106,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             const url = await uploadToCloudinary(blob);
                             if (url) {
                                 LOGO_B64 = url; storeSave(LOGO_KEY, url); applyLogo();
-                                showToast('✅ تم رفع اللوجو على السحابة');
+                                const synced = await logoCloudSave(url);
+                                showToast(synced ? '✅ تم رفع اللوجو وحفظه على السحابة' : '⚠️ اللوجو اتحفظ على الجهاز بس — تعذّر حفظه على السحابة');
                             } else {
                                 LOGO_B64 = ''; applyLogo();
                                 showToast('❌ فشل رفع اللوجو — لم يُحفظ. أعد المحاولة');
@@ -12102,7 +12120,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
             };
             inp.click();
         }
-        function removeLogo() { if (!IS_EDIT_MODE) return; if (IS_TEACHER_MODE) { showToast('⚠️ غير مسموح — للأدمن فقط'); return; } LOGO_B64 = ''; storeRemove(LOGO_KEY); applyLogo(); showToast('🗑️ تم حذف اللوجو'); }
+        function removeLogo() { if (!IS_EDIT_MODE) return; if (IS_TEACHER_MODE) { showToast('⚠️ غير مسموح — للأدمن فقط'); return; } LOGO_B64 = ''; storeRemove(LOGO_KEY); logoCloudSave(null); applyLogo(); showToast('🗑️ تم حذف اللوجو'); }
 
         // =========================================================
         // ترحيل الصور القديمة المخزّنة base64 → روابط Cloudinary (مرة واحدة)
@@ -22738,6 +22756,7 @@ ${_fcFrame()}
                 }
                 // Load Logo
                 try { const logo = await storeLoad(LOGO_KEY); if (logo) LOGO_B64 = logo; } catch (e) { }
+                try { const cl = await logoCloudLoad(); if (cl && cl !== LOGO_B64) { LOGO_B64 = cl; storeSave(LOGO_KEY, cl); } } catch (e) { }
                 // Load Teacher Permissions
                 try { await loadTeacherPerms(); } catch (e) { }
                 // ✅ تحميل القوائم بشكل متوازي بدل المتسلسل (أسرع بكثير)
@@ -33871,7 +33890,7 @@ ${readDocs}
 <script id="print-logo-hook">
 /* لوجو المدرسة حاضر دايما في أي طباعة: الصفحة نفسها + كل نوافذ الطباعة المنبثقة */
 (function () {
-    function logoSrc() { return window.LOGO_B64 || window.SCHOOL_LOGO_B64 || ''; }
+    function logoSrc() { try { if (typeof LOGO_B64 !== 'undefined' && LOGO_B64) return LOGO_B64; } catch (e) { } return window.SCHOOL_LOGO_B64 || ''; }
     var CSS = '#print-school-logo{display:none}@media print{body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.10;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
     function ensureMain() {
         var src = logoSrc(), el = document.getElementById('print-school-logo');
