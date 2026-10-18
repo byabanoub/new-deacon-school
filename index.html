@@ -18057,6 +18057,9 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
 .td-name{font-size:2.6mm;font-weight:700;text-align:right;padding:0 1.5mm;white-space:nowrap;font-family:'Cairo',sans-serif;}
 .oc{padding:1.5mm 0.5mm;}
 .obs{white-space:nowrap;display:inline-block;line-height:0;}
+/* فاصل سميك بين كل مادة والتانية */
+.ocr-tbl th.grp-h,.ocr-tbl th.gs,.ocr-tbl td.gs{border-right:5px solid #000;}
+.ocr-tbl th.grp-h:last-child{border-left:5px solid #000;}
 /* تظليل خفيف بالتبادل للصفوف (المربعات تفضل بيضاء) */
 .ocr-tbl tbody tr:nth-child(even) td{background:#efefef;}
 /* مربع رقمي منفصل: حد أسود سميك، 10مم، خلفية بيضاء، دليل رمادي فاتح */
@@ -18191,10 +18194,10 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
     <tr>
       <th class="th-num" rowspan="2">#</th>
       <th class="th-name" rowspan="2">اسم الطالب</th>
-      ${pageGroups.map(g => `<th colspan="${g.fields.length}" style="background:#0d2645;color:#fff;font-size:3mm;padding:1.5mm 1mm">${g.name}${g.teacher ? '<br><span style="font-size:2.4mm;font-weight:400;color:#fde68a">👤 ' + g.teacher + '</span>' : ''}</th>`).join('')}
+      ${pageGroups.map((g, gi) => `<th class="grp-h" colspan="${g.fields.length}" style="background:${gi % 2 ? '#1f5a8f' : '#0d2645'};color:#fff;font-size:3mm;padding:1.5mm 1mm">${g.name}${g.teacher ? '<br><span style="font-size:2.4mm;font-weight:400;color:#fde68a">👤 ' + g.teacher + '</span>' : ''}</th>`).join('')}
     </tr>
     <tr>
-      ${pageGroups.map(g => g.fields.map(f => `<th class="th-fld" style="font-size:2.8mm;padding:1mm">${f.label}<span class="th-max">من ${f.max}</span></th>`).join('')).join('')}
+      ${pageGroups.map(g => g.fields.map((f, fi) => `<th class="th-fld${fi === 0 ? ' gs' : ''}" style="font-size:2.8mm;padding:1mm">${f.label}<span class="th-max">من ${f.max}</span></th>`).join('')).join('')}
     </tr>
   </thead>
   <tbody>
@@ -18203,7 +18206,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
                         return `<tr>
       <td class="td-num" style="font-size:2.8mm">${r + 1}</td>
       <td class="td-name" style="font-size:2.8mm;padding:0 2mm">${names[r] || ''}</td>
-      ${pageGroups.map(g => g.fields.map(f => `<td class="oc" data-sub="${String(g.name).replace(/"/g, '&quot;')}" data-f="${f.key}">${_ocrDigitBoxes(f.max)}</td>`).join('')).join('')}
+      ${pageGroups.map(g => g.fields.map((f, fi) => `<td class="oc${fi === 0 ? ' gs' : ''}" data-sub="${String(g.name).replace(/"/g, '&quot;')}" data-f="${f.key}">${_ocrDigitBoxes(f.max)}</td>`).join('')).join('')}
     </tr>`;
                     }).join('')}
   </tbody>
