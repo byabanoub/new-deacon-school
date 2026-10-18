@@ -22756,7 +22756,7 @@ ${_fcFrame()}
                 }
                 // Load Logo
                 try { const logo = await storeLoad(LOGO_KEY); if (logo) LOGO_B64 = logo; } catch (e) { }
-                try { const cl = await logoCloudLoad(); if (cl && cl !== LOGO_B64) { LOGO_B64 = cl; storeSave(LOGO_KEY, cl); } } catch (e) { }
+                logoCloudLoad().then(cl => { if (cl && cl !== LOGO_B64) { LOGO_B64 = cl; storeSave(LOGO_KEY, cl); try { applyLogo(); } catch (e) { } } }).catch(() => { }); // في الخلفية — ما يعطّلش التشغيل
                 // Load Teacher Permissions
                 try { await loadTeacherPerms(); } catch (e) { }
                 // ✅ تحميل القوائم بشكل متوازي بدل المتسلسل (أسرع بكثير)
