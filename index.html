@@ -20833,8 +20833,19 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                         for (let i = 0; i < importantEls.length; i++) {
                             const el = importantEls[i];
                             const top = getTop(el), h = el.offsetHeight || 0;
-                            if (h > 5) noBreakZones.push({ start: top, end: top + h });
+                            if (h > 5) noBreakZones.push({ start: top, end: top + h, cert: !!(el.matches && el.matches('.annual-cert,.cert-wrap,[class*="cert"],[class*="ac-"]')) });
                         }
+
+                        // حدود صفوف الجداول بدقة (getBoundingClientRect) — القطع بين الصفوف فقط، أبداً جوّا صف
+                        const rowBreaks = [];
+                        try {
+                            const bTop = body.getBoundingClientRect().top;
+                            body.querySelectorAll('tr').forEach(tr => {
+                                const r = tr.getBoundingClientRect();
+                                if (r.height > 5) { rowBreaks.push(r.top - bTop); rowBreaks.push(r.bottom - bTop); }
+                            });
+                            rowBreaks.sort((a, b) => a - b);
+                        } catch (e) { }
 
                         // مناطق الفوتر تُستخدم لمنع صفحة أخيرة لا تحتوي إلا على التوقيعات/الاعتماد.
                         const footerZones = [];
@@ -20875,7 +20886,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                             clearTimeout(timer); return fail(new Error('canvas فارغ'));
                         }
                         clearTimeout(timer);
-                        done({ canvas, totalH, noBreakZones, footerZones, scale: usedScale });
+                        done({ canvas, totalH, noBreakZones, footerZones, rowBreaks, scale: usedScale });
                     } catch (e) { clearTimeout(timer); fail(e); }
                 };
 
@@ -20902,7 +20913,7 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
         // v38: يستخدم كشف الصفوف البيضاء (whitespace rows) على الـ canvas الفعلي
         //      لضمان القطع في الفراغ بين السطور — لا تقطيع نص ولا تراكب بين الصفحات.
         function _tileCanvasToPdf(pdf, rendered, opts, isFirst) {
-            const { canvas, totalH, noBreakZones, footerZones } = rendered;
+            const { canvas, totalH, noBreakZones, footerZones, rowBreaks } = rendered;
             const PAGE_H_PX = opts.pageHpx, PW = opts.pageWmm, PH = opts.pageHmm, SCALE = rendered.scale || opts.scale;
 
             // هامش أمان أسفل كل صفحة لمنع لمس النص لحافة القص
@@ -20985,7 +20996,23 @@ html,body{font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;direc
                 return null;
             };
 
+            // قطع على حد صف جدول: أكبر حد ≤ idealY (مع تفضيل أن لا يكون داخل شهادة/قسم غير قابل للقطع)
+            const findRowBreak = (idealY, minY) => {
+                if (!rowBreaks || !rowBreaks.length) return null;
+                for (let i = rowBreaks.length - 1; i >= 0; i--) {
+                    const y = rowBreaks[i];
+                    if (y > idealY + 0.5) continue;
+                    if (y <= minY + 40) break;
+                    if (usableZones.some(z => z.cert && y > z.start + 4 && y < z.end - 4)) continue;
+                    return y;
+                }
+                return null;
+            };
+
             const findCut = (idealY, minY) => {
+                // 0) حد صف جدول — لا يُقطع صف في النص أبداً
+                const rb = findRowBreak(idealY, minY);
+                if (rb !== null && idealY - rb < PAGE_H_PX * 0.5) return rb;
                 // 1) صف فارغ فعلي (الأدق)
                 const blank = findBlankRow(idealY, minY);
                 if (blank !== null && blank > minY + 40 && !isInside(blank)) return blank;
