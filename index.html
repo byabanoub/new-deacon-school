@@ -33862,5 +33862,50 @@ ${readDocs}
 })();
 
 </script>
+<style id="print-logo-style">
+#print-school-logo{display:none}
+@media print{
+  body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.10;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+<script id="print-logo-hook">
+/* لوجو المدرسة حاضر دايما في أي طباعة: الصفحة نفسها + كل نوافذ الطباعة المنبثقة */
+(function () {
+    function logoSrc() { return window.LOGO_B64 || window.SCHOOL_LOGO_B64 || ''; }
+    var CSS = '#print-school-logo{display:none}@media print{body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.10;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+    function ensureMain() {
+        var src = logoSrc(), el = document.getElementById('print-school-logo');
+        if (!src) return;
+        if (!el) { el = document.createElement('img'); el.id = 'print-school-logo'; el.alt = ''; document.body.appendChild(el); }
+        if (el.getAttribute('src') !== src) el.src = src;
+    }
+    window.addEventListener('beforeprint', ensureMain);
+    /* الطباعة من الصفحة الرئيسية: body>*:not(#print-area) بتتخفي، فنستثني اللوجو */
+    var st = document.createElement('style');
+    st.textContent = '@media print{body>#print-school-logo{display:block !important}}';
+    document.head.appendChild(st);
+
+    var origOpen = window.open;
+    window.open = function () {
+        var w = origOpen.apply(window, arguments);
+        try {
+            if (!w || (arguments[0] && arguments[0] !== '')) return w;
+            var d = w.document, oWrite = d.write.bind(d), oClose = d.close.bind(d), seen = '';
+            d.write = function () { for (var i = 0; i < arguments.length; i++) seen += String(arguments[i]); return oWrite.apply(null, arguments); };
+            d.close = function () {
+                try {
+                    var src = logoSrc();
+                    /* لو الصفحة فيها اللوجو بالفعل في الهيدر منكررش */
+                    if (src && seen.indexOf('print-school-logo') < 0 && seen.indexOf(src.slice(0, 400)) < 0) {
+                        oWrite('<style>' + CSS + '</style><img id="print-school-logo" alt="" src="' + src + '">');
+                    }
+                } catch (e) { }
+                return oClose();
+            };
+        } catch (e) { }
+        return w;
+    };
+})();
+</script>
 </body>
 </html>
