@@ -31516,6 +31516,12 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
                 openGradesExcelImport(); switchGradeTab('image');
                 window._gradeImagesB64 = imgs; _renderGradeThumbs();
                 toast('✏️ اختر المرحلة والمادة ثم اضغط تحليل');
+                // 📷 صور واتساب: نكشف أركان الكشف ونعدّل الميل تلقائياً (للقراءة الأدق ولمراجعة الخانات بالصور)
+                if (window.OCRX && OCRX.upgradeImages) OCRX.upgradeImages(imgs).then(r => {
+                    window._gradeImagesB64 = r.imgs; _renderGradeThumbs();
+                    if (r.ok) toast('✅ ' + r.ok + ' صفحة اتعدّل ميلها تلقائياً' + (r.fail ? ' — ⚠️ ' + r.fail + ' أركانها مش واضحة (اطلب إعادة تصويرها)' : '') + ' — اختر المرحلة واضغط تحليل');
+                    else if (r.fail) toast('⚠️ مش لاقي أركان الكشف في الصور — هتتقرا زي ما هي بدون مراجعة بالصور');
+                }).catch(e => console.warn('OCRX upgrade', e));
             } else if (r.type === 'absence') {
                 openAbsenceImport(); window._absImagesB64 = imgs; _renderAbsenceThumbs();
                 toast('📅 اختر المرحلة والشهر ثم اضغط تحليل');
@@ -34322,37 +34328,56 @@ window.OCRX = (function () {
         });
     }
     // كائن صورة بنفس شكل _compressGradeImage + _rect (للمراجعة بالصور)
-    function _toImageObj(rr) {
+    function _toImageObj(rr, noEnh) {
         var c = _canvas(rr.canvas.width, rr.canvas.height), ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(rr.canvas, 0, 0);
-        try { if (typeof _enhanceDocumentCanvas === 'function') _enhanceDocumentCanvas(ctx, c.width, c.height); } catch (e) { }
+        try { if (!noEnh && typeof _enhanceDocumentCanvas === 'function') _enhanceDocumentCanvas(ctx, c.width, c.height); } catch (e) { }
         var dataUrl = c.toDataURL('image/jpeg', 0.92);
         c.width = 0; c.height = 0;
         return { b64: dataUrl.split(',')[1], mtype: 'image/jpeg', dataUrl: dataUrl, _rect: rr };
     }
-    function processCanvas(canvas) {
+    function processCanvas(canvas, noEnh) {
         var det = detect(canvas), rr = det.marks ? rectify(canvas, det) : null;
-        return { ok: !!rr, found: det.found, img: rr ? _toImageObj(rr) : null };
+        return { ok: !!rr, found: det.found, img: rr ? _toImageObj(rr, noEnh) : null };
     }
     function _push(img) {
         window._gradeImagesB64 = window._gradeImagesB64 || [];
         window._gradeImagesB64.push(img);
         _renderGradeThumbs();
     }
+    // صور جاهزة (من الرفع الذكي / واتساب): يعدّل ميل اللي أركانها ظاهرة ويسيب الباقي كما هو
+    async function upgradeImages(imgs) {
+        var out = [], ok = 0, fail = 0, i;
+        for (i = 0; i < (imgs || []).length; i++) {
+            var im = imgs[i];
+            try {
+                if (im && im._rect) { out.push(im); ok++; continue; }
+                var c = await new Promise(function (res, rej) {
+                    var el = new Image();
+                    el.onload = function () { var k = Math.min(1, 2600 / Math.max(el.naturalWidth, el.naturalHeight)), cv = _canvas(Math.round(el.naturalWidth * k), Math.round(el.naturalHeight * k)); cv.getContext('2d', { willReadFrequently: true }).drawImage(el, 0, 0, cv.width, cv.height); res(cv); };
+                    el.onerror = function () { rej(new Error('img')); };
+                    el.src = im.dataUrl || ('data:' + (im.mtype || 'image/jpeg') + ';base64,' + im.b64);
+                });
+                var r = processCanvas(c, true); c.width = 0; c.height = 0;
+                if (r.ok) { out.push(r.img); ok++; } else { out.push(im); fail++; }
+            } catch (e) { out.push(im); fail++; }
+        }
+        return { imgs: out, ok: ok, fail: fail };
+    }
     async function onFiles(e) {
         var files = Array.from((e.target && e.target.files) || []); if (!files.length) return;
         showToast('⏳ جاري فحص ' + files.length + ' صورة وتعديل ميلها...');
-        var okN = 0, rawN = 0, i;
+        var okN = 0, rawN = 0, bad = [], i;
         for (i = 0; i < files.length; i++) {
             try {
                 var c = await _fileToCanvas(files[i]), r = processCanvas(c);
                 c.width = 0; c.height = 0;
                 if (r.ok) { _push(r.img); okN++; continue; }
             } catch (err) { console.warn('OCRX:', err); }
-            try { _push(await _compressGradeImage(files[i])); rawN++; } catch (err2) { showToast('⚠️ تعذّر فتح الصورة: ' + files[i].name); }
+            try { _push(await _compressGradeImage(files[i])); rawN++; bad.push(files[i].name); } catch (err2) { showToast('⚠️ تعذّر فتح الصورة: ' + files[i].name); }
         }
         if (e.target) e.target.value = '';
-        showToast((okN ? '✅ ' + okN + ' صفحة اتعدّل ميلها تلقائياً' : '') + (okN && rawN ? ' — ' : '') + (rawN ? '⚠️ ' + rawN + ' صفحة علامات الأركان مش واضحة (هتتقرا بدون صور مراجعة)' : ''));
+        showToast((okN ? '✅ ' + okN + ' صفحة اتعدّل ميلها تلقائياً' : '') + (okN && rawN ? ' — ' : '') + (rawN ? '⚠️ ' + rawN + ' صفحة علامات الأركان مش واضحة (' + bad.slice(0, 3).join('، ') + ') — اطلب إعادة تصويرها، أو هتتقرا بدون صور مراجعة' : ''));
     }
 
     /* ═══ 8) كاميرا داخل التطبيق: إطار إرشادي + تنبيه الأركان + التقاط تلقائي ═══ */
@@ -34455,7 +34480,7 @@ window.OCRX = (function () {
     }
     setTimeout(function () { try { _wrap(); } catch (e) { } }, 0);
 
-    return { detect: detect, rectify: rectify, processCanvas: processCanvas, onFiles: onFiles, openCamera: openCamera, keepReview: keepReview, clear: clear, decorate: decorate, rowStrip: rowStrip, cellCrop: cellCrop, _measure: _measure, _consts: { DEST_W: DEST_W, MARGIN: MARGIN, ASPECT_KNOWN: ASPECT_KNOWN } };
+    return { detect: detect, rectify: rectify, processCanvas: processCanvas, onFiles: onFiles, upgradeImages: upgradeImages, openCamera: openCamera, keepReview: keepReview, clear: clear, decorate: decorate, rowStrip: rowStrip, cellCrop: cellCrop, _measure: _measure, _consts: { DEST_W: DEST_W, MARGIN: MARGIN, ASPECT_KNOWN: ASPECT_KNOWN } };
 })();
 </script>
 <style id="print-logo-style">
