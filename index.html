@@ -18090,7 +18090,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
         function _ocrDigitBoxes(max) {
             const n = Math.max(2, String(max || 10).length);
             let h = '';
-            for (let i = 0; i < n; i++) h += `<span class="ob">0</span>`;
+            for (let i = 0; i < n; i++) h += `<span class="ob"></span>`;
             return `<span class="obs">${h}</span>`;
         }
 
@@ -33940,16 +33940,18 @@ ${readDocs}
 <style id="print-logo-style">
 #print-school-logo{display:none}
 @media print{
-  body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.10;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.06;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 <script id="print-logo-hook">
 /* لوجو المدرسة حاضر دايما في أي طباعة: الصفحة نفسها + كل نوافذ الطباعة المنبثقة */
 (function () {
     function logoSrc() { try { if (typeof LOGO_B64 !== 'undefined' && LOGO_B64) return LOGO_B64; } catch (e) { } return window.SCHOOL_LOGO_B64 || ''; }
-    var CSS = '#print-school-logo{display:none}@media print{body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.10;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+    var CSS = '#print-school-logo{display:none}@media print{body>#print-school-logo{display:block !important;position:fixed;top:50%;left:50%;width:120mm;height:120mm;margin:-60mm 0 0 -60mm;object-fit:contain;opacity:.06;z-index:2147483647;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
     function ensureMain() {
         var src = logoSrc(), el = document.getElementById('print-school-logo');
+        /* كشوف الرصد (OCR) لازم تفضل نظيفة تماماً عشان الـ AI يقرأها */
+        if (document.querySelector('.ocr-page')) { if (el) el.remove(); return; }
         if (!src) return;
         if (!el) { el = document.createElement('img'); el.id = 'print-school-logo'; el.alt = ''; document.body.appendChild(el); }
         if (el.getAttribute('src') !== src) el.src = src;
@@ -33971,7 +33973,7 @@ ${readDocs}
                 try {
                     var src = logoSrc();
                     /* لو الصفحة فيها اللوجو بالفعل في الهيدر منكررش */
-                    if (src && seen.indexOf('print-school-logo') < 0 && seen.indexOf(src.slice(0, 400)) < 0) {
+                    if (src && seen.indexOf('ocr-page') < 0 && seen.indexOf('print-school-logo') < 0 && seen.indexOf(src.slice(0, 400)) < 0) {
                         oWrite('<style>' + CSS + '</style><img id="print-school-logo" alt="" src="' + src + '">');
                     }
                 } catch (e) { }
