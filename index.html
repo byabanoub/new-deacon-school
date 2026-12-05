@@ -5952,6 +5952,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         class="ico">👨‍🏫</span> جدول المدرسين</div>
                 <div class="nav-item" data-perm="admin" onclick="navigate('assign-schedule')"><span
                         class="ico">📋</span> جدول أسماء المدرسين</div>
+                <div class="nav-item" data-perm="admin" onclick="navigate('exam-schedule')"><span class="ico">🗓️</span> جدول الامتحانات</div>
                 <div class="nav-item" data-perm="admin" onclick="navigate('exam-files')"><span class="ico">📝</span>
                     ملفات الامتحانات</div>
                 <div class="nav-item" data-perm="admin" onclick="navigate('exam-assistant')"><span class="ico">🧠</span>
@@ -7971,6 +7972,62 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                 </div>
 
                 <!-- ASSIGN SCHEDULE — جدول أسماء المدرسين القابل للتخصيص -->
+                <!-- ══ صفحة جدول الامتحانات ══ -->
+                <div id="page-exam-schedule" class="page">
+                    <div class="ph">
+                        <div class="ph-left">
+                            <h2>🗓️ جدول الامتحانات</h2>
+                            <p>مواعيد امتحانات كل مرحلة في كل ترم — المادة واليوم والتاريخ والوقت والمكان</p>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                            <button class="btn btn-gold btn-sm" onclick="EXS.openForm()">➕ إضافة امتحان</button>
+                            <button class="btn btn-outline btn-sm" onclick="EXS.addAllSubjects()">📚 إضافة كل مواد المرحلة</button>
+                            <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(false)">🖨️ طباعة / PDF</button>
+                            <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(true)">🖨️ طباعة كل المراحل</button>
+                        </div>
+                    </div>
+                    <div class="toolbar">
+                        <div class="fg" style="min-width:155px"><label>المرحلة</label><select class="stage-nav"
+                                id="exs-stage" onchange="EXS.render()"></select></div>
+                        <div class="fg" style="min-width:125px"><label>الترم</label>
+                            <select class="stage-nav" id="exs-term" onchange="EXS.render()">
+                                <option value="1">الترم الأول</option>
+                                <option value="2">الترم الثاني</option>
+                                <option value="3">الترم الثالث</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="exs-form" class="card" style="display:none;margin-bottom:14px">
+                        <div class="card-title" id="exs-form-title">➕ إضافة امتحان</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                            <div class="fg" style="margin:0;flex:2;min-width:150px"><label>المادة</label>
+                                <input type="text" id="exs-subject" list="exs-subjects" placeholder="اختر أو اكتب اسم المادة">
+                                <datalist id="exs-subjects"></datalist></div>
+                            <div class="fg" style="margin:0;flex:1;min-width:110px"><label>النوع</label>
+                                <select id="exs-type">
+                                    <option value="تحريري">تحريري</option>
+                                    <option value="شفوي">شفوي</option>
+                                    <option value="عملي">عملي</option>
+                                </select></div>
+                            <div class="fg" style="margin:0;flex:1;min-width:140px"><label>التاريخ</label>
+                                <input type="date" id="exs-date"></div>
+                            <div class="fg" style="margin:0;flex:1;min-width:110px"><label>من الساعة</label>
+                                <input type="time" id="exs-from"></div>
+                            <div class="fg" style="margin:0;flex:1;min-width:110px"><label>إلى الساعة</label>
+                                <input type="time" id="exs-to"></div>
+                            <div class="fg" style="margin:0;flex:1;min-width:130px"><label>المكان / اللجنة</label>
+                                <input type="text" id="exs-place" placeholder="اختياري"></div>
+                            <div class="fg" style="margin:0;flex:2;min-width:160px"><label>ملاحظات</label>
+                                <input type="text" id="exs-note" placeholder="اختياري"></div>
+                            <button class="btn btn-gold btn-sm" onclick="EXS.save()">💾 حفظ</button>
+                            <button class="btn btn-outline btn-sm" onclick="EXS.closeForm()">✖ إلغاء</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div id="exs-table"></div>
+                    </div>
+                </div>
+
                 <div id="page-assign-schedule" class="page">
                     <div class="ph">
                         <div class="ph-left">
@@ -30850,6 +30907,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
     'schedule-detail':   { title: 'جدول الحصص التفصيلي', parent: 'books', icon: '📆' },
     'teacher-schedule':  { title: 'جدول المدرسين',  parent: 'books',   icon: '👨‍🏫' },
     'assign-schedule':   { title: 'جدول أسماء المدرسين', parent: 'books', icon: '📋' },
+    'exam-schedule':     { title: 'جدول الامتحانات', parent: 'dashboard', icon: '🗓️' },
     'exam-files':        { title: 'ملفات الامتحانات', parent: 'dashboard', icon: '📝' },
     'exam-assistant':    { title: 'مساعد الامتحانات', parent: 'dashboard', icon: '🧠' },
     'install-guide':     { title: 'دليل تثبيت التطبيق', parent: 'settings', icon: '📲' },
@@ -31323,6 +31381,7 @@ thead th{background:#0d2645;color:#fff;padding:10px 14px;font-size:11px;text-ali
       'schedule-detail':   { title: 'جدول الحصص التفصيلي',     group: 'الجداول', icon: '📆' },
       'teacher-schedule':  { title: 'جدول المدرسين',           group: 'الجداول', icon: '👨‍🏫' },
       'assign-schedule':   { title: 'جدول أسماء المدرسين',     group: 'الجداول', icon: '📋' },
+      'exam-schedule':     { title: 'جدول الامتحانات',         group: 'الجداول', icon: '🗓️' },
       'exam-files':        { title: 'ملفات الامتحانات',        group: 'التقارير',icon: '📝' },
       'exam-assistant':    { title: 'مساعد الامتحانات',        group: 'التقارير',icon: '🧠' },
       'media':             { title: 'امتحانات وصور',           group: 'التقارير',icon: '📋' },
@@ -34007,6 +34066,233 @@ ${readDocs}
 })();
 
 </script>
+<script id="exam-schedule-module">
+/* ═══ EXS — جدول الامتحانات: مواعيد امتحانات كل مرحلة في كل ترم (محفوظ داخل DB.examSchedule لكل عام دراسي) ═══ */
+window.EXS = (function () {
+    var DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    var TN = { 1: 'الترم الأول', 2: 'الترم الثاني', 3: 'الترم الثالث' };
+    var editId = null;
+
+    function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function $(id) { return document.getElementById(id); }
+    function toast(m) { try { showToast(m); } catch (e) { } }
+    function canEdit() {
+        try { return !!IS_EDIT_MODE && !(typeof IS_TEACHER_MODE !== 'undefined' && IS_TEACHER_MODE); } catch (e) { return false; }
+    }
+    function curStage() { return ($('exs-stage') || {}).value || ''; }
+    function curTerm() { return ($('exs-term') || {}).value || '1'; }
+
+    /* DB.examSchedule[العام][المرحلة][الترم] = [ {id, subject, type, date, from, to, place, note} ] */
+    function list(stage, term, create) {
+        var y = DB.schoolYear || '—';
+        if (!DB.examSchedule || typeof DB.examSchedule !== 'object') { if (!create) return []; DB.examSchedule = {}; }
+        var a = DB.examSchedule[y]; if (!a) { if (!create) return []; a = DB.examSchedule[y] = {}; }
+        var b = a[stage]; if (!b) { if (!create) return []; b = a[stage] = {}; }
+        var c = b[term]; if (!Array.isArray(c)) { if (!create) return []; c = b[term] = []; }
+        return c;
+    }
+    function sorted(rows) {
+        return rows.slice().sort(function (x, y) {
+            var a = (x.date || '9999-99-99') + ' ' + (x.from || '99:99'), b = (y.date || '9999-99-99') + ' ' + (y.from || '99:99');
+            return a < b ? -1 : a > b ? 1 : String(x.subject).localeCompare(String(y.subject), 'ar');
+        });
+    }
+    function parseDate(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+    function dayName(d) { var dt = parseDate(d); return dt ? DAYS[dt.getDay()] : '—'; }
+    function fmtDate(d) { var dt = parseDate(d); return dt ? dt.getDate() + '/' + (dt.getMonth() + 1) + '/' + dt.getFullYear() : '—'; }
+    function fmtTime(t) {
+        var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return '';
+        var hh = +m[1], suf = hh >= 12 ? 'م' : 'ص'; hh = hh % 12 || 12;
+        return hh + ':' + m[2] + ' ' + suf;
+    }
+    function fmtRange(r) {
+        var a = fmtTime(r.from), b = fmtTime(r.to);
+        return a && b ? a + ' – ' + b : (a || b || '—');
+    }
+    function subjectsOf(stage, term) {
+        try { return (getActiveSubjects(stage, +term) || []).map(function (s) { return s.name; }); } catch (e) { }
+        try { return ((DB.subjects || {})[stage] || []).map(function (s) { return s.name; }); } catch (e) { return []; }
+    }
+
+    function ensureStyle() {
+        if ($('exs-style')) return;
+        var st = document.createElement('style'); st.id = 'exs-style';
+        st.textContent = '.exs-tbl{width:100%;border-collapse:collapse;font-size:13px}'
+            + '.exs-tbl th{background:var(--navy,#0d2645);color:#fff;padding:9px 8px;font-size:12px;font-weight:700;text-align:center;white-space:nowrap}'
+            + '.exs-tbl td{padding:8px;border-bottom:1px solid var(--border,#e5d9b5);text-align:center;vertical-align:middle}'
+            + '.exs-tbl tbody tr:nth-child(even) td{background:rgba(201,162,39,.06)}'
+            + '.exs-tbl td.exs-sub{font-weight:800;color:var(--navy,#0d2645)}'
+            + '.exs-tag{display:inline-block;border-radius:8px;padding:2px 9px;font-size:11px;font-weight:700;background:#dbeafe;color:#1e40af}'
+            + '.exs-tag.o{background:#dcfce7;color:#166534}.exs-tag.p{background:#ede9fe;color:#5b21b6}'
+            + '.exs-nodate{color:#c0392b;font-weight:700}'
+            + '.exs-wrap{overflow-x:auto}';
+        document.head.appendChild(st);
+    }
+    function tagCls(t) { return t === 'شفوي' ? ' o' : t === 'عملي' ? ' p' : ''; }
+
+    function render() {
+        ensureStyle();
+        var ss = $('exs-stage'); if (!ss) return;
+        if (!ss.options.length) { try { populateSel('exs-stage', false); } catch (e) { } }
+        var box = $('exs-table'); if (!box) return;
+        var stage = curStage(), term = curTerm();
+        if (!stage) { box.innerHTML = '<div style="text-align:center;padding:28px;color:var(--muted)">لا توجد مراحل</div>'; return; }
+        var rows = sorted(list(stage, term)), ed = canEdit();
+        if (!rows.length) {
+            box.innerHTML = '<div style="text-align:center;padding:32px;color:var(--muted)"><div style="font-size:34px;margin-bottom:8px">🗓️</div>'
+                + '<div style="font-size:13px;font-weight:700">لا يوجد جدول امتحانات لـ ' + h(stage) + ' — ' + TN[term] + '</div>'
+                + (ed ? '<div style="font-size:12px;margin-top:6px">اضغط «إضافة امتحان» أو «إضافة كل مواد المرحلة» ثم حدّد المواعيد</div>' : '') + '</div>';
+            return;
+        }
+        var html = '<div class="exs-wrap"><table class="exs-tbl"><thead><tr><th>م</th><th>المادة</th><th>النوع</th><th>اليوم</th><th>التاريخ</th><th>الوقت</th><th>المكان / اللجنة</th><th>ملاحظات</th>'
+            + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
+        rows.forEach(function (r, i) {
+            html += '<tr><td>' + (i + 1) + '</td><td class="exs-sub">' + h(r.subject) + '</td>'
+                + '<td><span class="exs-tag' + tagCls(r.type) + '">' + h(r.type || 'تحريري') + '</span></td>'
+                + (r.date ? '<td>' + dayName(r.date) + '</td><td style="font-weight:700">' + fmtDate(r.date) + '</td>' : '<td colspan="2" class="exs-nodate">لم يُحدَّد الموعد</td>')
+                + '<td style="white-space:nowrap">' + h(fmtRange(r)) + '</td><td>' + (h(r.place) || '—') + '</td><td>' + (h(r.note) || '—') + '</td>'
+                + (ed ? '<td style="white-space:nowrap"><button class="btn btn-outline btn-sm" onclick="EXS.openForm(\'' + r.id + '\')">✏️</button> '
+                    + '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" onclick="EXS.remove(\'' + r.id + '\')">🗑️</button></td>' : '')
+                + '</tr>';
+        });
+        box.innerHTML = html + '</tbody></table></div>';
+    }
+
+    function openForm(id) {
+        if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
+        var stage = curStage(), term = curTerm();
+        if (!stage) { toast('⚠️ اختر المرحلة أولاً'); return; }
+        var r = id ? list(stage, term).find(function (x) { return x.id === id; }) : null;
+        editId = r ? r.id : null;
+        $('exs-subjects').innerHTML = subjectsOf(stage, term).map(function (n) { return '<option value="' + h(n) + '">'; }).join('');
+        $('exs-form-title').textContent = (r ? '✏️ تعديل امتحان — ' : '➕ إضافة امتحان — ') + stage + ' — ' + TN[term];
+        $('exs-subject').value = r ? r.subject : '';
+        $('exs-type').value = r ? (r.type || 'تحريري') : 'تحريري';
+        $('exs-date').value = r ? (r.date || '') : '';
+        $('exs-from').value = r ? (r.from || '') : '';
+        $('exs-to').value = r ? (r.to || '') : '';
+        $('exs-place').value = r ? (r.place || '') : '';
+        $('exs-note').value = r ? (r.note || '') : '';
+        $('exs-form').style.display = 'block';
+        try { $('exs-form').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('exs-subject').focus(); } catch (e) { }
+    }
+    function closeForm() { editId = null; var f = $('exs-form'); if (f) f.style.display = 'none'; }
+
+    function overlaps(a, b) {
+        if (!a.date || a.date !== b.date) return false;
+        if (!a.from || !b.from) return false;
+        var ae = a.to || a.from, be = b.to || b.from;
+        return a.from < be && b.from < ae || a.from === b.from;
+    }
+
+    function save() {
+        if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
+        var stage = curStage(), term = curTerm();
+        var rec = {
+            subject: $('exs-subject').value.trim(), type: $('exs-type').value || 'تحريري', date: $('exs-date').value || '',
+            from: $('exs-from').value || '', to: $('exs-to').value || '', place: $('exs-place').value.trim(), note: $('exs-note').value.trim()
+        };
+        if (!rec.subject) { toast('⚠️ اكتب اسم المادة'); return; }
+        if (rec.from && rec.to && rec.to <= rec.from) { toast('⚠️ وقت النهاية لازم يكون بعد وقت البداية'); return; }
+        var rows = list(stage, term, true);
+        var clash = rows.find(function (x) { return x.id !== editId && overlaps(rec, x); });
+        if (clash && !confirm('فيه امتحان تاني لنفس المرحلة في نفس الوقت: «' + clash.subject + ' (' + (clash.type || 'تحريري') + ')» يوم ' + fmtDate(clash.date) + ' ' + fmtRange(clash) + '.\nتحفظ برضه؟')) return;
+        if (editId) {
+            var cur = rows.find(function (x) { return x.id === editId; });
+            if (cur) Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
+        } else {
+            rec.id = 'ex' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+            rows.push(rec);
+        }
+        saveDB(); closeForm(); render();
+        toast('✅ تم حفظ موعد امتحان ' + rec.subject);
+    }
+
+    function remove(id) {
+        if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
+        var rows = list(curStage(), curTerm()), i = rows.findIndex(function (x) { return x.id === id; });
+        if (i < 0) return;
+        if (!confirm('حذف امتحان «' + rows[i].subject + ' (' + (rows[i].type || 'تحريري') + ')» من الجدول؟')) return;
+        rows.splice(i, 1); saveDB(); if (editId === id) closeForm(); render();
+        toast('🗑️ تم الحذف');
+    }
+
+    /* صف لكل مادة في المرحلة (بدون موعد) عشان الإدارة تحدد التواريخ بس */
+    function addAllSubjects() {
+        if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
+        var stage = curStage(), term = curTerm();
+        if (!stage) { toast('⚠️ اختر المرحلة أولاً'); return; }
+        var names = subjectsOf(stage, term);
+        if (!names.length) { toast('⚠️ لا توجد مواد مسجّلة لهذه المرحلة'); return; }
+        var rows = list(stage, term, true), added = 0;
+        names.forEach(function (n, k) {
+            if (rows.some(function (x) { return x.subject === n; })) return;
+            rows.push({ id: 'ex' + Date.now().toString(36) + k + Math.floor(Math.random() * 1e4).toString(36), subject: n, type: 'تحريري', date: '', from: '', to: '', place: '', note: '' });
+            added++;
+        });
+        if (!added) { toast('كل مواد المرحلة موجودة في الجدول بالفعل'); return; }
+        saveDB(); render();
+        toast('✅ تمت إضافة ' + added + ' مادة — اضغط ✏️ لتحديد موعد كل امتحان');
+    }
+
+    /* ═══ الطباعة / الحفظ PDF ═══ */
+    function tableHTML(rows) {
+        var showPlace = rows.some(function (r) { return r.place; }), showNote = rows.some(function (r) { return r.note; });
+        var t = '<table><thead><tr><th style="width:9mm">م</th><th>المادة</th><th>النوع</th><th>اليوم</th><th>التاريخ</th><th>الوقت</th>'
+            + (showPlace ? '<th>المكان / اللجنة</th>' : '') + (showNote ? '<th>ملاحظات</th>' : '') + '</tr></thead><tbody>';
+        rows.forEach(function (r, i) {
+            t += '<tr><td>' + (i + 1) + '</td><td class="s">' + h(r.subject) + '</td><td>' + h(r.type || 'تحريري') + '</td><td>' + (r.date ? dayName(r.date) : '—') + '</td><td class="d">' + fmtDate(r.date) + '</td><td class="d">' + h(fmtRange(r)) + '</td>'
+                + (showPlace ? '<td>' + (h(r.place) || '—') + '</td>' : '') + (showNote ? '<td>' + (h(r.note) || '—') + '</td>' : '') + '</tr>';
+        });
+        return t + '</tbody></table>';
+    }
+    function print(all) {
+        var term = curTerm(), stage = curStage(), stages;
+        try { stages = all ? STAGES.slice() : [stage]; } catch (e) { stages = [stage]; }
+        var blocks = stages.map(function (s) { return { stage: s, rows: sorted(list(s, term)) }; }).filter(function (b) { return b.rows.length; });
+        if (!blocks.length) { toast('⚠️ لا يوجد جدول امتحانات للطباعة'); return; }
+        var logo = ''; try { logo = LOGO_B64 || ''; } catch (e) { }
+        var title = 'جدول امتحانات ' + TN[term] + ' — ' + (all ? 'كل المراحل' : stage) + ' — ' + (DB.schoolYear || '');
+        var safe = (typeof _fileTitle === 'function') ? _fileTitle(title) : title;
+        var body = blocks.map(function (b) {
+            return '<div class="blk"><div class="hd">' + (logo ? '<img src="' + logo + '" alt="">' : '<div class="cross">&#x271D;</div>')
+                + '<div class="ht"><div class="sc">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس</div><div class="ti">جدول امتحانات ' + TN[term] + '</div>'
+                + '<div class="su">' + h(b.stage) + ' — العام الدراسي ' + h(DB.schoolYear || '') + '</div></div></div>' + tableHTML(b.rows)
+                + '<div class="ft">مع تمنياتنا لأبنائنا بالنجاح والتوفيق 🙏 — برجاء الحضور قبل موعد الامتحان بربع ساعة</div></div>';
+        }).join('');
+        var w = window.open('', '_blank');
+        if (!w) { toast('⚠️ المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
+        w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>' + h(safe) + '</title>'
+            + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
+            + '<style>*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+            + '@page{size:A4 portrait;margin:10mm}body{font-family:"Cairo",sans-serif;direction:rtl;background:#fff;color:#111;padding:14px}'
+            + '.blk{page-break-after:always;break-after:page}.blk:last-child{page-break-after:auto;break-after:auto}'
+            + '.hd{display:flex;align-items:center;gap:14px;background:#0d2645;color:#fff;border-radius:12px;padding:12px 18px;border-bottom:4px solid #c9a227;margin-bottom:14px}'
+            + '.hd img{width:62px;height:62px;object-fit:contain;border-radius:50%;background:#fff}'
+            + '.cross{width:58px;height:58px;border-radius:50%;border:2.5px solid #c9a227;color:#c9a227;font-size:30px;line-height:54px;text-align:center}'
+            + '.ht{flex:1;text-align:center}.sc{font-size:12px;font-weight:700;color:#fde68a}.ti{font-size:21px;font-weight:900;margin:2px 0}.su{font-size:13px;font-weight:700}'
+            + 'table{width:100%;border-collapse:collapse}th{background:#0d2645;color:#fff;padding:9px 6px;font-size:13px;border:1px solid #0d2645}'
+            + 'td{padding:10px 6px;font-size:14px;text-align:center;border:1px solid #c9b77a}tbody tr:nth-child(even) td{background:#faf7ee}'
+            + 'td.s{font-weight:900;color:#0d2645;font-size:15px}td.d{font-weight:700;white-space:nowrap}'
+            + '.ft{margin-top:14px;text-align:center;font-size:12px;font-weight:700;color:#6b5e3e}'
+            + '@media print{body{padding:0}}</style></head><body>' + body
+            + '<scr' + 'ipt>document.title=' + JSON.stringify(safe) + ';window.onload=function(){setTimeout(function(){window.print();},500);};<\/scr' + 'ipt></body></html>');
+        w.document.close();
+    }
+
+    /* ── ربط التنقل ── */
+    try {
+        var _exsNav = navigate;
+        navigate = function (page) {
+            _exsNav(page);
+            if (page === 'exam-schedule') { try { populateSel('exs-stage', false); closeForm(); render(); } catch (e) { console.warn('EXS:', e); } }
+        };
+    } catch (e) { console.warn('EXS nav hook:', e); }
+
+    return { render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print };
+})();
+</script>
+
 <script id="ocrx-module">
 /* ═══ OCRX — كشف علامات الأركان + تعديل الميل + قصّ الخانات لمراجعة الرصد ═══ */
 window.OCRX = (function () {
