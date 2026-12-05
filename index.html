@@ -10023,7 +10023,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                 <div
                     style="background:#f0fff4;border:1px solid #b8e6cc;border-radius:10px;padding:12px 14px;font-size:12px;color:#1a5c2a;margin-bottom:12px;line-height:1.9">
                     📷 <b>استخراج الدرجات من صور كشوف OCR:</b> صوّر كل صفحات الكشف بعد رصد المدرسين، ارفعها هنا، وسيقرأ
-                    الذكاء الاصطناعي الدرجات تلقائيًا (الأسماء مطبوعة والأرقام فقط بخط اليد ⟵ دقة عالية). راجِع النتيجة ثم
+                    الذكاء الاصطناعي الدرجات تلقائيًا (الأسماء مطبوعة والأرقام فقط بخط اليد ⟵ دقة عالية). الدرجات تُكتب بالأرقام العربية (٠١٢٣٤٥٦٧٨٩) والقراءة مضبوطة عليها. راجِع النتيجة ثم
                     اضغط استيراد.
                 </div>
                 <!-- AI provider + key -->
@@ -14048,6 +14048,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         // استخراج JSON بشكل متسامح حتى لو كان الرد ناقصًا أو مقطوعًا
         function _parseAIRows(text) {
             let clean = String(text || '').replace(/```json|```/g, '').trim();
+            // لو النموذج رجّع قيمة الدرجة بأرقام عربية (٨ أو "١٢") نحوّلها لأرقام لاتينية — القيم فقط، الأسماء تفضل زي ما هي
+            clean = clean.replace(/(:\s*"?)([٠-٩۰-۹]+)("?\s*[,}\]])/g, (m, a, d, b) => a + _arDigitsToLatin(d) + b);
             const i = clean.indexOf('{');
             if (i > 0) clean = clean.slice(i);
             try { const p = JSON.parse(clean); if (p && Array.isArray(p.rows)) return p.rows; } catch (e) { }
@@ -14072,6 +14074,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
 
         function _normName(s) { return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[إأآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
 
+        function _arDigitsToLatin(s) { return String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); }
+
         // توحيد مفاتيح الحقول: نقبل الأسماء العربية المطبوعة (سلوك/شفوي/حضور/تحريري) أو الإنجليزية
         function _normalizeAIGradeKeys(rows) {
             const map = {
@@ -14086,7 +14090,11 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     const src = g[sub] || {}, dst = {};
                     Object.keys(src).forEach(k => {
                         const kk = map[_normName(k)] || map[String(k).trim().toLowerCase()] || map[String(k).trim()];
-                        if (kk) dst[kk] = src[k];
+                        if (!kk) return;
+                        let v = src[k];
+                        // درجة راجعة كنص ("٨" أو "12" أو "") ⟵ رقم؛ وأي نص غير رقمي ⟵ null للمراجعة بدل ما يتحسب صفر
+                        if (typeof v === 'string') { const t = _arDigitsToLatin(v).trim(); v = /^\d+$/.test(t) ? Number(t) : null; }
+                        dst[kk] = v;
                     });
                     g[sub] = dst;
                 });
@@ -14255,10 +14263,36 @@ ${students.join(' | ')}
 🔍 الخطوة 3: قراءة درجات كل طالب بدقة فائقة:
 - اقرأ صفًا صفًا، وداخل كل صف اقرأ خانة خانة مع تسمية العمود المطبوع لكل خانة قبل تسجيل الرقم.
 - كل خانة تتكون من مربعين متجاورين [المربع الأيسر][المربع الأيمن]:
-  * المربع الأيسر = خانة العشرات (مثل [1][2] = 12، [2][8] = 28، [1][0] = 10).
-  * المربع الأيمن = خانة الآحاد (لو المربع الأيسر فارغًا فالدرجة هي رقم الآحاد وحده: [ ][8] = 8، [ ][0] = 0).
-  * الخانة الفارغة أو التي بها دائرة أو نقطة "٠" في الآحاد = 0.
+  * المربع الأيسر = خانة العشرات (مثل [١][٢] = 12، [٢][٨] = 28، [١][٠] = 10).
+  * المربع الأيمن = خانة الآحاد (لو المربع الأيسر فارغًا فالدرجة هي رقم الآحاد وحده: [ ][٨] = 8، [ ][٠] = 0).
+  * لو في المربع الأيسر رقم والمربع الأيمن فارغ أو به نقطة = العشرات فقط ([١][ ] = 10، [٢][٠] = 20).
+  * الخانة الفارغة تمامًا، أو التي بها نقطة "٠" فقط = 0.
 - ⚠️ انتبه للخط الفاصل بين المواد: اقرأ جميع أعمدة كل مادة ظاهرة بالكامل ولا تسقط أو تُزح أي عمود.
+
+🔢 الخطوة 4: نظام الأرقام (سبب أغلب الأخطاء — اقرأه بعناية):
+- الدرجات مكتوبة بخط اليد بالأرقام العربية المشرقية (الهندية) ٠١٢٣٤٥٦٧٨٩ وليست بالأرقام الإنجليزية. الكشف نفسه مطبوع عليه تنبيه بذلك، والدرجات القصوى مطبوعة بنفس الأرقام ("من ١٠").
+- فسّر كل شكل مكتوب بخط اليد على أنه رقم عربي:
+  * ٠ = نقطة صغيرة مصمتة (أو معيّن صغير/شرطة قصيرة جدًا) ⟵ 0
+  * ١ = خط رأسي مستقيم ⟵ 1
+  * ٢ = ساق رأسية في الناحية اليسرى يخرج من أعلاها خطّاف/انحناءة واحدة ناحية اليمين ⟵ 2
+  * ٣ = مثل ٢ لكن أعلاها سنّتان (تموّج مزدوج مثل حرف w صغير) ⟵ 3
+  * ٤ = شكل متعرّج يشبه 3 الإنجليزية معكوسة أو حرف ε ⟵ 4
+  * ٥ = دائرة أو شكل بيضاوي مقفول (تشبه 0 أو o الإنجليزية) ⟵ 5
+  * ٦ = خط أفقي من أعلى ينزل منه ساق من الناحية اليمنى (تشبه 7 الإنجليزية) ⟵ 6
+  * ٧ = زاوية مفتوحة لأعلى مثل حرف V ⟵ 7
+  * ٨ = زاوية مفتوحة لأسفل مثل V مقلوبة (Λ) ⟵ 8
+  * ٩ = رأس دائري صغير وساق لأسفل (مثل 9 الإنجليزية) ⟵ 9
+- ⛔ أخطر الفخاخ — ممنوع الوقوع فيها:
+  * الدائرة = 5 وليست صفرًا. الصفر العربي نقطة فقط.
+  * الشكل الذي يشبه 7 الإنجليزية = 6. والشكل V = 7. والشكل Λ = 8.
+  * ٢ و٣: عُدّ السنون أعلى الرقم (سنّة واحدة = 2، سنّتان = 3). بعض المدرسين يكتبون ٢ بخط الرقعة بقمة مستقيمة مثل 7 معكوسة ويكتبون ٣ بتموّج واحد — قارن شكل الرقمين في خانات نفس المدرس (نفس المادة) قبل الحكم.
+  * ٢ و٦: في ٢ الساق ناحية اليسار والخطّاف يتجه يمينًا، وفي ٦ الساق ناحية اليمين والخط الأفقي يتجه يسارًا.
+  * ٣ و٤، و١ و٦ (شرطة صغيرة أعلى الواحد لا تجعله 6 إلا لو كان الخط الأفقي واضحًا).
+  * النقطة الصغيرة داخل المربع = 0 مكتوب عمدًا، فلا تتجاهلها ولا تعتبرها شخبطة.
+- استعن بالدرجة القصوى للعمود للترجيح: لو قراءة تتجاوز الحد الأقصى والقراءة البديلة لا تتجاوزه فالبديلة هي الصحيحة.
+- كل مادة يكتبها مدرس واحد بخط واحد. لو أعمدة مادة معيّنة فيها أشكال لا وجود لها في الأرقام العربية بوضوح (مثل 8 بحلقتين مقفولتين، أو 4، أو 2 بقاعدة أفقية) فهذا المدرس كتب بالإنجليزية: اقرأ أعمدة هذه المادة فقط كلها بالأرقام الإنجليزية. غير ذلك، القاعدة دائمًا أرقام عربية.
+- لو خانة غير مقروءة أو لا تستطيع الترجيح بين رقمين، اكتب قيمتها null بدل التخمين (ستُعرض للمراجعة اليدوية).
+- أخرِج الأرقام في الـ JSON بالأرقام الإنجليزية العادية (0-9) كقيم رقمية بدون علامات تنصيص.
 
 أعِد النتيجة في صيغة JSON فقط بدون أي نص إضافي، واستخدم أسماء الأعمدة العربية المطبوعة كما هي مفاتيح:
 {"rows":[{"name":"اسم الطالب","grades":{"اسم المادة الظاهرة بالصورة":{"سلوك":0,"شفوي":0,"حضور":0,"تحريري":0}}}]}
@@ -14284,7 +14318,7 @@ ${students.join(' | ')}
                     prog(`القراءة الأولى للصفحة ${i + 1} من ${imgs.length}...`);
                     try {
                         const p1 = buildPrompt(i + 1, imgs.length);
-                        const p2 = p1 + `\n\nتحقّق مرة أخرى من كل رقم خانة بخانة قبل الإخراج، واقرأ الأرقام المكتوبة بخط اليد فقط (تجاهل الأرقام الرمادية الباهتة)، وقبل كل رقم اذكر لنفسك اسم العمود المطبوع فوقه للتأكد من عدم الخلط بين \"سلوك\" و\"شفوي\".`;
+                        const p2 = p1 + `\n\nتحقّق مرة أخرى من كل رقم خانة بخانة قبل الإخراج، واقرأ الأرقام المكتوبة بخط اليد فقط (تجاهل الأرقام الرمادية الباهتة) على أنها أرقام عربية ٠١٢٣٤٥٦٧٨٩ (الدائرة = 5 والنقطة = 0 وما يشبه 7 = 6)، وقبل كل رقم اذكر لنفسك اسم العمود المطبوع فوقه للتأكد من عدم الخلط بين \"سلوك\" و\"شفوي\".`;
                         const r1 = await _readGradePage(provider, key, p1, imgs[i]);
                         prog(`التحقق المزدوج للصفحة ${i + 1} من ${imgs.length}...`);
                         const r2 = await _readGradePage(provider, key, p2, imgs[i]);
@@ -14292,7 +14326,7 @@ ${students.join(' | ')}
                         if (_rowsSignature(r1) !== _rowsSignature(r2)) {
                             prog(`اختلاف في الصفحة ${i + 1} — قراءة ثالثة للترجيح...`);
                             try {
-                                const p3 = p1 + `\n\nهذه قراءة مرجّحة نهائية: ركّز على كل مربع رقم على حدة، وتأكد من عدم الخلط بين الأرقام المتشابهة (1/7، 3/8، 5/6، 0/فارغ)، وتحقق مرة أخيرة من مطابقة كل رقم للعمود المطبوع فوقه (سلوك/شفوي/حضور/تحريري).`;
+                                const p3 = p1 + `\n\nهذه قراءة مرجّحة نهائية: ركّز على كل مربع رقم على حدة، وتأكد من عدم الخلط بين الأرقام العربية المتشابهة (٢/٣، ٢/٦، ٣/٤، ٧/٨، ١/٦، والدائرة ٥ ليست صفرًا، والنقطة ٠ ليست خانة فارغة)، وتذكّر أن الشكل الذي يشبه 7 الإنجليزية هو ٦، وتحقق مرة أخيرة من مطابقة كل رقم للعمود المطبوع فوقه (سلوك/شفوي/حضور/تحريري).`;
                                 readings.push(await _readGradePage(provider, key, p3, imgs[i]));
                             } catch (e3) { /* نكمل بالقراءتين */ }
                         }
@@ -18066,6 +18100,10 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
 .ob{width:10mm;height:9mm;border:2.2px solid #000;background:#fff;display:inline-block;vertical-align:middle;text-align:center;line-height:8.5mm;font-size:5.5mm;color:#e0e0e0;font-family:Arial,Helvetica,sans-serif;font-weight:400;margin:0 0.4mm;overflow:hidden;}
 .ocr-note{margin-top:2mm;border:1.5px solid #000;padding:1.5mm 2.5mm;font-size:2.5mm;font-weight:700;color:#000;flex-shrink:0;}
 .ocr-foot{margin-top:1.5mm;font-size:2.4mm;color:#000;text-align:center;flex-shrink:0;}
+/* تنبيه الكتابة بالأرقام العربية */
+.ocr-arnote{line-height:1.7;}
+.ocr-arkey{font-size:3mm;font-weight:900;}
+.ocr-arkey b{font-family:Arial,Tahoma,sans-serif;font-size:4.6mm;font-weight:900;letter-spacing:1.2mm;border:1.5px solid #000;padding:0 1.5mm;margin:0 1mm;white-space:nowrap;}
 @media print {
   @page { size:A4 landscape; margin:5mm 5mm 5mm 5mm; }
 
@@ -18109,6 +18147,9 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
 }
 </style>`;
         }
+
+        // الأرقام المطبوعة على كشف الرصد بالعربي (٠١٢٣…) عشان المدرسين يكتبوا بنفس الشكل
+        function _ocrAr(v) { return String(v == null ? '' : v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
 
         function _ocrDigitBoxes(max) {
             const n = Math.max(2, String(max || 10).length);
@@ -18197,14 +18238,14 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
       ${pageGroups.map((g, gi) => `<th class="grp-h" colspan="${g.fields.length}" style="background:${gi % 2 ? '#1f5a8f' : '#0d2645'};color:#fff;font-size:3mm;padding:1.5mm 1mm">${g.name}${g.teacher ? '<br><span style="font-size:2.4mm;font-weight:400;color:#fde68a">👤 ' + g.teacher + '</span>' : ''}</th>`).join('')}
     </tr>
     <tr>
-      ${pageGroups.map(g => g.fields.map((f, fi) => `<th class="th-fld${fi === 0 ? ' gs' : ''}" style="font-size:2.8mm;padding:1mm">${f.label}<span class="th-max">من ${f.max}</span></th>`).join('')).join('')}
+      ${pageGroups.map(g => g.fields.map((f, fi) => `<th class="th-fld${fi === 0 ? ' gs' : ''}" style="font-size:2.8mm;padding:1mm">${f.label}<span class="th-max">من ${_ocrAr(f.max)}</span></th>`).join('')).join('')}
     </tr>
   </thead>
   <tbody>
     ${Array.from({ length: re - rs }, (_, k) => {
                         const r = rs + k;
                         return `<tr>
-      <td class="td-num" style="font-size:2.8mm">${r + 1}</td>
+      <td class="td-num" style="font-size:2.8mm">${_ocrAr(r + 1)}</td>
       <td class="td-name" style="font-size:2.8mm;padding:0 2mm">${names[r] || ''}</td>
       ${pageGroups.map(g => g.fields.map((f, fi) => `<td class="oc${fi === 0 ? ' gs' : ''}" data-sub="${String(g.name).replace(/"/g, '&quot;')}" data-f="${f.key}">${_ocrDigitBoxes(f.max)}</td>`).join('')).join('')}
     </tr>`;
@@ -18212,8 +18253,8 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
   </tbody>
 </table>
 </div>
-<div class="ocr-note">📷 تعليمات المسح: صوّر الورقة كاملة بإضاءة جيدة بحيث تظهر علامات الأركان السوداء الأربعة. اكتب رقماً واحداً فقط داخل كل مربع بقلم جاف أزرق أو أسود (الآحاد في المربع الأيمن). لو الدرجة صفر اكتب 0 — لا تترك الخانة فارغة.</div>
-<div class="ocr-foot">المجموع الكلي للمادة من ${termMax} · يُحسب تلقائياً بعد إدخال الدرجات — هذا الكشف مخصّص لرصد الدرجات الخام فقط.</div>
+<div class="ocr-note ocr-arnote"><span class="ocr-arkey">✍️ اكتب الدرجات بالأرقام العربية فقط: <b>٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩</b></span> — ممنوع الأرقام الإنجليزية (1 2 3). رقم واحد فقط داخل كل مربع بقلم جاف أزرق أو أسود: الآحاد في المربع الأيمن والعشرات في الأيسر (مثال: ١٥ = ١ في الأيسر و٥ في الأيمن). الصفر نقطة واضحة غامقة (٠) والخمسة دائرة مفتوحة (٥). لو الدرجة صفر اكتب ٠ — لا تترك الخانة فارغة.<br>📷 تعليمات المسح: صوّر الورقة كاملة بإضاءة جيدة بحيث تظهر علامات الأركان السوداء الأربعة.</div>
+<div class="ocr-foot">المجموع الكلي للمادة من ${_ocrAr(termMax)} · يُحسب تلقائياً بعد إدخال الدرجات — هذا الكشف مخصّص لرصد الدرجات الخام فقط.</div>
 </div>`;
                 });
             });
