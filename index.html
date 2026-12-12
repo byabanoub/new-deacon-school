@@ -7977,17 +7977,19 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     <div class="ph">
                         <div class="ph-left">
                             <h2>🗓️ جدول الامتحانات</h2>
-                            <p>مواعيد امتحانات كل مرحلة في كل ترم — المادة واليوم والتاريخ والوقت والمكان</p>
+                            <p>جدول واحد لكل المراحل: المرحلة في الصفوف واليوم والفترة في الأعمدة — أو ارفع صورة الجدول المكتوب بخط اليد ويُقرأ تلقائياً</p>
                         </div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                             <button class="btn btn-gold btn-sm" onclick="EXS.openForm()">➕ إضافة امتحان</button>
-                            <button class="btn btn-outline btn-sm" onclick="EXS.addAllSubjects()">📚 إضافة كل مواد المرحلة</button>
+                            <button class="btn btn-outline btn-sm" onclick="EXS.openAI()">📷 استيراد من صورة</button>
+                            <button class="btn btn-outline btn-sm allow-ro" id="exs-view-btn" onclick="EXS.toggleView()">📋 عرض القائمة</button>
+                            <button class="btn btn-outline btn-sm" id="exs-addall-btn" style="display:none" onclick="EXS.addAllSubjects()">📚 إضافة كل مواد المرحلة</button>
                             <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(false)">🖨️ طباعة / PDF</button>
-                            <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(true)">🖨️ طباعة كل المراحل</button>
+                            <button class="btn btn-outline btn-sm allow-ro" id="exs-printall-btn" style="display:none" onclick="EXS.print(true)">🖨️ طباعة كل المراحل (قوائم)</button>
                         </div>
                     </div>
                     <div class="toolbar">
-                        <div class="fg" style="min-width:155px"><label>المرحلة</label><select class="stage-nav"
+                        <div class="fg" id="exs-stage-fg" style="min-width:155px;display:none"><label>المرحلة</label><select class="stage-nav"
                                 id="exs-stage" onchange="EXS.render()"></select></div>
                         <div class="fg" style="min-width:125px"><label>الترم</label>
                             <select class="stage-nav" id="exs-term" onchange="EXS.render()">
@@ -8000,13 +8002,16 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     <div id="exs-form" class="card" style="display:none;margin-bottom:14px">
                         <div class="card-title" id="exs-form-title">➕ إضافة امتحان</div>
                         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                            <div class="fg" style="margin:0;flex:1;min-width:150px"><label>المرحلة</label>
+                                <select id="exs-f-stage" onchange="EXS.stageChanged()"></select></div>
                             <div class="fg" style="margin:0;flex:2;min-width:150px"><label>المادة</label>
                                 <input type="text" id="exs-subject" list="exs-subjects" placeholder="اختر أو اكتب اسم المادة">
                                 <datalist id="exs-subjects"></datalist></div>
-                            <div class="fg" style="margin:0;flex:1;min-width:110px"><label>النوع</label>
+                            <div class="fg" style="margin:0;flex:1;min-width:130px"><label>النوع</label>
                                 <select id="exs-type">
                                     <option value="تحريري">تحريري</option>
                                     <option value="شفوي">شفوي</option>
+                                    <option value="شفوي + تحريري">شفوي + تحريري</option>
                                     <option value="عملي">عملي</option>
                                 </select></div>
                             <div class="fg" style="margin:0;flex:1;min-width:140px"><label>التاريخ</label>
@@ -9749,6 +9754,55 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                     <div style="display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--card,#fff);padding-top:8px">
                         <button class="btn btn-success" style="flex:1" onclick="aaiApply()">✅ حفظ في جدول المدرسين</button>
                         <button class="btn btn-outline" onclick="aaiBackToInput()">↩️ رجوع</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-exs-ai" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-exs-ai')">
+        <div class="modal" style="max-width:1000px;width:96vw;padding:0;overflow:hidden;border-radius:18px;max-height:92vh;display:flex;flex-direction:column">
+            <div style="background:linear-gradient(135deg,#0d2645,#1a3d6e);padding:16px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+                <div>
+                    <div style="font-size:15px;font-weight:900;color:#fff">🗓️ استيراد جدول الامتحانات من صورة</div>
+                    <div style="font-size:11px;color:rgba(255,255,255,.75);margin-top:3px">المرحلة · المادة · النوع (شفوي/تحريري) · اليوم والتاريخ والفترة ← تُراجع ثم تُحفظ في جدول الامتحانات</div>
+                </div>
+                <button onclick="closeModal('modal-exs-ai')" class="close-btn" style="color:rgba(255,255,255,.8)">✕</button>
+            </div>
+            <div style="padding:18px 22px;overflow-y:auto;flex:1">
+                <div id="exai-step-input">
+                    <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px">
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                            <div class="fg" style="min-width:170px"><label>مزود الذكاء الاصطناعي</label>
+                                <select id="exai-provider" onchange="EXS.aiProviderChange()">
+                                    <option value="lovable">Lovable AI (بدون مفتاح)</option>
+                                    <option value="gemini">Google Gemini (مفتاح خاص)</option>
+                                    <option value="claude">Claude (Anthropic)</option>
+                                    <option value="openai">ChatGPT (OpenAI — مفتاح مدفوع)</option><option value="groq">Groq — Llama (مجاني)</option><option value="openrouter">OpenRouter (نماذج مجانية)</option>
+                                </select>
+                            </div>
+                            <div class="fg" id="exai-key-box" style="flex:1;min-width:200px"><label>مفتاح الـ API</label>
+                                <input type="password" id="exai-key" placeholder="الصق المفتاح هنا..." style="direction:ltr">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="border:2px dashed #93c5fd;border-radius:14px;padding:16px;text-align:center;background:#eff6ff">
+                        <input type="file" id="exai-files" accept="image/*" multiple style="display:none" onchange="EXS.aiAddFiles(event)">
+                        <button class="btn btn-outline" onclick="document.getElementById('exai-files').click()">📷 اختر صورة أو التقط صورة</button>
+                        <div style="font-size:11px;color:var(--muted);margin-top:6px">صوّر الجدول كاملاً (بما فيه صفوف التاريخ والفترات وعمود المراحل) والصورة مستقيمة وواضحة — لو الجدول على أكثر من صفحة ارفع كل الصفحات</div>
+                        <div id="exai-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px"></div>
+                    </div>
+                    <div id="exai-status" style="font-size:12px;margin-top:12px;line-height:1.8"></div>
+                    <div style="display:flex;gap:10px;margin-top:14px">
+                        <button id="exai-analyze-btn" class="btn btn-success" style="flex:1;display:none" onclick="EXS.aiAnalyze()">✨ تحليل الصورة</button>
+                        <button class="btn btn-outline" onclick="closeModal('modal-exs-ai')">إلغاء</button>
+                    </div>
+                </div>
+                <div id="exai-step-review" style="display:none">
+                    <div id="exai-review"></div>
+                    <div style="display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--card,#fff);padding-top:8px">
+                        <button class="btn btn-success" style="flex:1" onclick="EXS.aiApply()">✅ حفظ في جدول الامتحانات</button>
+                        <button class="btn btn-outline" onclick="EXS.aiBack()">↩️ رجوع</button>
                     </div>
                 </div>
             </div>
@@ -34067,11 +34121,14 @@ ${readDocs}
 
 </script>
 <script id="exam-schedule-module">
-/* ═══ EXS — جدول الامتحانات: مواعيد امتحانات كل مرحلة في كل ترم (محفوظ داخل DB.examSchedule لكل عام دراسي) ═══ */
+/* ═══ EXS — جدول الامتحانات: شبكة (المرحلة × اليوم والفترة) + عرض قائمة + استيراد من صورة (محفوظ داخل DB.examSchedule لكل عام دراسي) ═══ */
 window.EXS = (function () {
     var DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     var TN = { 1: 'الترم الأول', 2: 'الترم الثاني', 3: 'الترم الثالث' };
-    var editId = null;
+    var PERIODS = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة'];
+    var TYPES = ['تحريري', 'شفوي', 'شفوي + تحريري', 'عملي'];
+    var editId = null, editStage = null, view = 'grid', lastGrid = null;
+    var ai = { images: [], rows: [], term: '1' };
 
     function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function $(id) { return document.getElementById(id); }
@@ -34081,6 +34138,7 @@ window.EXS = (function () {
     }
     function curStage() { return ($('exs-stage') || {}).value || ''; }
     function curTerm() { return ($('exs-term') || {}).value || '1'; }
+    function stagesList() { try { return STAGES.slice(); } catch (e) { return curStage() ? [curStage()] : []; } }
 
     /* DB.examSchedule[العام][المرحلة][الترم] = [ {id, subject, type, date, from, to, place, note} ] */
     function list(stage, term, create) {
@@ -34091,6 +34149,15 @@ window.EXS = (function () {
         var c = b[term]; if (!Array.isArray(c)) { if (!create) return []; c = b[term] = []; }
         return c;
     }
+    function findRec(id, term) {
+        var st = stagesList();
+        for (var i = 0; i < st.length; i++) {
+            var r = list(st[i], term).find(function (x) { return x.id === id; });
+            if (r) return { stage: st[i], rec: r };
+        }
+        return null;
+    }
+    function newId(k) { return 'ex' + Date.now().toString(36) + (k == null ? '' : k) + Math.floor(Math.random() * 1e4).toString(36); }
     function sorted(rows) {
         return rows.slice().sort(function (x, y) {
             var a = (x.date || '9999-99-99') + ' ' + (x.from || '99:99'), b = (y.date || '9999-99-99') + ' ' + (y.from || '99:99');
@@ -34123,31 +34190,122 @@ window.EXS = (function () {
             + '.exs-tbl tbody tr:nth-child(even) td{background:rgba(201,162,39,.06)}'
             + '.exs-tbl td.exs-sub{font-weight:800;color:var(--navy,#0d2645)}'
             + '.exs-tag{display:inline-block;border-radius:8px;padding:2px 9px;font-size:11px;font-weight:700;background:#dbeafe;color:#1e40af}'
-            + '.exs-tag.o{background:#dcfce7;color:#166534}.exs-tag.p{background:#ede9fe;color:#5b21b6}'
+            + '.exs-tag.o{background:#dcfce7;color:#166534}.exs-tag.p{background:#ede9fe;color:#5b21b6}.exs-tag.m{background:#fef3c7;color:#92400e}'
             + '.exs-nodate{color:#c0392b;font-weight:700}'
-            + '.exs-wrap{overflow-x:auto}';
+            + '.exs-wrap{overflow-x:auto}'
+            + '.exs-grid{border-collapse:collapse;min-width:100%;font-size:13px}'
+            + '.exs-grid th,.exs-grid td{border:1px solid var(--border,#d9c98d);text-align:center;vertical-align:middle;padding:7px 8px}'
+            + '.exs-grid thead th{background:var(--navy,#0d2645);color:#fff;font-weight:800;font-size:12px;border-color:#1a3d6e}'
+            + '.exs-grid thead th.lbl,.exs-grid tbody th.stg{position:sticky;right:0;z-index:2}'
+            + '.exs-grid thead th.lbl{background:#163358}'
+            + '.exs-grid tbody th.stg{background:#fbf3d4;color:var(--navy,#0d2645);font-weight:900;white-space:nowrap}'
+            + '.exs-grid .tm{font-size:11px;font-weight:700;color:#fde68a;margin-top:2px;white-space:nowrap}'
+            + '.exs-grid td{min-width:105px}'
+            + '.exs-grid td.exs-click{cursor:pointer}.exs-grid td.exs-click:hover{background:rgba(201,162,39,.16)}'
+            + '.exs-grid .ex{padding:2px 0}.exs-grid .ex+.ex{border-top:1px dashed #d9c98d;margin-top:3px;padding-top:4px}'
+            + '.exs-grid .ex b{display:block;color:var(--navy,#0d2645);font-size:14px;font-weight:900}'
+            + '.exs-grid .ex span{display:block;font-size:11px;font-weight:700;color:#c0392b}'
+            + '.exs-grid .plus{color:#cbbf94;font-size:16px}';
         document.head.appendChild(st);
     }
-    function tagCls(t) { return t === 'شفوي' ? ' o' : t === 'عملي' ? ' p' : ''; }
+    function tagCls(t) { return t === 'شفوي' ? ' o' : t === 'عملي' ? ' p' : /\+/.test(t || '') ? ' m' : ''; }
+
+    /* ═══ الشبكة: المرحلة × (اليوم/الفترة) ═══ */
+    function slotKey(r) { return (r.date || '') + '|' + (r.from || '') + '|' + (r.to || ''); }
+    function buildGrid(term) {
+        var stages = stagesList(), slots = {}, cells = {};
+        stages.forEach(function (s) {
+            list(s, term).forEach(function (r) {
+                var k = slotKey(r);
+                if (!slots[k]) slots[k] = { key: k, date: r.date || '', from: r.from || '', to: r.to || '' };
+                (cells[s + '\u0001' + k] = cells[s + '\u0001' + k] || []).push(r);
+            });
+        });
+        var arr = Object.keys(slots).map(function (k) { return slots[k]; }).sort(function (a, b) {
+            var x = (a.date || '9999-99-99') + ' ' + (a.from || '99:99') + ' ' + (a.to || '99:99');
+            var y = (b.date || '9999-99-99') + ' ' + (b.from || '99:99') + ' ' + (b.to || '99:99');
+            return x < y ? -1 : x > y ? 1 : 0;
+        });
+        var groups = [];
+        arr.forEach(function (s) {
+            var g = groups[groups.length - 1];
+            if (!g || g.date !== s.date) { g = { date: s.date, slots: [] }; groups.push(g); }
+            s.period = g.slots.length;
+            g.slots.push(s);
+        });
+        return { stages: stages, slots: arr, groups: groups, cells: cells };
+    }
+    function gridHTML(term, ed, cls) {
+        var g = buildGrid(term); lastGrid = ed ? g : lastGrid;
+        if (!g.slots.length) return '';
+        var t = '<table class="' + cls + '"><thead>';
+        t += '<tr><th class="lbl">التاريخ</th>' + g.groups.map(function (x) { return '<th colspan="' + x.slots.length + '">' + (x.date ? fmtDate(x.date) : 'بدون موعد') + '</th>'; }).join('') + '</tr>';
+        t += '<tr><th class="lbl">اليوم</th>' + g.groups.map(function (x) { return '<th colspan="' + x.slots.length + '">' + (x.date ? dayName(x.date) : '—') + '</th>'; }).join('') + '</tr>';
+        t += '<tr><th class="lbl">الفترة / الساعة</th>' + g.slots.map(function (s) {
+            var tm = (s.from || s.to) ? fmtRange(s) : '';
+            return '<th>' + (PERIODS[s.period] || ('فترة ' + (s.period + 1))) + (tm ? '<div class="tm">' + h(tm) + '</div>' : '') + '</th>';
+        }).join('') + '</tr></thead><tbody>';
+        g.stages.forEach(function (st, si) {
+            t += '<tr><th class="stg">' + h(st) + '</th>';
+            g.slots.forEach(function (s, ci) {
+                var recs = g.cells[st + '\u0001' + s.key] || [];
+                var attr = ed ? ' class="exs-click" onclick="EXS.cell(' + si + ',' + ci + ')"' : '';
+                t += '<td' + attr + '>' + (recs.length ? recs.map(function (r) {
+                    return '<div class="ex"' + (ed ? ' onclick="event.stopPropagation();EXS.openForm(\'' + r.id + '\')"' : '') + '><b>' + h(r.subject) + '</b><span>' + h(r.type || 'تحريري') + '</span></div>';
+                }).join('') : (ed ? '<span class="plus">＋</span>' : '')) + '</td>';
+            });
+            t += '</tr>';
+        });
+        return t + '</tbody></table>';
+    }
+    function cell(si, ci) {
+        if (!canEdit() || !lastGrid) return;
+        var st = lastGrid.stages[si], s = lastGrid.slots[ci];
+        if (!st || !s) return;
+        var recs = lastGrid.cells[st + '\u0001' + s.key] || [];
+        if (recs.length) openForm(recs[0].id); else openForm(null, { stage: st, date: s.date, from: s.from, to: s.to });
+    }
+
+    function syncToolbar() {
+        var g = view === 'grid';
+        var a = $('exs-stage-fg'); if (a) a.style.display = g ? 'none' : '';
+        var b = $('exs-addall-btn'); if (b) b.style.display = g ? 'none' : '';
+        var c = $('exs-printall-btn'); if (c) c.style.display = g ? 'none' : '';
+        var v = $('exs-view-btn'); if (v) v.textContent = g ? '📋 عرض القائمة' : '🗓️ عرض الجدول';
+    }
+    function toggleView() { view = view === 'grid' ? 'list' : 'grid'; closeForm(); render(); }
 
     function render() {
-        ensureStyle();
+        ensureStyle(); syncToolbar();
         var ss = $('exs-stage'); if (!ss) return;
         if (!ss.options.length) { try { populateSel('exs-stage', false); } catch (e) { } }
         var box = $('exs-table'); if (!box) return;
-        var stage = curStage(), term = curTerm();
+        var term = curTerm(), ed = canEdit();
+        if (view === 'grid') {
+            var html = gridHTML(term, ed, 'exs-grid');
+            if (!html) {
+                box.innerHTML = '<div style="text-align:center;padding:32px;color:var(--muted)"><div style="font-size:34px;margin-bottom:8px">🗓️</div>'
+                    + '<div style="font-size:13px;font-weight:700">لا يوجد جدول امتحانات لـ ' + TN[term] + '</div>'
+                    + (ed ? '<div style="font-size:12px;margin-top:6px">اضغط «إضافة امتحان» أو «استيراد من صورة» لقراءة الجدول المكتوب بخط اليد</div>' : '') + '</div>';
+                return;
+            }
+            box.innerHTML = '<div class="exs-wrap">' + html + '</div>'
+                + (ed ? '<div style="font-size:11px;color:var(--muted);margin-top:8px">اضغط على أي خانة لإضافة امتحان في هذه الفترة أو تعديله</div>' : '');
+            return;
+        }
+        var stage = curStage();
         if (!stage) { box.innerHTML = '<div style="text-align:center;padding:28px;color:var(--muted)">لا توجد مراحل</div>'; return; }
-        var rows = sorted(list(stage, term)), ed = canEdit();
+        var rows = sorted(list(stage, term));
         if (!rows.length) {
             box.innerHTML = '<div style="text-align:center;padding:32px;color:var(--muted)"><div style="font-size:34px;margin-bottom:8px">🗓️</div>'
                 + '<div style="font-size:13px;font-weight:700">لا يوجد جدول امتحانات لـ ' + h(stage) + ' — ' + TN[term] + '</div>'
                 + (ed ? '<div style="font-size:12px;margin-top:6px">اضغط «إضافة امتحان» أو «إضافة كل مواد المرحلة» ثم حدّد المواعيد</div>' : '') + '</div>';
             return;
         }
-        var html = '<div class="exs-wrap"><table class="exs-tbl"><thead><tr><th>م</th><th>المادة</th><th>النوع</th><th>اليوم</th><th>التاريخ</th><th>الوقت</th><th>المكان / اللجنة</th><th>ملاحظات</th>'
+        var html2 = '<div class="exs-wrap"><table class="exs-tbl"><thead><tr><th>م</th><th>المادة</th><th>النوع</th><th>اليوم</th><th>التاريخ</th><th>الوقت</th><th>المكان / اللجنة</th><th>ملاحظات</th>'
             + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
         rows.forEach(function (r, i) {
-            html += '<tr><td>' + (i + 1) + '</td><td class="exs-sub">' + h(r.subject) + '</td>'
+            html2 += '<tr><td>' + (i + 1) + '</td><td class="exs-sub">' + h(r.subject) + '</td>'
                 + '<td><span class="exs-tag' + tagCls(r.type) + '">' + h(r.type || 'تحريري') + '</span></td>'
                 + (r.date ? '<td>' + dayName(r.date) + '</td><td style="font-weight:700">' + fmtDate(r.date) + '</td>' : '<td colspan="2" class="exs-nodate">لم يُحدَّد الموعد</td>')
                 + '<td style="white-space:nowrap">' + h(fmtRange(r)) + '</td><td>' + (h(r.place) || '—') + '</td><td>' + (h(r.note) || '—') + '</td>'
@@ -34155,28 +34313,39 @@ window.EXS = (function () {
                     + '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" onclick="EXS.remove(\'' + r.id + '\')">🗑️</button></td>' : '')
                 + '</tr>';
         });
-        box.innerHTML = html + '</tbody></table></div>';
+        box.innerHTML = html2 + '</tbody></table></div>';
     }
 
-    function openForm(id) {
+    /* ═══ نموذج إضافة / تعديل ═══ */
+    function fillSubjects() {
+        var st = ($('exs-f-stage') || {}).value || '';
+        $('exs-subjects').innerHTML = subjectsOf(st, curTerm()).map(function (n) { return '<option value="' + h(n) + '">'; }).join('');
+    }
+    function stageChanged() { fillSubjects(); }
+    function openForm(id, pre) {
         if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
-        var stage = curStage(), term = curTerm();
-        if (!stage) { toast('⚠️ اختر المرحلة أولاً'); return; }
-        var r = id ? list(stage, term).find(function (x) { return x.id === id; }) : null;
-        editId = r ? r.id : null;
-        $('exs-subjects').innerHTML = subjectsOf(stage, term).map(function (n) { return '<option value="' + h(n) + '">'; }).join('');
-        $('exs-form-title').textContent = (r ? '✏️ تعديل امتحان — ' : '➕ إضافة امتحان — ') + stage + ' — ' + TN[term];
+        var term = curTerm(), stages = stagesList();
+        if (!stages.length) { toast('⚠️ لا توجد مراحل'); return; }
+        var found = id ? findRec(id, term) : null, r = found ? found.rec : null;
+        pre = pre || {};
+        editId = r ? r.id : null; editStage = found ? found.stage : null;
+        var stage = found ? found.stage : (pre.stage || (view === 'list' ? curStage() : '') || stages[0]);
+        var fs = $('exs-f-stage');
+        fs.innerHTML = stages.map(function (s) { return '<option value="' + h(s) + '">' + h(s) + '</option>'; }).join('');
+        fs.value = stage;
+        fillSubjects();
+        $('exs-form-title').textContent = (r ? '✏️ تعديل امتحان — ' : '➕ إضافة امتحان — ') + TN[term];
         $('exs-subject').value = r ? r.subject : '';
         $('exs-type').value = r ? (r.type || 'تحريري') : 'تحريري';
-        $('exs-date').value = r ? (r.date || '') : '';
-        $('exs-from').value = r ? (r.from || '') : '';
-        $('exs-to').value = r ? (r.to || '') : '';
+        $('exs-date').value = r ? (r.date || '') : (pre.date || '');
+        $('exs-from').value = r ? (r.from || '') : (pre.from || '');
+        $('exs-to').value = r ? (r.to || '') : (pre.to || '');
         $('exs-place').value = r ? (r.place || '') : '';
         $('exs-note').value = r ? (r.note || '') : '';
         $('exs-form').style.display = 'block';
         try { $('exs-form').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('exs-subject').focus(); } catch (e) { }
     }
-    function closeForm() { editId = null; var f = $('exs-form'); if (f) f.style.display = 'none'; }
+    function closeForm() { editId = null; editStage = null; var f = $('exs-form'); if (f) f.style.display = 'none'; }
 
     function overlaps(a, b) {
         if (!a.date || a.date !== b.date) return false;
@@ -34187,7 +34356,8 @@ window.EXS = (function () {
 
     function save() {
         if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
-        var stage = curStage(), term = curTerm();
+        var stage = $('exs-f-stage').value, term = curTerm();
+        if (!stage) { toast('⚠️ اختر المرحلة'); return; }
         var rec = {
             subject: $('exs-subject').value.trim(), type: $('exs-type').value || 'تحريري', date: $('exs-date').value || '',
             from: $('exs-from').value || '', to: $('exs-to').value || '', place: $('exs-place').value.trim(), note: $('exs-note').value.trim()
@@ -34198,10 +34368,13 @@ window.EXS = (function () {
         var clash = rows.find(function (x) { return x.id !== editId && overlaps(rec, x); });
         if (clash && !confirm('فيه امتحان تاني لنفس المرحلة في نفس الوقت: «' + clash.subject + ' (' + (clash.type || 'تحريري') + ')» يوم ' + fmtDate(clash.date) + ' ' + fmtRange(clash) + '.\nتحفظ برضه؟')) return;
         if (editId) {
-            var cur = rows.find(function (x) { return x.id === editId; });
-            if (cur) Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
+            var oldRows = list(editStage || stage, term), cur = oldRows.find(function (x) { return x.id === editId; });
+            if (cur) {
+                Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
+                if ((editStage || stage) !== stage) { oldRows.splice(oldRows.indexOf(cur), 1); rows.push(cur); }
+            }
         } else {
-            rec.id = 'ex' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+            rec.id = newId();
             rows.push(rec);
         }
         saveDB(); closeForm(); render();
@@ -34210,9 +34383,9 @@ window.EXS = (function () {
 
     function remove(id) {
         if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
-        var rows = list(curStage(), curTerm()), i = rows.findIndex(function (x) { return x.id === id; });
-        if (i < 0) return;
-        if (!confirm('حذف امتحان «' + rows[i].subject + ' (' + (rows[i].type || 'تحريري') + ')» من الجدول؟')) return;
+        var f = findRec(id, curTerm()); if (!f) return;
+        var rows = list(f.stage, curTerm()), i = rows.indexOf(f.rec);
+        if (!confirm('حذف امتحان «' + f.rec.subject + ' (' + (f.rec.type || 'تحريري') + ')» من الجدول؟')) return;
         rows.splice(i, 1); saveDB(); if (editId === id) closeForm(); render();
         toast('🗑️ تم الحذف');
     }
@@ -34227,7 +34400,7 @@ window.EXS = (function () {
         var rows = list(stage, term, true), added = 0;
         names.forEach(function (n, k) {
             if (rows.some(function (x) { return x.subject === n; })) return;
-            rows.push({ id: 'ex' + Date.now().toString(36) + k + Math.floor(Math.random() * 1e4).toString(36), subject: n, type: 'تحريري', date: '', from: '', to: '', place: '', note: '' });
+            rows.push({ id: newId(k), subject: n, type: 'تحريري', date: '', from: '', to: '', place: '', note: '' });
             added++;
         });
         if (!added) { toast('كل مواد المرحلة موجودة في الجدول بالفعل'); return; }
@@ -34246,7 +34419,56 @@ window.EXS = (function () {
         });
         return t + '</tbody></table>';
     }
+    function headerHTML(logo, sub, term) {
+        return '<div class="hd">' + (logo ? '<img src="' + logo + '" alt="">' : '<div class="cross">&#x271D;</div>')
+            + '<div class="ht"><div class="sc">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس</div><div class="ti">جدول امتحانات ' + TN[term] + '</div>'
+            + '<div class="su">' + h(sub) + ' — العام الدراسي ' + h(DB.schoolYear || '') + '</div></div></div>';
+    }
+    var PRINT_CSS = '*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+        + 'body{font-family:"Cairo",sans-serif;direction:rtl;background:#fff;color:#111;padding:14px}'
+        + '.blk{page-break-after:always;break-after:page}.blk:last-child{page-break-after:auto;break-after:auto}'
+        + '.hd{display:flex;align-items:center;gap:14px;background:#0d2645;color:#fff;border-radius:12px;padding:12px 18px;border-bottom:4px solid #c9a227;margin-bottom:14px}'
+        + '.hd img{width:62px;height:62px;object-fit:contain;border-radius:50%;background:#fff}'
+        + '.cross{width:58px;height:58px;border-radius:50%;border:2.5px solid #c9a227;color:#c9a227;font-size:30px;line-height:54px;text-align:center}'
+        + '.ht{flex:1;text-align:center}.sc{font-size:12px;font-weight:700;color:#fde68a}.ti{font-size:21px;font-weight:900;margin:2px 0}.su{font-size:13px;font-weight:700}'
+        + 'table{width:100%;border-collapse:collapse}th{background:#0d2645;color:#fff;padding:9px 6px;font-size:13px;border:1px solid #0d2645}'
+        + 'td{padding:10px 6px;font-size:14px;text-align:center;border:1px solid #c9b77a}tbody tr:nth-child(even) td{background:#faf7ee}'
+        + 'td.s{font-weight:900;color:#0d2645;font-size:15px}td.d{font-weight:700;white-space:nowrap}'
+        + '.ft{margin-top:14px;text-align:center;font-size:12px;font-weight:700;color:#6b5e3e}'
+        + '@media print{body{padding:0}}';
+    var GRID_PRINT_CSS = '@page{size:A4 landscape;margin:8mm}'
+        + '.pg{width:100%;border-collapse:collapse;table-layout:auto}'
+        + '.pg th,.pg td{border:1px solid #8a7a3c;text-align:center;vertical-align:middle;padding:7px 5px}'
+        + '.pg thead th{background:#0d2645;color:#fff;font-size:12.5px;font-weight:800;border-color:#0d2645}'
+        + '.pg thead th.lbl{background:#163358;white-space:nowrap}'
+        + '.pg .tm{font-size:11px;font-weight:700;color:#fde68a;margin-top:2px;white-space:nowrap}'
+        + '.pg tbody th.stg{background:#fbf3d4;color:#0d2645;font-size:14px;font-weight:900;white-space:nowrap;border-color:#8a7a3c}'
+        + '.pg tbody tr:nth-child(even) td{background:#faf7ee}'
+        + '.pg td{height:15mm;min-width:24mm}'
+        + '.pg .ex+.ex{border-top:1px dashed #b9a867;margin-top:3px;padding-top:3px}'
+        + '.pg .ex b{display:block;font-size:15px;font-weight:900;color:#0d2645}'
+        + '.pg .ex span{display:block;font-size:11.5px;font-weight:800;color:#c0392b}';
+    function openPrint(safe, css, body) {
+        var w = window.open('', '_blank');
+        if (!w) { toast('⚠️ المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
+        w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>' + h(safe) + '</title>'
+            + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
+            + '<style>' + css + '</style></head><body>' + body
+            + '<scr' + 'ipt>document.title=' + JSON.stringify(safe) + ';window.onload=function(){setTimeout(function(){window.print();},500);};<\/scr' + 'ipt></body></html>');
+        w.document.close();
+    }
+    function printGrid() {
+        var term = curTerm(), html = gridHTML(term, false, 'pg');
+        if (!html) { toast('⚠️ لا يوجد جدول امتحانات للطباعة'); return; }
+        var logo = ''; try { logo = LOGO_B64 || ''; } catch (e) { }
+        var title = 'جدول امتحانات ' + TN[term] + ' — ' + (DB.schoolYear || '');
+        var safe = (typeof _fileTitle === 'function') ? _fileTitle(title) : title;
+        openPrint(safe, PRINT_CSS.replace('@media print{body{padding:0}}', '') + GRID_PRINT_CSS + '@media print{body{padding:0}}',
+            '<div class="blk">' + headerHTML(logo, 'كل المراحل', term) + html
+            + '<div class="ft">مع تمنياتنا لأبنائنا بالنجاح والتوفيق 🙏 — برجاء الحضور قبل موعد الامتحان بربع ساعة</div></div>');
+    }
     function print(all) {
+        if (view === 'grid' && !all) { printGrid(); return; }
         var term = curTerm(), stage = curStage(), stages;
         try { stages = all ? STAGES.slice() : [stage]; } catch (e) { stages = [stage]; }
         var blocks = stages.map(function (s) { return { stage: s, rows: sorted(list(s, term)) }; }).filter(function (b) { return b.rows.length; });
@@ -34255,29 +34477,213 @@ window.EXS = (function () {
         var title = 'جدول امتحانات ' + TN[term] + ' — ' + (all ? 'كل المراحل' : stage) + ' — ' + (DB.schoolYear || '');
         var safe = (typeof _fileTitle === 'function') ? _fileTitle(title) : title;
         var body = blocks.map(function (b) {
-            return '<div class="blk"><div class="hd">' + (logo ? '<img src="' + logo + '" alt="">' : '<div class="cross">&#x271D;</div>')
-                + '<div class="ht"><div class="sc">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس</div><div class="ti">جدول امتحانات ' + TN[term] + '</div>'
-                + '<div class="su">' + h(b.stage) + ' — العام الدراسي ' + h(DB.schoolYear || '') + '</div></div></div>' + tableHTML(b.rows)
+            return '<div class="blk">' + headerHTML(logo, b.stage, term) + tableHTML(b.rows)
                 + '<div class="ft">مع تمنياتنا لأبنائنا بالنجاح والتوفيق 🙏 — برجاء الحضور قبل موعد الامتحان بربع ساعة</div></div>';
         }).join('');
-        var w = window.open('', '_blank');
-        if (!w) { toast('⚠️ المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
-        w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>' + h(safe) + '</title>'
-            + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
-            + '<style>*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-            + '@page{size:A4 portrait;margin:10mm}body{font-family:"Cairo",sans-serif;direction:rtl;background:#fff;color:#111;padding:14px}'
-            + '.blk{page-break-after:always;break-after:page}.blk:last-child{page-break-after:auto;break-after:auto}'
-            + '.hd{display:flex;align-items:center;gap:14px;background:#0d2645;color:#fff;border-radius:12px;padding:12px 18px;border-bottom:4px solid #c9a227;margin-bottom:14px}'
-            + '.hd img{width:62px;height:62px;object-fit:contain;border-radius:50%;background:#fff}'
-            + '.cross{width:58px;height:58px;border-radius:50%;border:2.5px solid #c9a227;color:#c9a227;font-size:30px;line-height:54px;text-align:center}'
-            + '.ht{flex:1;text-align:center}.sc{font-size:12px;font-weight:700;color:#fde68a}.ti{font-size:21px;font-weight:900;margin:2px 0}.su{font-size:13px;font-weight:700}'
-            + 'table{width:100%;border-collapse:collapse}th{background:#0d2645;color:#fff;padding:9px 6px;font-size:13px;border:1px solid #0d2645}'
-            + 'td{padding:10px 6px;font-size:14px;text-align:center;border:1px solid #c9b77a}tbody tr:nth-child(even) td{background:#faf7ee}'
-            + 'td.s{font-weight:900;color:#0d2645;font-size:15px}td.d{font-weight:700;white-space:nowrap}'
-            + '.ft{margin-top:14px;text-align:center;font-size:12px;font-weight:700;color:#6b5e3e}'
-            + '@media print{body{padding:0}}</style></head><body>' + body
-            + '<scr' + 'ipt>document.title=' + JSON.stringify(safe) + ';window.onload=function(){setTimeout(function(){window.print();},500);};<\/scr' + 'ipt></body></html>');
-        w.document.close();
+        openPrint(safe, '@page{size:A4 portrait;margin:10mm}' + PRINT_CSS, body);
+    }
+
+    /* ═══ استيراد الجدول من صورة (AI) ═══ */
+    var DEF_STAGES = ['حضانة', 'أول ابتدائي', 'ثاني ابتدائي', 'ثالث ابتدائي', 'رابع ابتدائي', 'خامس ابتدائي', 'سادس ابتدائي', 'أول إعدادي', 'ثاني إعدادي', 'ثالث إعدادي', 'أول ثانوي', 'ثاني ثانوي', 'ثالث ثانوي'];
+    function arDigits(s) { return String(s == null ? '' : s).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }); }
+    /* "أولى ب" / "تانية ع" / "خامسة" / "حضانة" ← اسم المرحلة المستخدم في النظام */
+    function mapStage(raw) {
+        var st = stagesList(), s = String(raw || '').trim();
+        if (!s) return '';
+        if (st.indexOf(s) >= 0) return s;
+        var n = '';
+        try { n = _aaiNormStage(s); } catch (e) { n = s; }
+        var idx = -1, m;
+        if (n === 'حضانه') idx = 0;
+        else if (n === 'خامسه') idx = 5;
+        else if (n === 'سادسه') idx = 6;
+        else if ((m = /^(اولى|تانيه|تالته|رابعه) ([بعث])$/.exec(n))) {
+            var o = { 'اولى': 0, 'تانيه': 1, 'تالته': 2, 'رابعه': 3 }[m[1]];
+            idx = m[2] === 'ب' ? 1 + o : m[2] === 'ع' ? 7 + o : 10 + o;
+        }
+        if (idx >= 0 && st.indexOf(DEF_STAGES[idx]) >= 0) return DEF_STAGES[idx];
+        return st.indexOf(n) >= 0 ? n : s;
+    }
+    function fixDate(v) {
+        var s = arDigits(v).trim(), m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+        if (!m) { var d = /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})/.exec(s); if (!d) return ''; m = [0, d[3].length === 2 ? '20' + d[3] : d[3], d[2], d[1]]; }
+        var y = +m[1], mo = +m[2], da = +m[3];
+        if (mo < 1 || mo > 12 || da < 1 || da > 31) return '';
+        return y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (da < 10 ? '0' : '') + da;
+    }
+    /* الساعات 1–7 بدون ص/م تُعتبر مساءً (13–19) لأن الامتحانات نهارية */
+    function fixTime(v) {
+        var m = /(\d{1,2})\s*[:.]\s*(\d{2})/.exec(arDigits(v)); if (!m) { var o = /^\s*(\d{1,2})\s*$/.exec(arDigits(v)); if (!o) return ''; m = [0, o[1], '00']; }
+        var hh = +m[1], mm = +m[2]; if (hh > 23 || mm > 59) return '';
+        if (hh >= 1 && hh <= 7) hh += 12;
+        return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+    function normType(v) {
+        var s = String(v || '');
+        var o = /شفو|شفه/.test(s), w = /تحري|كتاب/.test(s);
+        if (o && w) return 'شفوي + تحريري';
+        if (o) return 'شفوي';
+        if (/عملي/.test(s)) return 'عملي';
+        return 'تحريري';
+    }
+    function normSubject(v) {
+        var s = String(v || '').trim(); if (!s) return '';
+        try { var k = _aaiNormSubject(s); if (k !== 'أخرى') return k; } catch (e) { }
+        return s;
+    }
+    function aiPrompt() {
+        return 'أنت خبير في قراءة الجداول المكتوبة بخط اليد بالعربية. الصورة جدول "امتحانات" لمدرسة كنسية مكتوب بخط اليد في دفتر.\n'
+            + 'شكل الجدول (الأعمدة من اليمين لليسار):\n'
+            + '- العمود الأول (أقصى اليمين) أسماء المراحل من الأعلى للأسفل، مثل: حضانة، أولى ب، تانية ب، تالتة ب، رابعة ب، خامسة، سادسة، أولى ع، تانية ع، تالتة ع، أولى ث. (ب = ابتدائي، ع = إعدادي، ث = ثانوي). اكتب كل مرحلة كما هي مكتوبة.\n'
+            + '- أعلى الجدول صفوف العناوين: "التاريخ" (مثل 25-12-2026) ثم "اليوم" (الجمعة / السبت ...) ثم "الساعة" ثم "الفترة" (الأولى / الثانية) وتحتها وقت الفترة مثل "10 : 11" أي من الساعة 10 إلى 11. كل يوم قد يحوي فترتين أو أكثر، وكل فترة عمود مستقل.\n'
+            + '- كل خانة فيها اسم المادة بخط كبير (قبطي / الحان / طقس ...) وتحته بخط أصغر نوع الامتحان: "شفوي" أو "تحريري" أو "شفوي + تحريري".\n'
+            + '- الخانات الفارغة تجاهلها تماماً. تجاهل الأسطر المشطوبة.\n'
+            + '- الأرقام غالباً هندية (٠١٢٣٤٥٦٧٨٩) ← اكتبها لاتينية.\n'
+            + 'المطلوب: عدّد أولاً كل "فترة" (عمود = يوم + فترة) في مصفوفة slots برقم id يبدأ من 1 بترتيب الأعمدة، ثم اكتب في exams كل امتحان مع رقم الفترة slot التي ينتمي لها.\n'
+            + '- date بصيغة YYYY-MM-DD (التاريخ مكتوب يوم-شهر-سنة، ولو السنة رقمان فهي 20xx).\n'
+            + '- from و to وقت بداية ونهاية الفترة بصيغة H:MM كما هو مكتوب (مثلاً "10 : 11" تعني from "10:00" و to "11:00").\n'
+            + '- type واحدة من: "شفوي" أو "تحريري" أو "شفوي + تحريري".\n'
+            + '- اكتب كل كلمة كما هي دون تخمين، وإذا لم تُقرأ بوضوح اكتب "؟".\n'
+            + 'أعد JSON فقط بدون أي شرح وبهذا الشكل:\n'
+            + '{"term":"الترم الأول","slots":[{"id":1,"date":"2026-12-25","from":"10:00","to":"11:00"},{"id":2,"date":"2026-12-25","from":"11:00","to":"12:00"}],'
+            + '"exams":[{"stage":"حضانة","slot":1,"subject":"قبطي","type":"شفوي"},{"stage":"أولى ب","slot":1,"subject":"طقس","type":"شفوي"}]}';
+    }
+    function openAI() {
+        if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
+        ai = { images: [], rows: [], term: curTerm() };
+        var p = 'gemini';
+        try { p = _aiNormProvider(null); p = _aiNormProvider(localStorage.getItem('bsh_sai_provider')); } catch (e) { }
+        $('exai-provider').value = p;
+        aiProviderChange();
+        $('exai-status').innerHTML = '';
+        renderThumbs(); aiBack();
+        openModal('modal-exs-ai');
+    }
+    function aiBack() { $('exai-step-input').style.display = ''; $('exai-step-review').style.display = 'none'; }
+    function aiProviderChange() {
+        var p = $('exai-provider').value;
+        $('exai-key-box').style.display = p === 'lovable' ? 'none' : '';
+        var k = ''; try { k = localStorage.getItem('bsh_ai_' + p + '_key') || ''; } catch (e) { }
+        $('exai-key').value = k;
+    }
+    async function aiAddFiles(e) {
+        var files = Array.from(e.target.files || []); if (!files.length) return;
+        toast('⏳ جاري تجهيز ' + files.length + ' صورة...');
+        for (var i = 0; i < files.length; i++) {
+            try { ai.images.push(await _compressGradeImage(files[i])); } catch (err) { console.warn('EXS: فشل ضغط صورة', err); }
+        }
+        e.target.value = '';
+        renderThumbs();
+    }
+    function aiRemoveImg(i) { ai.images.splice(i, 1); renderThumbs(); }
+    function renderThumbs() {
+        $('exai-thumbs').innerHTML = ai.images.map(function (im, i) {
+            return '<div style="position:relative"><img src="' + im.dataUrl + '" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:2px solid var(--border)">'
+                + '<button onclick="EXS.aiRemoveImg(' + i + ')" title="حذف" style="position:absolute;top:-6px;left:-6px;border:none;background:#c0392b;color:#fff;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px">✕</button></div>';
+        }).join('');
+        $('exai-analyze-btn').style.display = ai.images.length ? 'inline-flex' : 'none';
+    }
+    function buildRows(j) {
+        var slots = {}; (j.slots || []).forEach(function (s) { slots[String(s.id)] = s; });
+        return (j.exams || []).map(function (x) {
+            var s = slots[String(x.slot)] || {}, stage = mapStage(x.stage), subj = normSubject(x.subject), date = fixDate(s.date);
+            var bad = /^[؟?\s]*$/.test(subj);
+            return { include: !bad && stagesList().indexOf(stage) >= 0 && !!date, stage: stage, subject: bad ? '' : subj, type: normType(x.type), date: date, from: fixTime(s.from), to: fixTime(s.to) };
+        }).filter(function (r) { return r.stage || r.subject; });
+    }
+    async function aiAnalyze() {
+        if (!ai.images.length) return;
+        var provider = $('exai-provider').value, key = $('exai-key').value.trim();
+        if (provider !== 'lovable' && !key) { toast('⚠️ أدخل مفتاح الـ API أولاً'); return; }
+        try { localStorage.setItem('bsh_sai_provider', provider); if (key) localStorage.setItem('bsh_ai_' + provider + '_key', key); } catch (e) { }
+        var btn = $('exai-analyze-btn'), status = $('exai-status'); btn.disabled = true;
+        var rows = [], errors = [], termTxt = '';
+        for (var i = 0; i < ai.images.length; i++) {
+            status.innerHTML = '⏳ جاري تحليل الصورة ' + (i + 1) + ' من ' + ai.images.length + '...';
+            try {
+                var j = _saiParseJSON(await _callVision(provider, key, aiPrompt(), [ai.images[i]]));
+                if (!termTxt && j.term) termTxt = String(j.term);
+                rows = rows.concat(buildRows(j));
+            } catch (err) { errors.push('صورة ' + (i + 1) + ': ' + (err && err.message || err)); }
+        }
+        btn.disabled = false;
+        if (!rows.length) {
+            status.innerHTML = '<div style="background:#fee;border:1px solid #fcc;border-radius:10px;padding:10px;color:#c00">❌ لم يتم استخراج امتحانات — تأكد من وضوح الصورة وأنها تحتوي الجدول كاملاً'
+                + (errors.length ? '<br>' + h(errors.join(' | ')) : '') + '</div>';
+            return;
+        }
+        status.innerHTML = errors.length ? '<div style="color:#b45309">⚠️ ' + h(errors.join(' | ')) + '</div>' : '';
+        var st = stagesList();
+        rows.sort(function (a, b) {
+            return (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1
+                : (a.from < b.from ? -1 : a.from > b.from ? 1 : st.indexOf(a.stage) - st.indexOf(b.stage));
+        });
+        ai.rows = rows;
+        ai.term = /ثالث/.test(termTxt) ? '3' : /ثان/.test(termTxt) ? '2' : /اول|أول/.test(termTxt) ? '1' : curTerm();
+        toast('✅ اكتمل التحليل — تم استخراج ' + rows.length + ' امتحان');
+        renderReview();
+    }
+    function aiSet(i, f, v) { if (ai.rows[i]) ai.rows[i][f] = v; }
+    function aiDel(i) { ai.rows.splice(i, 1); renderReview(); }
+    function aiAddRow() {
+        var last = ai.rows[ai.rows.length - 1] || {};
+        ai.rows.push({ include: true, stage: last.stage || stagesList()[0], subject: '', type: 'تحريري', date: last.date || '', from: last.from || '', to: last.to || '' });
+        renderReview();
+    }
+    function renderReview() {
+        var rows = ai.rows, st = stagesList();
+        var bad = rows.filter(function (r) { return st.indexOf(r.stage) < 0 || !r.date || !r.subject; }).length;
+        var inp = 'padding:5px 7px;border-radius:7px;border:1.5px solid var(--border);font-family:\'Cairo\',sans-serif;font-size:12px;font-weight:700;width:100%';
+        var body = rows.map(function (r, i) {
+            var stOpts = (st.indexOf(r.stage) < 0 ? '<option value="">— اختر المرحلة —</option>' : '') + st.map(function (x) { return '<option value="' + h(x) + '"' + (x === r.stage ? ' selected' : '') + '>' + h(x) + '</option>'; }).join('');
+            var tyOpts = TYPES.map(function (x) { return '<option value="' + h(x) + '"' + (x === r.type ? ' selected' : '') + '>' + h(x) + '</option>'; }).join('');
+            var warn = (st.indexOf(r.stage) < 0 || !r.date || !r.subject) ? 'background:#fffbeb' : '';
+            return '<tr style="' + warn + '">'
+                + '<td style="padding:3px;text-align:center"><input type="checkbox" ' + (r.include ? 'checked' : '') + ' onchange="EXS.aiSet(' + i + ',\'include\',this.checked)"></td>'
+                + '<td style="padding:3px;min-width:120px"><select style="' + inp + '" onchange="EXS.aiSet(' + i + ',\'stage\',this.value)">' + stOpts + '</select></td>'
+                + '<td style="padding:3px;min-width:100px"><input type="text" value="' + h(r.subject) + '" oninput="EXS.aiSet(' + i + ',\'subject\',this.value)" style="' + inp + '"></td>'
+                + '<td style="padding:3px;min-width:120px"><select style="' + inp + '" onchange="EXS.aiSet(' + i + ',\'type\',this.value)">' + tyOpts + '</select></td>'
+                + '<td style="padding:3px;min-width:135px"><input type="date" value="' + h(r.date) + '" oninput="EXS.aiSet(' + i + ',\'date\',this.value)" style="' + inp + '"></td>'
+                + '<td style="padding:3px;min-width:95px"><input type="time" value="' + h(r.from) + '" oninput="EXS.aiSet(' + i + ',\'from\',this.value)" style="' + inp + '"></td>'
+                + '<td style="padding:3px;min-width:95px"><input type="time" value="' + h(r.to) + '" oninput="EXS.aiSet(' + i + ',\'to\',this.value)" style="' + inp + '"></td>'
+                + '<td style="padding:3px;text-align:center"><button onclick="EXS.aiDel(' + i + ')" title="حذف" style="border:none;background:#fee2e2;color:#c0392b;border-radius:6px;padding:4px 8px;cursor:pointer">🗑️</button></td></tr>';
+        }).join('');
+        $('exai-review').innerHTML =
+            '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:10px;line-height:1.9">'
+            + 'تم استخراج <b>' + rows.length + '</b> امتحان' + (bad ? ' — <span style="color:#b45309">⚠️ ' + bad + ' صف ناقص (مرحلة غير معروفة أو بدون تاريخ أو مادة) مظلّل بالأصفر — أكمله أو احذفه</span>' : '')
+            + '<br>راجع المراحل والمواد والتواريخ والأوقات مع الورقة قبل الحفظ.</div>'
+            + '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">'
+            + '<div class="fg" style="margin:0;min-width:150px"><label style="font-size:12px;font-weight:700">يُحفظ في</label><select id="exai-term">'
+            + [1, 2, 3].map(function (t) { return '<option value="' + t + '"' + (String(t) === String(ai.term) ? ' selected' : '') + '>' + TN[t] + '</option>'; }).join('') + '</select></div>'
+            + '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-size:12px;font-weight:700"><input type="radio" name="exai-mode" value="merge" checked> دمج مع الجدول الحالي (تحديث المتطابق وإضافة الباقي)</label>'
+            + '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-size:12px;font-weight:700"><input type="radio" name="exai-mode" value="replace"> استبدال جدول هذا الترم بالكامل</label></div>'
+            + '<div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px"><table class="assign-tbl" style="font-size:12px"><thead><tr><th style="width:36px">✔</th><th>المرحلة</th><th>المادة</th><th>النوع</th><th>التاريخ</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>'
+            + '<button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="EXS.aiAddRow()">➕ إضافة صف</button>';
+        $('exai-step-input').style.display = 'none';
+        $('exai-step-review').style.display = '';
+    }
+    function aiApply() {
+        var st = stagesList();
+        var picked = ai.rows.filter(function (r) { return r.include; });
+        if (!picked.length) { toast('⚠️ لا توجد صفوف للحفظ'); return; }
+        var invalid = picked.filter(function (r) { return st.indexOf(r.stage) < 0 || !String(r.subject).trim(); });
+        if (invalid.length) { toast('⚠️ ' + invalid.length + ' صف بدون مرحلة أو مادة — أكملها أو ألغِ تحديدها'); return; }
+        var term = ($('exai-term') || {}).value || curTerm();
+        var mode = (document.querySelector('input[name="exai-mode"]:checked') || {}).value || 'merge';
+        if (mode === 'replace' && !confirm('سيتم حذف كل امتحانات ' + TN[term] + ' الحالية لكل المراحل واستبدالها بالجدول المستورد. متأكد؟')) return;
+        if (mode === 'replace') st.forEach(function (s) { list(s, term).length = 0; });
+        var added = 0, updated = 0;
+        picked.forEach(function (r, k) {
+            var rows = list(r.stage, term, true), subj = String(r.subject).trim();
+            var hit = mode === 'merge' ? rows.find(function (x) { return x.subject === subj && (x.date || '') === (r.date || '') && (x.from || '') === (r.from || ''); }) : null;
+            if (hit) { hit.type = r.type; hit.to = r.to || hit.to; updated++; }
+            else { rows.push({ id: newId(k), subject: subj, type: r.type || 'تحريري', date: r.date || '', from: r.from || '', to: r.to || '', place: '', note: '' }); added++; }
+        });
+        saveDB();
+        var ts = $('exs-term'); if (ts) ts.value = term;
+        view = 'grid';
+        closeModal('modal-exs-ai'); render();
+        toast('✅ تم حفظ جدول الامتحانات — ' + added + ' جديد' + (updated ? ' و' + updated + ' محدّث' : ''));
     }
 
     /* ── ربط التنقل ── */
@@ -34289,7 +34695,12 @@ window.EXS = (function () {
         };
     } catch (e) { console.warn('EXS nav hook:', e); }
 
-    return { render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print };
+    return {
+        render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print,
+        toggleView: toggleView, cell: cell, stageChanged: stageChanged,
+        openAI: openAI, aiBack: aiBack, aiProviderChange: aiProviderChange, aiAddFiles: aiAddFiles, aiRemoveImg: aiRemoveImg, aiAnalyze: aiAnalyze,
+        aiSet: aiSet, aiDel: aiDel, aiAddRow: aiAddRow, aiApply: aiApply
+    };
 })();
 </script>
 
