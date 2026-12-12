@@ -7982,6 +7982,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                             <button class="btn btn-gold btn-sm" onclick="EXS.openForm()">➕ إضافة امتحان</button>
                             <button class="btn btn-outline btn-sm" onclick="EXS.openAI()">📷 استيراد من صورة</button>
+                            <button class="btn btn-outline btn-sm" id="exs-addslot-btn" onclick="EXS.newSlot()">➕ إضافة فترة / يوم</button>
                             <button class="btn btn-outline btn-sm allow-ro" id="exs-view-btn" onclick="EXS.toggleView()">📋 عرض القائمة</button>
                             <button class="btn btn-outline btn-sm" id="exs-addall-btn" style="display:none" onclick="EXS.addAllSubjects()">📚 إضافة كل مواد المرحلة</button>
                             <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(false)">🖨️ طباعة / PDF</button>
@@ -8025,7 +8026,22 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <div class="fg" style="margin:0;flex:2;min-width:160px"><label>ملاحظات</label>
                                 <input type="text" id="exs-note" placeholder="اختياري"></div>
                             <button class="btn btn-gold btn-sm" onclick="EXS.save()">💾 حفظ</button>
+                            <button class="btn btn-outline btn-sm" id="exs-del-btn" style="display:none;color:var(--red);border-color:var(--red)" onclick="EXS.deleteCur()">🗑️ حذف الامتحان</button>
                             <button class="btn btn-outline btn-sm" onclick="EXS.closeForm()">✖ إلغاء</button>
+                        </div>
+                    </div>
+                    <div id="exs-slot-form" class="card" style="display:none;margin-bottom:14px">
+                        <div class="card-title" id="exs-slot-title">✏️ تعديل فترة</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                            <div class="fg" style="margin:0;flex:1;min-width:150px"><label>التاريخ</label>
+                                <input type="date" id="exs-s-date"></div>
+                            <div class="fg" id="exs-s-from-fg" style="margin:0;flex:1;min-width:110px"><label>من الساعة</label>
+                                <input type="time" id="exs-s-from"></div>
+                            <div class="fg" id="exs-s-to-fg" style="margin:0;flex:1;min-width:110px"><label>إلى الساعة</label>
+                                <input type="time" id="exs-s-to"></div>
+                            <button class="btn btn-gold btn-sm" onclick="EXS.saveSlot()">💾 حفظ</button>
+                            <button class="btn btn-outline btn-sm" id="exs-s-del" style="display:none;color:var(--red);border-color:var(--red)" onclick="EXS.deleteSlot()">🗑️ حذف بامتحاناتها</button>
+                            <button class="btn btn-outline btn-sm" onclick="EXS.closeSlot()">✖ إلغاء</button>
                         </div>
                     </div>
                     <div class="card">
@@ -34127,7 +34143,7 @@ window.EXS = (function () {
     var TN = { 1: 'الترم الأول', 2: 'الترم الثاني', 3: 'الترم الثالث' };
     var PERIODS = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة'];
     var TYPES = ['تحريري', 'شفوي', 'شفوي + تحريري', 'عملي'];
-    var editId = null, editStage = null, view = 'grid', lastGrid = null;
+    var editId = null, editStage = null, view = 'grid', lastGrid = null, slotEdit = null;
     var ai = { images: [], rows: [], term: '1' };
 
     function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -34147,6 +34163,14 @@ window.EXS = (function () {
         var a = DB.examSchedule[y]; if (!a) { if (!create) return []; a = DB.examSchedule[y] = {}; }
         var b = a[stage]; if (!b) { if (!create) return []; b = a[stage] = {}; }
         var c = b[term]; if (!Array.isArray(c)) { if (!create) return []; c = b[term] = []; }
+        return c;
+    }
+    /* فترات فاضية (عمود بدون امتحانات بعد): DB.examSlots[العام][الترم] = [ {date, from, to} ] */
+    function extraSlots(term, create) {
+        var y = DB.schoolYear || '—';
+        if (!DB.examSlots || typeof DB.examSlots !== 'object') { if (!create) return []; DB.examSlots = {}; }
+        var a = DB.examSlots[y]; if (!a) { if (!create) return []; a = DB.examSlots[y] = {}; }
+        var c = a[term]; if (!Array.isArray(c)) { if (!create) return []; c = a[term] = []; }
         return c;
     }
     function findRec(id, term) {
@@ -34205,7 +34229,8 @@ window.EXS = (function () {
             + '.exs-grid .ex{padding:2px 0}.exs-grid .ex+.ex{border-top:1px dashed #d9c98d;margin-top:3px;padding-top:4px}'
             + '.exs-grid .ex b{display:block;color:var(--navy,#0d2645);font-size:14px;font-weight:900}'
             + '.exs-grid .ex span{display:block;font-size:11px;font-weight:700;color:#c0392b}'
-            + '.exs-grid .plus{color:#cbbf94;font-size:16px}';
+            + '.exs-grid .plus{color:#cbbf94;font-size:16px}'
+            + '.exs-grid thead th.hc{cursor:pointer}.exs-grid thead th.hc:hover{background:#1f4a82}';
         document.head.appendChild(st);
     }
     function tagCls(t) { return t === 'شفوي' ? ' o' : t === 'عملي' ? ' p' : /\+/.test(t || '') ? ' m' : ''; }
@@ -34221,6 +34246,7 @@ window.EXS = (function () {
                 (cells[s + '\u0001' + k] = cells[s + '\u0001' + k] || []).push(r);
             });
         });
+        extraSlots(term).forEach(function (x) { var k = slotKey(x); if (!slots[k]) slots[k] = { key: k, date: x.date || '', from: x.from || '', to: x.to || '' }; });
         var arr = Object.keys(slots).map(function (k) { return slots[k]; }).sort(function (a, b) {
             var x = (a.date || '9999-99-99') + ' ' + (a.from || '99:99') + ' ' + (a.to || '99:99');
             var y = (b.date || '9999-99-99') + ' ' + (b.from || '99:99') + ' ' + (b.to || '99:99');
@@ -34239,11 +34265,12 @@ window.EXS = (function () {
         var g = buildGrid(term); lastGrid = ed ? g : lastGrid;
         if (!g.slots.length) return '';
         var t = '<table class="' + cls + '"><thead>';
-        t += '<tr><th class="lbl">التاريخ</th>' + g.groups.map(function (x) { return '<th colspan="' + x.slots.length + '">' + (x.date ? fmtDate(x.date) : 'بدون موعد') + '</th>'; }).join('') + '</tr>';
-        t += '<tr><th class="lbl">اليوم</th>' + g.groups.map(function (x) { return '<th colspan="' + x.slots.length + '">' + (x.date ? dayName(x.date) : '—') + '</th>'; }).join('') + '</tr>';
-        t += '<tr><th class="lbl">الفترة / الساعة</th>' + g.slots.map(function (s) {
+        var dAttr = function (gi) { return ed ? ' class="hc" title="اضغط لتعديل اليوم" onclick="EXS.editDay(' + gi + ')"' : ''; };
+        t += '<tr><th class="lbl">التاريخ</th>' + g.groups.map(function (x, gi) { return '<th colspan="' + x.slots.length + '"' + dAttr(gi) + '>' + (x.date ? fmtDate(x.date) : 'بدون موعد') + '</th>'; }).join('') + '</tr>';
+        t += '<tr><th class="lbl">اليوم</th>' + g.groups.map(function (x, gi) { return '<th colspan="' + x.slots.length + '"' + dAttr(gi) + '>' + (x.date ? dayName(x.date) : '—') + '</th>'; }).join('') + '</tr>';
+        t += '<tr><th class="lbl">الفترة / الساعة</th>' + g.slots.map(function (s, ci) {
             var tm = (s.from || s.to) ? fmtRange(s) : '';
-            return '<th>' + (PERIODS[s.period] || ('فترة ' + (s.period + 1))) + (tm ? '<div class="tm">' + h(tm) + '</div>' : '') + '</th>';
+            return '<th' + (ed ? ' class="hc" title="اضغط لتعديل الفترة" onclick="EXS.editSlot(' + ci + ')"' : '') + '>' + (PERIODS[s.period] || ('فترة ' + (s.period + 1))) + (tm ? '<div class="tm">' + h(tm) + '</div>' : '') + '</th>';
         }).join('') + '</tr></thead><tbody>';
         g.stages.forEach(function (st, si) {
             t += '<tr><th class="stg">' + h(st) + '</th>';
@@ -34271,6 +34298,7 @@ window.EXS = (function () {
         var a = $('exs-stage-fg'); if (a) a.style.display = g ? 'none' : '';
         var b = $('exs-addall-btn'); if (b) b.style.display = g ? 'none' : '';
         var c = $('exs-printall-btn'); if (c) c.style.display = g ? 'none' : '';
+        var d = $('exs-addslot-btn'); if (d) d.style.display = g ? '' : 'none';
         var v = $('exs-view-btn'); if (v) v.textContent = g ? '📋 عرض القائمة' : '🗓️ عرض الجدول';
     }
     function toggleView() { view = view === 'grid' ? 'list' : 'grid'; closeForm(); render(); }
@@ -34290,7 +34318,7 @@ window.EXS = (function () {
                 return;
             }
             box.innerHTML = '<div class="exs-wrap">' + html + '</div>'
-                + (ed ? '<div style="font-size:11px;color:var(--muted);margin-top:8px">اضغط على أي خانة لإضافة امتحان في هذه الفترة أو تعديله</div>' : '');
+                + (ed ? '<div style="font-size:11px;color:var(--muted);margin-top:8px">اضغط على أي خانة لإضافة امتحان أو تعديله أو حذفه — واضغط على التاريخ أو اليوم أو الفترة في أعلى الجدول لتعديل موعدها</div>' : '');
             return;
         }
         var stage = curStage();
@@ -34343,9 +34371,75 @@ window.EXS = (function () {
         $('exs-place').value = r ? (r.place || '') : '';
         $('exs-note').value = r ? (r.note || '') : '';
         $('exs-form').style.display = 'block';
+        $('exs-del-btn').style.display = r ? '' : 'none';
+        closeSlot();
         try { $('exs-form').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('exs-subject').focus(); } catch (e) { }
     }
     function closeForm() { editId = null; editStage = null; var f = $('exs-form'); if (f) f.style.display = 'none'; }
+
+    function deleteCur() { if (editId) remove(editId); }
+
+    /* ═══ تعديل الفترات (أعمدة الجدول) ═══ */
+    function showSlotForm(title, o) {
+        closeForm();
+        $('exs-slot-title').textContent = title;
+        $('exs-s-date').value = o.date || ''; $('exs-s-from').value = o.from || ''; $('exs-s-to').value = o.to || '';
+        $('exs-s-from-fg').style.display = $('exs-s-to-fg').style.display = o.day ? 'none' : '';
+        $('exs-s-del').style.display = o.del ? '' : 'none';
+        $('exs-slot-form').style.display = 'block';
+        try { $('exs-slot-form').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { }
+    }
+    function closeSlot() { slotEdit = null; var f = $('exs-slot-form'); if (f) f.style.display = 'none'; }
+    function newSlot() {
+        if (!canEdit()) { toast('⚠️ وضع عرض فقط'); return; }
+        slotEdit = { mode: 'new' };
+        showSlotForm('➕ إضافة فترة امتحان — ' + TN[curTerm()] + ' (لو اليوم موجود اكتب نفس تاريخه)', {});
+    }
+    function editSlot(ci) {
+        var s = lastGrid && lastGrid.slots[ci]; if (!s || !canEdit()) return;
+        slotEdit = { mode: 'slot', key: s.key };
+        showSlotForm('✏️ تعديل الفترة — التغيير يطبَّق على كل امتحانات هذه الفترة', { date: s.date, from: s.from, to: s.to, del: true });
+    }
+    function editDay(gi) {
+        var g = lastGrid && lastGrid.groups[gi]; if (!g || !canEdit()) return;
+        slotEdit = { mode: 'day', date: g.date };
+        showSlotForm('✏️ تعديل تاريخ اليوم — يطبَّق على كل فتراته وامتحاناته', { date: g.date, day: true, del: true });
+    }
+    function eachRec(term, fn) { stagesList().forEach(function (s) { list(s, term).forEach(fn); }); }
+    function slotMatch(x) { return slotEdit.mode === 'day' ? (x.date || '') === (slotEdit.date || '') : slotKey(x) === slotEdit.key; }
+    function saveSlot() {
+        if (!canEdit() || !slotEdit) return;
+        var term = curTerm(), d = $('exs-s-date').value || '', f = $('exs-s-from').value || '', to = $('exs-s-to').value || '';
+        if (!d) { toast('⚠️ حدّد التاريخ'); return; }
+        if (f && to && to <= f) { toast('⚠️ وقت النهاية لازم يكون بعد وقت البداية'); return; }
+        var ex = extraSlots(term, true);
+        if (slotEdit.mode === 'new') {
+            var nk = d + '|' + f + '|' + to;
+            if (!ex.some(function (x) { return slotKey(x) === nk; })) ex.push({ date: d, from: f, to: to });
+        } else {
+            var isDay = slotEdit.mode === 'day';
+            eachRec(term, function (r) { if (slotMatch(r)) { r.date = d; if (!isDay) { r.from = f; r.to = to; } } });
+            ex.forEach(function (x) { if (slotMatch(x)) { x.date = d; if (!isDay) { x.from = f; x.to = to; } } });
+            var seen = {};
+            for (var i = ex.length - 1; i >= 0; i--) { var k = slotKey(ex[i]); if (seen[k]) ex.splice(i, 1); else seen[k] = 1; }
+        }
+        saveDB(); closeSlot(); render();
+        toast('✅ تم حفظ الفترة');
+    }
+    function deleteSlot() {
+        if (!canEdit() || !slotEdit || slotEdit.mode === 'new') return;
+        var term = curTerm(), n = 0;
+        eachRec(term, function (r) { if (slotMatch(r)) n++; });
+        if (!confirm((slotEdit.mode === 'day' ? 'حذف هذا اليوم بكل فتراته' : 'حذف هذه الفترة') + (n ? ' و' + n + ' امتحان بداخلها' : '') + '؟')) return;
+        stagesList().forEach(function (s) {
+            var a = list(s, term);
+            for (var i = a.length - 1; i >= 0; i--) if (slotMatch(a[i])) a.splice(i, 1);
+        });
+        var ex = extraSlots(term);
+        for (var j = ex.length - 1; j >= 0; j--) if (slotMatch(ex[j])) ex.splice(j, 1);
+        saveDB(); closeSlot(); render();
+        toast('🗑️ تم الحذف');
+    }
 
     function overlaps(a, b) {
         if (!a.date || a.date !== b.date) return false;
@@ -34698,6 +34792,7 @@ window.EXS = (function () {
     return {
         render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print,
         toggleView: toggleView, cell: cell, stageChanged: stageChanged,
+        deleteCur: deleteCur, newSlot: newSlot, editSlot: editSlot, editDay: editDay, saveSlot: saveSlot, deleteSlot: deleteSlot, closeSlot: closeSlot,
         openAI: openAI, aiBack: aiBack, aiProviderChange: aiProviderChange, aiAddFiles: aiAddFiles, aiRemoveImg: aiRemoveImg, aiAnalyze: aiAnalyze,
         aiSet: aiSet, aiDel: aiDel, aiAddRow: aiAddRow, aiApply: aiApply
     };
