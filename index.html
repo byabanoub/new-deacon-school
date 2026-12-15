@@ -18285,10 +18285,18 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
             return `<span class="obs">${h}</span>`;
         }
 
+        // استثناءات الامتحان: خانات لا تُمتحن في ترم معيّن لمادة/مرحلة (مثال: قبطي ثانوي شفوي فقط بدون تحريري)
+        // تُحذف من كشف الرصد المطبوع، وبالتالي من القراءة الآلية للورق (لأنها تقيس نفس الكشف)
+        function _sheetOff(stage, term, subj) {
+            const m = (DB.settings || {}).sheetOff || {}, v = m[stage + '|' + term + '|' + subj];
+            return Array.isArray(v) ? v : [];
+        }
+
         function buildBlankExamsHTML(stage, term, count) {
             const subjs = getActiveSubjects(stage, term);
             const termMax = getTermMax(stage, term);
             const fldNames = { behavior: 'سلوك', oral: 'شفوي', attendance: 'حضور', written: 'تحريري' };
+            const offNote = subjs.map(s => { const o = _sheetOff(stage, term, s.name).filter(f => s[f] > 0); return o.length ? s.name + ' بدون ' + o.map(f => fldNames[f]).join(' و') : ''; }).filter(Boolean).join(' · ');
             const useNames = count === 0;
             const names = useNames ? _sortStudentsForPrint(DB.students.filter(s => s.stage === stage && !isGraduate(s)), stage, term).map(s => s.name) : Array.from({ length: count }, () => '');
             const rowCount = useNames ? names.length : count;
@@ -18298,7 +18306,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
             // مجموعات: كل مادة = مجموعة حقول، كل حقل = خانات رقمية
             const groups = subjs.map((s, si) => ({
                 name: s.name, teacher: _visibleTeacherNames(s.teacher) || '', idx: si,
-                fields: ['behavior', 'oral', 'attendance', 'written'].filter(f => s[f] > 0).map(f => ({ key: f, label: fldNames[f], max: s[f] }))
+                fields: ['behavior', 'oral', 'attendance', 'written'].filter(f => s[f] > 0 && !_sheetOff(stage, term, s.name).includes(f)).map(f => ({ key: f, label: fldNames[f], max: s[f] }))
             })).filter(g => g.fields.length);
 
             if (!groups.length) {
@@ -18351,7 +18359,7 @@ body{font-family:'Cairo',sans-serif;direction:rtl;background:#fff;color:#000;}
   <div class="ocr-top-mid">
     <div class="ocr-school">مدرسة البابا شنودة والأرشيذياكون حبيب جرجس</div>
     <div class="ocr-title">كشف رصد الدرجات — ${stage} — ${TERM_NAMES[term]}</div>
-    <div class="ocr-meta">${DB.schoolYear} — ${rowCount} طالب — جميع المواد</div>
+    <div class="ocr-meta">${DB.schoolYear} — ${rowCount} طالب — جميع المواد${offNote ? ' — ⚠️ ' + offNote : ''}</div>
     <div class="ocr-id">${idStr}</div>
   </div>
   <div class="ocr-qr"><div style="font-size:3mm;font-weight:900">صفحة</div><div style="font-size:8mm;font-weight:900;line-height:1">${pageNo}</div><div style="font-size:3mm;font-weight:700">من ${totalPages}</div></div>
@@ -32676,6 +32684,71 @@ ${toolDocs}
             return { stage: st, months, weeksPerMonth: months.map(m => AB.sess(m)), ...cap(rows, 300) };
         }
     };
+    // ───────── ورق الرصد (كشوف رصد الدرجات الرسمية) بطلب نصي + استثناءات الخانات ─────────
+    function curTerm() { try { const tm = _attTermMonths(), mo = new Date().getMonth() + 1; for (const k of ['1', '2', '3']) if ((tm[k] || []).includes(mo)) return k; } catch (e) { } return '1'; }
+    const sheetKey = (st, tr, sj) => st + '|' + tr + '|' + sj;
+    const stageOrder = l => [...new Set(l)].sort((a, b) => STAGES.indexOf(a) - STAGES.indexOf(b));
+    function sheetSubject(st, name) {
+        const q = nm(name), l = DB.subjects[st] || [];
+        let m = l.filter(s => nm(s.name) === q);
+        if (!m.length && q) m = l.filter(s => nm(s.name).includes(q) || q.includes(nm(s.name)));
+        return m.length === 1 ? m[0] : null;
+    }
+    function planSheets(sh) {
+        sh = sh || {};
+        const tr = digits(sh.term || '').trim(), term = ['1', '2', '3'].includes(tr) ? tr : curTerm();
+        const a = asArr(sh.stages != null ? sh.stages : sh.stage);
+        const stages = a ? stageOrder(a.map(fixStage)) : STAGES.slice();
+        const exc = [], notes = [];
+        (Array.isArray(sh.exclude) ? sh.exclude : []).forEach(x => {
+            if (!x || !x.subject) throw new Error('كل استثناء يحتاج subject');
+            const xa = asArr(x.stages != null ? x.stages : x.stage), xs = xa ? stageOrder(xa.map(fixStage)) : stages.slice();
+            const fl = [...new Set((Array.isArray(x.fields) ? x.fields : [x.fields]).filter(Boolean).map(String))];
+            fl.forEach(f => { if (!GFIELDS[f]) throw new Error('حقل غير معروف: ' + f + ' (المتاح: behavior, oral, attendance, written)'); });
+            xs.forEach(st => {
+                const sub = sheetSubject(st, x.subject);
+                if (!sub) { notes.push('لا توجد مادة «' + x.subject + '» في ' + st + ' — تم تجاهل استثنائها'); return; }
+                const use = fl.filter(f => sub[f] > 0);
+                if (fl.length && !use.length) { notes.push(sub.name + ' في ' + st + ' ليس فيها ' + fl.map(f => GFIELDS[f]).join('/') + ' أصلاً'); return; }
+                exc.push({ stage: st, subject: sub.name, fields: use });
+            });
+        });
+        const count = sh.names === false ? Math.min(Math.max(+digits(sh.count) || 30, 1), 200) : 0;
+        return { kind: 'sheets', term, stages, exc, notes, count, reply: sh.reply ? String(sh.reply) : '' };
+    }
+    function sheetStages(m) {
+        const ok = [], skipped = [];
+        m.stages.forEach(st => {
+            if (!getActiveSubjects(st, m.term).length) { skipped.push(st + ' (لا مواد)'); return; }
+            if (!m.count && !activeInStage(st).length) { skipped.push(st + ' (لا طلاب)'); return; }
+            ok.push(st);
+        });
+        return { ok, skipped };
+    }
+    function sheetExcText(m) {
+        const g = {};
+        m.exc.forEach(x => { const k = x.subject + '|' + x.fields.join(','); (g[k] = g[k] || { x, st: [] }).st.push(x.stage); });
+        return Object.keys(g).map(k => g[k].x.subject + ' — ' + (g[k].x.fields.length ? 'بدون ' + g[k].x.fields.map(f => GFIELDS[f]).join(' و') : 'رجوع كل الخانات') + ': ' + g[k].st.join('، '));
+    }
+    function fxSheetTerm(i, v) { const m = msgs[i]; if (m && m.kind === 'sheets' && ['1', '2', '3'].includes(String(v))) { m.term = String(v); render(); } }
+    async function fxSheetCopy(i) { const m = msgs[i]; try { await navigator.clipboard.writeText(m.reply || ''); showToast('📋 تم نسخ الرد'); } catch (e) { showToast('⚠️ تعذّر النسخ'); } }
+    async function fxSheets(i, save) {
+        const m = msgs[i]; if (!m || m.kind !== 'sheets') return;
+        const S = DB.settings = DB.settings || {}, before = JSON.stringify(S.sheetOff || {}), off = JSON.parse(before);
+        m.exc.forEach(x => { const k = sheetKey(x.stage, m.term, x.subject); if (x.fields.length) off[k] = x.fields.slice(); else delete off[k]; });
+        const changed = JSON.stringify(off) !== before, keep = changed && !ro();
+        S.sheetOff = off;
+        let html = '';
+        const st = sheetStages(m).ok;
+        try { st.forEach(s => { html += buildBlankExamsHTML(s, m.term, m.count); }); }
+        finally { if (changed && !keep) S.sheetOff = JSON.parse(before); }
+        if (!html) { showToast('⚠️ لا توجد مواد/طلاب للمراحل المطلوبة'); return; }
+        const name = (save ? 'كشف_رصد_درجات_OCR_' : 'كشف_OCR_') + (st.length === 1 ? st[0] : st.length + '_مراحل') + '_الترم_' + m.term;
+        const out = _ocrOut(html, name, save); // نافذة الطباعة تُفتح قبل أي انتظار حتى لا يحجبها المتصفح
+        if (keep) { try { await saveDB(); m.saved = true; showToast('✅ تم حفظ الاستثناءات — الطباعة اليدوية وقراءة الورق المصوَّر هيطابقوا الورق ده'); } catch (e) { showToast('⚠️ تعذّر حفظ الاستثناءات'); } render(); }
+        try { await out; } catch (e) { showToast('⚠️ تعذّر تجهيز الملف: ' + (e.message || e)); }
+    }
+
     // أدوات المستشار (ملخصات، درجات مجمّعة، غياب، أعياد ميلاد...) تُضاف لقراءة هذا المساعد
     function mergeAdvisorTools() { const T = window.__advTools || {}; Object.keys(T).forEach(k => { if (!READ[k]) READ[k] = { doc: T[k].doc, run: T[k].run }; }); }
 
@@ -32816,7 +32889,10 @@ ${readDocs}
 2) {"changes":[...],"message":"شرح قصير بالعربية لما ستغيّره ولماذا"}  لاقتراح تعديلات.
 3) {"answer":"نص"}  لسؤال توضيحي أو شرح أو عندما لا يلزم تعديل.
 4) {"report":{"title":"عنوان المخرج","markdown":"المحتوى بصيغة Markdown (جداول | عمود | عمود | مع صف عناوين وصف فاصل)","reply":"نص قصير جاهز للإرسال كرد على الواتساب (اختياري)","landscape":true|false}}  لإنتاج كشف/جدول/تقرير جاهز للطباعة والتصدير.
+5) {"sheets":{"stages":"*" أو ["مرحلة",...],"term":"1|2|3 (اتركه فارغاً إن لم يُذكر)","exclude":[{"stages":["مرحلة",...],"subject":"المادة","fields":["written"]}],"names":true,"count":30,"reply":"رد قصير مهذب يصلح للواتساب"}}  لطباعة «ورق الرصد» الرسمي (كشوف رصد الدرجات الفارغة التي يكتب فيها المدرسون، بأسماء الطلاب وخانات الأرقام ومعرّف QR).
 قواعد:
+- ورق الرصد: أي طلب «ورق الرصد / كشوف الرصد / ورق رصد الدرجات / كشف رصد فارغ» لمرحلة أو أكثر = الشكل 5 مباشرة بدون أدوات قراءة وبدون report (النظام هو الذي يولّد الكشوف). «كل المراحل» أو «من حضانة لتالتة ثانوي» = stages "*". names=false مع count فقط إن طُلب كشف بدون أسماء. exclude = الخانات التي لن تُمتحن/تُرصد لمادة في مراحل معيّنة (behavior سلوك / oral شفوي / attendance حضور / written تحريري) واكتب المراحل بأسمائها حرفياً من قائمة المراحل. مثال: «أولى وتانية وتالتة ثانوي هيمتحنوا قبطي شفوي بس مش شفوي وتحريري» = {"stages":[المراحل الثانوية الثلاث],"subject":"قبطي","fields":["written"]} (يُحذف التحريري فقط؛ السلوك والحضور يبقيان ما لم يُذكر حذفهما صراحة). لإرجاع خانة سبق استثناؤها أرسل نفس الاستثناء بـ fields: []. الاستثناءات تُحفظ للترم وتُطبَّق على الطباعة والقراءة الآلية للورق.
+- استثناءات ورق الرصد المحفوظة حالياً (مرحلة|ترم|مادة): ${JSON.stringify((DB.settings || {}).sheetOff || {})}.
 - لا تخمّن: اقرأ البيانات أولاً بأدوات القراءة إن لم تكن أمامك، واستخدم الأسماء حرفياً كما في النظام.
 - لا تعدّل إلا ما طلبه المستخدم بوضوح (أو أخطاء واضحة لا لبس فيها عند طلب "افحص"). ما فيه شك اذكره في answer/message واسأل بدل أن تعدّل.
 - إن طلب المستخدم مرحلة أو موعداً غير موجود في الجدول فأضفه بـ sched_add_stage / sched_add_date ثم عدّل عليه (هذا مسموح).
@@ -32859,7 +32935,7 @@ ${readDocs}
         window.__llmDeadline = Date.now() + 120000;
         mergeAdvisorTools();
         const system = buildSystem() + '\n\nقواعد السرعة: أجب مباشرةً بدون أدوات إن كان السؤال لا يحتاج بيانات؛ واطلب كل الأدوات التي تحتاجها دفعةً واحدة في رد واحد (حتى 4) بدل طلبها على مراحل؛ واجعل الإجابة موجزة.', turns = [];
-        msgs.slice(-4).forEach(m => { if (m.kind === 'user') turns.push({ role: 'user', text: m.text }); else if (m.kind === 'ai') turns.push({ role: 'model', text: JSON.stringify({ answer: String(m.text).slice(0, 1200) }) }); else if (m.kind === 'report') turns.push({ role: 'model', text: JSON.stringify({ answer: 'أنتجتُ المخرج: ' + m.title }) }); else if (m.kind === 'proposal') turns.push({ role: 'model', text: JSON.stringify({ message: m.message, changes: m.ops }).slice(0, 2500) }); });
+        msgs.slice(-4).forEach(m => { if (m.kind === 'user') turns.push({ role: 'user', text: m.text }); else if (m.kind === 'ai') turns.push({ role: 'model', text: JSON.stringify({ answer: String(m.text).slice(0, 1200) }) }); else if (m.kind === 'report') turns.push({ role: 'model', text: JSON.stringify({ answer: 'أنتجتُ المخرج: ' + m.title }) }); else if (m.kind === 'sheets') turns.push({ role: 'model', text: JSON.stringify({ sheets: { stages: m.stages, term: m.term, exclude: m.exc.map(x => ({ stages: [x.stage], subject: x.subject, fields: x.fields })) } }).slice(0, 2500) }); else if (m.kind === 'proposal') turns.push({ role: 'model', text: JSON.stringify({ message: m.message, changes: m.ops }).slice(0, 2500) }); });
         turns.push({ role: 'user', text: question + '\n\n[تذكير: ' + pageFocusText() + ']' + await schedContext() });
         let fixTries = 0;
         for (let round = 0; round < 6; round++) {
@@ -32876,6 +32952,15 @@ ${readDocs}
                 }
                 if (!plan.items.length) return { kind: 'ai', text: plan.errors.length ? '⚠️ تعذّر تجهيز التعديلات:\n' + plan.errors.join('\n') : 'لا توجد تعديلات لازمة — البيانات مطابقة لما طُلب بالفعل.' };
                 return { kind: 'proposal', message: obj.message || '', ops: obj.changes, items: plan.items, errors: plan.errors, status: 'pending' };
+            }
+            if (obj && obj.sheets && typeof obj.sheets === 'object') {
+                try { return planSheets(obj.sheets); }
+                catch (e) {
+                    if (fixTries >= 2) return { kind: 'ai', text: '⚠️ تعذّر تجهيز ورق الرصد: ' + (e.message || e), err: true };
+                    fixTries++; turns.push({ role: 'model', text: raw });
+                    turns.push({ role: 'user', text: 'فشل تجهيز ورق الرصد: ' + (e.message || e) + '\nصحّح أسماء المراحل/المواد حرفياً من القوائم وأعد sheets.' });
+                    continue;
+                }
             }
             if (obj && obj.report && obj.report.markdown) return { kind: 'report', title: String(obj.report.title || 'مخرج').slice(0, 90), md: String(obj.report.markdown), reply: obj.report.reply ? String(obj.report.reply) : '', landscape: !!obj.report.landscape };
             if (obj && obj.answer != null) return { kind: 'ai', text: String(obj.answer) };
@@ -32949,12 +33034,24 @@ ${readDocs}
         if (!msgs.length) {
             const onSched = curPage() === 'schedule-detail';
             box.innerHTML = `<div style="text-align:center;color:#64748b;padding:18px 8px;font-size:13px;line-height:2">اكتب الأخطاء اللي عملتها وأنا أصحّحها لك بعد ما تعاين وتوافق.<br><b>📨 ولو وصلتك رسالة واتساب أو صورة:</b> الصق الرسالة أو أرفق الصورة (📎 أو Ctrl+V) وأنا أجهّز لك المطلوب (كشف/جدول/تقرير) جاهز للطباعة والإرسال.<br><span style="font-size:12px">أمثلة: «ح2 يوم 16/10 للحضانة المفروض قبطي مش ألحان» • «غيّر رقم موبايل ماريا جرجس لـ 0100…» • «درجة الشفوي لمينا في ألحان ترم 1 المفروض 25»</span></div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${onSched ? '<button class="fx-chip" onclick="fxSend(\'افحص جدول الحصص الحالي وصحّح الأخطاء الواضحة (الفراغات، حصص بلا مدرس، تعارض المدرسين، مدرس خارج مادته)\')">🔍 افحص الجدول وصحّحه</button>' : ''}<button class="fx-chip" onclick="document.getElementById('fx-input').focus()">✍️ اكتب الخطأ</button></div>`;
+            <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${onSched ? '<button class="fx-chip" onclick="fxSend(\'افحص جدول الحصص الحالي وصحّح الأخطاء الواضحة (الفراغات، حصص بلا مدرس، تعارض المدرسين، مدرس خارج مادته)\')">🔍 افحص الجدول وصحّحه</button>' : ''}<button class="fx-chip" onclick="fxSend('محتاجين ورق الرصد لكل المراحل')">📄 ورق الرصد لكل المراحل</button><button class="fx-chip" onclick="document.getElementById('fx-input').focus()">✍️ اكتب الخطأ</button></div>`;
             return;
         }
         box.innerHTML = msgs.map((m, i) => {
             if (m.kind === 'user') return `<div style="display:flex;justify-content:flex-start;margin:8px 0"><div style="background:#0d2645;color:#fff;border-radius:14px 14px 14px 4px;padding:8px 13px;max-width:85%;font-size:13px;line-height:1.8;white-space:pre-wrap">${esc(m.text)}${(m.thumbs || []).length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">' + m.thumbs.map(u => `<img src="${u}" style="width:60px;height:60px;object-fit:cover;border-radius:6px">`).join('') + '</div>' : ''}</div></div>`;
             if (m.kind === 'report') return `<div style="display:flex;justify-content:flex-end;margin:8px 0"><div style="background:#fff;border:2px solid #0d9488;border-radius:14px 14px 4px 14px;padding:10px 13px;width:100%;font-size:13px"><div style="font-weight:900;color:#0d2645;margin-bottom:6px">📄 ${esc(m.title)}</div><div style="max-height:340px;overflow:auto;border:1px dashed #e5dcc0;border-radius:8px;padding:6px 8px">${MDX().md(m.md)}</div>${m.reply ? `<div style="background:#ecfdf5;border-radius:8px;padding:6px 10px;margin-top:8px;font-size:12px;line-height:1.8;white-space:pre-wrap">💬 ${esc(m.reply)}</div>` : ''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="fxPrint(${i})">🖨️ طباعة / PDF</button>${MDX().mdTables(m.md).length ? `<button class="btn btn-outline btn-sm" onclick="fxExcel(${i})">📊 Excel</button>` : ''}<button class="btn btn-outline btn-sm" onclick="fxCopy(${i})">📋 نسخ للواتساب</button><button class="btn btn-outline btn-sm" onclick="fxWa(${i})">💬 فتح واتساب</button><button class="btn btn-outline btn-sm" onclick="fxArchive(${i})">🗂️ أرشيف</button></div></div></div>`;
+            if (m.kind === 'sheets') {
+                const ss = sheetStages(m), ex = sheetExcText(m);
+                return `<div style="display:flex;justify-content:flex-end;margin:8px 0"><div style="background:#fff;border:2px solid #0d9488;border-radius:14px 14px 4px 14px;padding:10px 13px;width:100%;font-size:13px;line-height:1.9">
+                    <div style="font-weight:900;color:#0d2645;margin-bottom:4px">📄 ورق الرصد — ${ss.ok.length} مرحلة ${m.count ? '(بدون أسماء، ' + m.count + ' صف)' : '(بأسماء الطلاب)'}</div>
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><b>الترم:</b><select onchange="fxSheetTerm(${i},this.value)" style="padding:3px 8px;border:1.5px solid #e5dcc0;border-radius:8px;font-family:inherit;font-size:12px">${['1', '2', '3'].map(t => `<option value="${t}"${t === m.term ? ' selected' : ''}>${esc(TERM_NAMES[t])}</option>`).join('')}</select></div>
+                    <div style="font-size:12px;color:#334155">${ss.ok.length ? esc(ss.ok.join('، ')) : '⚠️ لا توجد مرحلة قابلة للطباعة'}</div>
+                    ${ss.skipped.length ? `<div style="font-size:12px;color:#b45309">تم تخطي: ${esc(ss.skipped.join('، '))}</div>` : ''}
+                    ${ex.length ? `<div style="background:#fff7ed;border:1.5px solid #fdba74;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:12px"><b>⚠️ استثناءات الامتحان:</b><br>${ex.map(t => '• ' + esc(t)).join('<br>')}<br><span style="color:#64748b">${m.saved ? '✅ محفوظة للترم ده.' : 'هتتحفظ للترم ده أول ما تطبع، عشان قراءة الورق المصوَّر تطابق المطبوع.'}</span></div>` : ''}
+                    ${m.notes.length ? `<div style="font-size:12px;color:#b45309;margin-top:4px">${m.notes.map(esc).join('<br>')}</div>` : ''}
+                    ${m.reply ? `<div style="background:#ecfdf5;border-radius:8px;padding:6px 10px;margin-top:8px;font-size:12px;white-space:pre-wrap">💬 ${esc(m.reply)}</div>` : ''}
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="fxSheets(${i},false)">🖨️ طباعة</button><button class="btn btn-outline btn-sm" onclick="fxSheets(${i},true)">💾 حفظ PDF</button>${m.reply ? `<button class="btn btn-outline btn-sm" onclick="fxSheetCopy(${i})">📋 نسخ الرد</button>` : ''}</div></div></div>`;
+            }
             if (m.kind === 'ai') return `<div style="display:flex;justify-content:flex-end;margin:8px 0"><div style="background:${m.err ? '#fef2f2' : '#fff'};border:1.5px solid ${m.err ? '#fecaca' : '#e5dcc0'};border-radius:14px 14px 4px 14px;padding:8px 13px;max-width:95%;font-size:13px;line-height:1.9;white-space:pre-wrap;${m.err ? 'color:#b91c1c' : ''}">${esc(m.text)}${m.imgs ? `<div style="margin-top:8px"><button class="btn btn-primary btn-sm" onclick="fxToSmart(${i})">🤖 أرسلها للرفع الذكي</button></div>` : ''}</div></div>`;
             const st = m.status, badge = st === 'applied' ? '<span style="color:#15803d;font-weight:800">✅ تم التطبيق</span>' : st === 'cancelled' ? '<span style="color:#64748b">أُلغي</span>' : st === 'undone' ? '<span style="color:#b45309;font-weight:800">↩️ تم التراجع</span>' : '';
             return `<div style="display:flex;justify-content:flex-end;margin:8px 0"><div style="background:#fffdf5;border:1.5px solid #c9a227;border-radius:14px 14px 4px 14px;padding:10px 13px;width:100%;font-size:13px">
@@ -33028,7 +33125,7 @@ ${readDocs}
         setInterval(() => { const app = $('app'); fab.style.display = (app && app.style.display !== 'none') ? 'flex' : 'none'; if (fab.style.display === 'none') p.style.display = 'none'; }, 800);
     }
     function fxPaste(e) { const fs = Array.from((e.clipboardData || {}).files || []).filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); addPics(fs); } }
-    Object.assign(window, { __fxAsk: q => ask(q, []), __fxApplyMsg: m => applyMsg(m, 'المستشار الذكي'), __fxUndoMsg: undoMsg, fxPaste, fxPicDel, fxPickFiles, fxToSmart, fxPrint, fxExcel, fxCopy, fxWa, fxArchive, fxToggle, fxSend, fxKey, fxClear, fxProv, fxKeySave, fxApply, fxCancel, fxUndo });
+    Object.assign(window, { __fxAsk: q => ask(q, []), __fxApplyMsg: m => applyMsg(m, 'المستشار الذكي'), __fxUndoMsg: undoMsg, fxPaste, fxPicDel, fxPickFiles, fxToSmart, fxSheets, fxSheetTerm, fxSheetCopy, fxPrint, fxExcel, fxCopy, fxWa, fxArchive, fxToggle, fxSend, fxKey, fxClear, fxProv, fxKeySave, fxApply, fxCancel, fxUndo });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
 </script>
@@ -34978,7 +35075,7 @@ window.OCRX = (function () {
     /* ═══ 4) قياس تخطيط الكشف (مواضع الصفوف والخانات) من نفس HTML اللي بيتطبع ═══ */
     var _layoutCache = {};
     function _measure(stage, term) {
-        var key = stage + '|' + term + '|' + ((DB.students || []).length);
+        var key = stage + '|' + term + '|' + ((DB.students || []).length) + '|' + JSON.stringify((DB.settings || {}).sheetOff || {});
         if (_layoutCache[key]) return Promise.resolve(_layoutCache[key]);
         return new Promise(function (resolve, reject) {
             var html = buildBlankExamsHTML(stage, term, 0);
