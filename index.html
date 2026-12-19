@@ -7985,8 +7985,10 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
                             <button class="btn btn-outline btn-sm" id="exs-addslot-btn" onclick="EXS.newSlot()">➕ إضافة فترة / يوم</button>
                             <button class="btn btn-outline btn-sm allow-ro" id="exs-view-btn" onclick="EXS.toggleView()">📋 عرض القائمة</button>
                             <button class="btn btn-outline btn-sm" id="exs-addall-btn" style="display:none" onclick="EXS.addAllSubjects()">📚 إضافة كل مواد المرحلة</button>
-                            <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(false)">🖨️ طباعة / PDF</button>
+                            <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.print(false)">🖨️ طباعة</button>
+                            <button class="btn btn-outline btn-sm allow-ro" onclick="EXS.pdf(false)">💾 حفظ PDF</button>
                             <button class="btn btn-outline btn-sm allow-ro" id="exs-printall-btn" style="display:none" onclick="EXS.print(true)">🖨️ طباعة كل المراحل (قوائم)</button>
+                            <button class="btn btn-outline btn-sm allow-ro" id="exs-pdfall-btn" style="display:none" onclick="EXS.pdf(true)">💾 PDF كل المراحل</button>
                         </div>
                     </div>
                     <div class="toolbar">
@@ -34415,6 +34417,7 @@ window.EXS = (function () {
         var a = $('exs-stage-fg'); if (a) a.style.display = g ? 'none' : '';
         var b = $('exs-addall-btn'); if (b) b.style.display = g ? 'none' : '';
         var c = $('exs-printall-btn'); if (c) c.style.display = g ? 'none' : '';
+        var c2 = $('exs-pdfall-btn'); if (c2) c2.style.display = g ? 'none' : '';
         var d = $('exs-addslot-btn'); if (d) d.style.display = g ? '' : 'none';
         var v = $('exs-view-btn'); if (v) v.textContent = g ? '📋 عرض القائمة' : '🗓️ عرض الجدول';
     }
@@ -34659,40 +34662,69 @@ window.EXS = (function () {
         + '.pg .ex+.ex{border-top:1px dashed #b9a867;margin-top:3px;padding-top:3px}'
         + '.pg .ex b{display:block;font-size:15px;font-weight:900;color:#0d2645}'
         + '.pg .ex span{display:block;font-size:11.5px;font-weight:800;color:#c0392b}';
+    var FONT_LINK = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">';
+    function printDoc(safe, css, body) {
+        return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>' + h(safe) + '</title>' + FONT_LINK
+            + '<style>' + css + '</style></head><body>' + body + '</body></html>';
+    }
+    /* طباعة بدون نوافذ منبثقة: إطار مخفي داخل الصفحة نفسها (لا يحتاج إذن المتصفح) */
+    function printInFrame(safe, css, body) {
+        var old = document.getElementById('exs-print-frame'); if (old) old.remove();
+        var f = document.createElement('iframe');
+        f.id = 'exs-print-frame'; f.setAttribute('aria-hidden', 'true');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+        document.body.appendChild(f);
+        var d = f.contentWindow.document;
+        d.open(); d.write(printDoc(safe, css, body)); d.close();
+        var go = function () {
+            var w = f.contentWindow, t0 = document.title;
+            try { document.title = safe; w.focus(); w.print(); } catch (e) { toast('⚠️ تعذّرت الطباعة — جرّب «💾 حفظ PDF»'); }
+            setTimeout(function () { document.title = t0; }, 1500);
+            setTimeout(function () { try { f.remove(); } catch (e) { } }, 60000);
+        };
+        var fonts = d.fonts && d.fonts.ready ? Promise.race([d.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : Promise.resolve();
+        fonts.then(function () { setTimeout(go, 400); });
+        toast('🖨️ جاري تجهيز الطباعة…');
+    }
     function openPrint(safe, css, body) {
-        var w = window.open('', '_blank');
-        if (!w) { toast('⚠️ المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
-        w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>' + h(safe) + '</title>'
-            + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
-            + '<style>' + css + '</style></head><body>' + body
-            + '<scr' + 'ipt>document.title=' + JSON.stringify(safe) + ';window.onload=function(){setTimeout(function(){window.print();},500);};<\/scr' + 'ipt></body></html>');
+        var w = null;
+        try { w = window.open('', '_blank'); } catch (e) { w = null; }
+        if (!w) { printInFrame(safe, css, body); return; }
+        w.document.write(printDoc(safe, css, body).replace('</body>', '<scr' + 'ipt>document.title=' + JSON.stringify(safe) + ';window.onload=function(){setTimeout(function(){window.print();},500);};<\/scr' + 'ipt></body>'));
         w.document.close();
     }
-    function printGrid() {
+    /* حفظ PDF مباشرة (بدون نافذة طباعة) — كل مرحلة صفحة مستقلة */
+    function savePdf(safe, css, blocks, orientation) {
+        if (typeof _exportHTMLtoPDF !== 'function') { toast('⚠️ تصدير PDF غير متاح — استخدم الطباعة'); return; }
+        var chunks = blocks.map(function (b) { return { html: '<style>@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap");</style><style>' + css + 'body{padding:0}</style><div style="padding:14px;background:#fff;direction:rtl;font-family:Cairo,sans-serif">' + b + '</div>', orientation: orientation }; });
+        Promise.resolve(_exportHTMLtoPDF(chunks, orientation, safe)).catch(function (e) { toast('⚠️ تعذّر إنشاء PDF: ' + (e && e.message || e)); });
+    }
+    var FT = '<div class="ft">مع تمنياتنا لأبنائنا بالنجاح والتوفيق 🙏 — برجاء الحضور قبل موعد الامتحان بربع ساعة</div>';
+    function printGrid(pdf) {
         var term = curTerm(), html = gridHTML(term, false, 'pg');
-        if (!html) { toast('⚠️ لا يوجد جدول امتحانات للطباعة'); return; }
+        if (!html) { toast('⚠️ لا يوجد جدول امتحانات ' + (pdf ? 'للتصدير' : 'للطباعة')); return; }
         var logo = ''; try { logo = LOGO_B64 || ''; } catch (e) { }
         var title = 'جدول امتحانات ' + TN[term] + ' — ' + (DB.schoolYear || '');
         var safe = (typeof _fileTitle === 'function') ? _fileTitle(title) : title;
-        openPrint(safe, PRINT_CSS.replace('@media print{body{padding:0}}', '') + GRID_PRINT_CSS + '@media print{body{padding:0}}',
-            '<div class="blk">' + headerHTML(logo, 'كل المراحل', term) + html
-            + '<div class="ft">مع تمنياتنا لأبنائنا بالنجاح والتوفيق 🙏 — برجاء الحضور قبل موعد الامتحان بربع ساعة</div></div>');
+        var css = PRINT_CSS.replace('@media print{body{padding:0}}', '') + GRID_PRINT_CSS + '@media print{body{padding:0}}';
+        var blk = headerHTML(logo, 'كل المراحل', term) + html + FT;
+        if (pdf) savePdf(safe, css.replace(/@page\{[^}]*\}/, '') + '.pg td{min-width:0!important;word-break:break-word}.pg{width:100%}', [blk], 'landscape');
+        else openPrint(safe, css, '<div class="blk">' + blk + '</div>');
     }
-    function print(all) {
-        if (view === 'grid' && !all) { printGrid(); return; }
+    function print(all, pdf) {
+        if (view === 'grid' && !all) { printGrid(pdf); return; }
         var term = curTerm(), stage = curStage(), stages;
         try { stages = all ? STAGES.slice() : [stage]; } catch (e) { stages = [stage]; }
         var blocks = stages.map(function (s) { return { stage: s, rows: sorted(list(s, term)) }; }).filter(function (b) { return b.rows.length; });
-        if (!blocks.length) { toast('⚠️ لا يوجد جدول امتحانات للطباعة'); return; }
+        if (!blocks.length) { toast('⚠️ لا يوجد جدول امتحانات ' + (pdf ? 'للتصدير' : 'للطباعة')); return; }
         var logo = ''; try { logo = LOGO_B64 || ''; } catch (e) { }
         var title = 'جدول امتحانات ' + TN[term] + ' — ' + (all ? 'كل المراحل' : stage) + ' — ' + (DB.schoolYear || '');
         var safe = (typeof _fileTitle === 'function') ? _fileTitle(title) : title;
-        var body = blocks.map(function (b) {
-            return '<div class="blk">' + headerHTML(logo, b.stage, term) + tableHTML(b.rows)
-                + '<div class="ft">مع تمنياتنا لأبنائنا بالنجاح والتوفيق 🙏 — برجاء الحضور قبل موعد الامتحان بربع ساعة</div></div>';
-        }).join('');
-        openPrint(safe, '@page{size:A4 portrait;margin:10mm}' + PRINT_CSS, body);
+        var parts = blocks.map(function (b) { return headerHTML(logo, b.stage, term) + tableHTML(b.rows) + FT; });
+        if (pdf) savePdf(safe, PRINT_CSS, parts, 'portrait');
+        else openPrint(safe, '@page{size:A4 portrait;margin:10mm}' + PRINT_CSS, parts.map(function (b) { return '<div class="blk">' + b + '</div>'; }).join(''));
     }
+    function pdf(all) { print(all, true); }
 
     /* ═══ استيراد الجدول من صورة (AI) ═══ */
     var DEF_STAGES = ['حضانة', 'أول ابتدائي', 'ثاني ابتدائي', 'ثالث ابتدائي', 'رابع ابتدائي', 'خامس ابتدائي', 'سادس ابتدائي', 'أول إعدادي', 'ثاني إعدادي', 'ثالث إعدادي', 'أول ثانوي', 'ثاني ثانوي', 'ثالث ثانوي'];
@@ -34907,7 +34939,7 @@ window.EXS = (function () {
     } catch (e) { console.warn('EXS nav hook:', e); }
 
     return {
-        render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print,
+        render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print, pdf: pdf,
         toggleView: toggleView, cell: cell, stageChanged: stageChanged,
         deleteCur: deleteCur, newSlot: newSlot, editSlot: editSlot, editDay: editDay, saveSlot: saveSlot, deleteSlot: deleteSlot, closeSlot: closeSlot,
         openAI: openAI, aiBack: aiBack, aiProviderChange: aiProviderChange, aiAddFiles: aiAddFiles, aiRemoveImg: aiRemoveImg, aiAnalyze: aiAnalyze,
