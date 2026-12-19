@@ -34349,8 +34349,47 @@ window.EXS = (function () {
             + '.exs-grid .ex b{display:block;color:var(--navy,#0d2645);font-size:14px;font-weight:900}'
             + '.exs-grid .ex span{display:block;font-size:11px;font-weight:700;color:#c0392b}'
             + '.exs-grid .plus{color:#cbbf94;font-size:16px}'
-            + '.exs-grid thead th.hc{cursor:pointer}.exs-grid thead th.hc:hover{background:#1f4a82}';
+            + '.exs-grid thead th.hc{cursor:pointer}.exs-grid thead th.hc:hover{background:#1f4a82}'
+            /* تمييز المراحل: لون لكل مرحلة دراسية + خط فاصل سميك بين المراحل الدراسية + تظليل متبادل */
+            + LV_CSS('.exs-grid')
+            + '.exs-grid tbody tr:hover td{box-shadow:inset 0 0 0 999px rgba(13,38,69,.05)}'
+            + '.exs-grid .ex span.o{color:#166534}.exs-grid .ex span.p{color:#5b21b6}.exs-grid .ex span.m{color:#92400e}'
+            /* نافذة التعديل السريع */
+            + '#exs-pop{position:fixed;z-index:9990;width:340px;max-width:calc(100vw - 16px);background:#fff;border:2px solid #0d2645;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-family:Cairo,sans-serif;direction:rtl;overflow:hidden}'
+            + '#exs-pop .ph{background:#0d2645;color:#fff;padding:8px 12px;display:flex;align-items:center;gap:8px}'
+            + '#exs-pop .ph b{flex:1;font-size:13.5px}#exs-pop .ph small{display:block;font-size:11px;color:#fde68a;font-weight:700}'
+            + '#exs-pop .ph button{background:none;border:none;color:#fff;font-size:17px;cursor:pointer}'
+            + '#exs-pop .pb{padding:10px 12px;max-height:60vh;overflow:auto}'
+            + '#exs-pop .pl{font-size:11.5px;font-weight:800;color:#64748b;margin:6px 0 5px}'
+            + '#exs-pop .chips{display:flex;flex-wrap:wrap;gap:6px}'
+            + '#exs-pop .chip{border:1.5px solid #cbd5e1;background:#fff;border-radius:18px;padding:5px 13px;font-family:inherit;font-size:13px;font-weight:800;color:#0d2645;cursor:pointer}'
+            + '#exs-pop .chip:hover{border-color:#0d2645;background:#f1f5f9}'
+            + '#exs-pop .chip.on{background:#0d2645;color:#fff;border-color:#0d2645}'
+            + '#exs-pop .chip.t.on{background:#c0392b;border-color:#c0392b}'
+            + '#exs-pop .cur{display:flex;align-items:center;gap:6px;border:1.5px solid #e5d9b5;border-radius:10px;padding:5px 8px;margin-bottom:5px;background:#fffdf5;cursor:pointer;font-size:13px}'
+            + '#exs-pop .cur.on{border-color:#0d2645;background:#eef2ff}#exs-pop .cur b{flex:1}'
+            + '#exs-pop .pf{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #eee;background:#fafafa}'
+            + '#exs-pop .hint{font-size:11px;color:#64748b;margin-top:8px}';
         document.head.appendChild(st);
+    }
+    /* المرحلة الدراسية لكل مرحلة: حضانة / ابتدائي / إعدادي / ثانوي — لون مميز لكل واحدة */
+    var LV = [
+        { bg: '#fdf2f8', band: '#db2777', head: '#fce7f3', txt: '#9d174d' },
+        { bg: '#eff6ff', band: '#2563eb', head: '#dbeafe', txt: '#1e3a8a' },
+        { bg: '#f0fdf4', band: '#16a34a', head: '#dcfce7', txt: '#14532d' },
+        { bg: '#f5f3ff', band: '#7c3aed', head: '#ede9fe', txt: '#4c1d95' },
+        { bg: '#fffbeb', band: '#d97706', head: '#fef3c7', txt: '#78350f' }
+    ];
+    function level(st) { st = String(st || ''); return /حضان/.test(st) ? 0 : /ابتدائ/.test(st) ? 1 : /إعداد|اعداد/.test(st) ? 2 : /ثانو/.test(st) ? 3 : 4; }
+    function LV_CSS(sel) {
+        return LV.map(function (c, i) {
+            return sel + ' tbody tr.lv' + i + ' th.stg{background:' + c.head + ';color:' + c.txt + ';border-right:7px solid ' + c.band + '}'
+                + sel + ' tbody tr.lv' + i + ' td{background:#fff}'
+                + sel + ' tbody tr.lv' + i + '.alt td{background:' + c.bg + '}';
+        }).join('')
+            + sel + ' tbody th.stg{font-size:14px;font-weight:900;white-space:nowrap;text-align:right;padding-right:10px}'
+            + sel + ' tbody tr.lvs th,' + sel + ' tbody tr.lvs td{border-top:4px solid #0d2645}'
+            + sel + ' tbody tr td{border-bottom-width:2px}';
     }
     function tagCls(t) { return t === 'شفوي' ? ' o' : t === 'عملي' ? ' p' : /\+/.test(t || '') ? ' m' : ''; }
 
@@ -34391,27 +34430,104 @@ window.EXS = (function () {
             var tm = (s.from || s.to) ? fmtRange(s) : '';
             return '<th' + (ed ? ' class="hc" title="اضغط لتعديل الفترة" onclick="EXS.editSlot(' + ci + ')"' : '') + '>' + (PERIODS[s.period] || ('فترة ' + (s.period + 1))) + (tm ? '<div class="tm">' + h(tm) + '</div>' : '') + '</th>';
         }).join('') + '</tr></thead><tbody>';
+        var prevLv = -1, k = 0;
         g.stages.forEach(function (st, si) {
-            t += '<tr><th class="stg">' + h(st) + '</th>';
+            var lv = level(st), first = lv !== prevLv;
+            if (first) k = 0; prevLv = lv;
+            t += '<tr class="lv' + lv + (first && si ? ' lvs' : '') + (k++ % 2 ? ' alt' : '') + '"><th class="stg">' + h(st) + '</th>';
             g.slots.forEach(function (s, ci) {
                 var recs = g.cells[st + '\u0001' + s.key] || [];
-                var attr = ed ? ' class="exs-click" onclick="EXS.cell(' + si + ',' + ci + ')"' : '';
+                var attr = ed ? ' class="exs-click" title="' + h(st) + ' — اضغط للتعديل" onclick="EXS.cell(' + si + ',' + ci + ',null,this)"' : '';
                 t += '<td' + attr + '>' + (recs.length ? recs.map(function (r) {
-                    return '<div class="ex"' + (ed ? ' onclick="event.stopPropagation();EXS.openForm(\'' + r.id + '\')"' : '') + '><b>' + h(r.subject) + '</b><span>' + h(r.type || 'تحريري') + '</span></div>';
+                    return '<div class="ex"' + (ed ? ' onclick="event.stopPropagation();EXS.cell(' + si + ',' + ci + ',\'' + r.id + '\',this.parentNode)"' : '') + '><b>' + h(r.subject) + '</b><span class="' + tagCls(r.type).trim() + '">' + h(r.type || 'تحريري') + '</span></div>';
                 }).join('') : (ed ? '<span class="plus">＋</span>' : '')) + '</td>';
             });
             t += '</tr>';
         });
         return t + '</tbody></table>';
     }
-    function cell(si, ci) {
+    /* ═══ تعديل سريع داخل الخانة: اختيار المادة والنوع بضغطة بدل النموذج الكامل ═══ */
+    var pop = null; // { stage, slot, id (المختار) , type, anchor }
+    function cell(si, ci, id, anchor) {
         if (!canEdit() || !lastGrid) return;
         var st = lastGrid.stages[si], s = lastGrid.slots[ci];
         if (!st || !s) return;
         var recs = lastGrid.cells[st + '\u0001' + s.key] || [];
-        if (recs.length) openForm(recs[0].id); else openForm(null, { stage: st, date: s.date, from: s.from, to: s.to });
+        var r = id ? recs.find(function (x) { return x.id === id; }) : recs[0];
+        var rect = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+        pop = { stage: st, slot: { date: s.date, from: s.from, to: s.to, key: s.key, period: s.period }, id: r ? r.id : null, type: r ? (r.type || 'تحريري') : 'تحريري', rect: rect };
+        closeForm(); closeSlot(); drawPop();
     }
-
+    function popRecs() { return list(pop.stage, curTerm()).filter(function (x) { return slotKey(x) === pop.slot.key; }); }
+    function drawPop() {
+        var el = $('exs-pop');
+        if (!pop) { if (el) el.remove(); return; }
+        if (!el) { el = document.createElement('div'); el.id = 'exs-pop'; document.body.appendChild(el); }
+        var term = curTerm(), recs = popRecs(), r = recs.find(function (x) { return x.id === pop.id; }) || null;
+        if (!r) pop.id = null;
+        var subs = subjectsOf(pop.stage, term), s = pop.slot;
+        var when = (s.date ? dayName(s.date) + ' ' + fmtDate(s.date) : 'بدون موعد') + ' — ' + (PERIODS[s.period] || '') + ((s.from || s.to) ? ' (' + fmtRange(s) + ')' : '');
+        var c = LV[level(pop.stage)];
+        var html = '<div class="ph" style="border-bottom:4px solid ' + c.band + '"><b>' + h(pop.stage) + '<small>' + h(when) + '</small></b><button title="إغلاق" onclick="EXS.closePop()">✕</button></div><div class="pb">';
+        if (recs.length) {
+            html += '<div class="pl">امتحانات الخانة (اضغط لتعديل أي واحد):</div>' + recs.map(function (x) {
+                return '<div class="cur' + (x.id === pop.id ? ' on' : '') + '" onclick="EXS.popPick(\'' + x.id + '\')"><b>' + h(x.subject) + '</b><span class="exs-tag' + tagCls(x.type) + '">' + h(x.type || 'تحريري') + '</span></div>';
+            }).join('') + '<div class="cur' + (!pop.id ? ' on' : '') + '" onclick="EXS.popPick(null)"><b>➕ امتحان تاني في نفس الخانة</b></div>';
+        }
+        html += '<div class="pl">نوع الامتحان:</div><div class="chips">' + TYPES.map(function (t) {
+            return '<button class="chip t' + (t === pop.type ? ' on' : '') + '" onclick="EXS.popType(\'' + t + '\')">' + h(t) + '</button>';
+        }).join('') + '</div>';
+        html += '<div class="pl">' + (pop.id ? 'غيّر المادة إلى:' : 'اختر المادة (تتحفظ فوراً):') + '</div><div class="chips">' + subs.map(function (n, i) {
+            return '<button class="chip' + (r && r.subject === n ? ' on' : '') + '" onclick="EXS.popSubj(' + i + ')">' + h(n) + '</button>';
+        }).join('') + '<button class="chip" onclick="EXS.popMore()">✍️ مادة أخرى…</button></div>';
+        html += '<div class="hint">' + (pop.id ? 'تغيير النوع أو المادة بيتحفظ على طول.' : 'اختار النوع الأول لو مش تحريري، وبعدين اضغط المادة.') + '</div></div>';
+        html += '<div class="pf">' + (pop.id ? '<button class="btn btn-outline btn-sm" style="color:var(--red,#b91c1c);border-color:var(--red,#b91c1c)" onclick="EXS.popDel()">🗑️ حذف</button>' : '')
+            + '<button class="btn btn-outline btn-sm" onclick="EXS.popMore()">⚙️ المكان والملاحظات والوقت</button></div>';
+        el.innerHTML = html;
+        var W = el.offsetWidth, H = el.offsetHeight, vw = window.innerWidth, vh = window.innerHeight, R = pop.rect;
+        var left = R ? R.left + R.width / 2 - W / 2 : (vw - W) / 2, top = R ? R.bottom + 6 : (vh - H) / 2;
+        if (R && top + H > vh - 8) top = Math.max(8, R.top - H - 6);
+        el.style.left = Math.max(8, Math.min(vw - W - 8, left)) + 'px';
+        el.style.top = Math.max(8, Math.min(vh - H - 8, top)) + 'px';
+    }
+    function closePop() { pop = null; drawPop(); }
+    function popPick(id) { if (!pop) return; pop.id = id; var r = id && popRecs().find(function (x) { return x.id === id; }); pop.type = r ? (r.type || 'تحريري') : 'تحريري'; drawPop(); }
+    function popCommit(msg) { saveDB(); render(); drawPop(); toast(msg); }
+    function popType(t) {
+        if (!pop || !canEdit()) return;
+        pop.type = t;
+        var r = pop.id && popRecs().find(function (x) { return x.id === pop.id; });
+        if (r) { r.type = t; popCommit('✅ ' + r.subject + ': ' + t); } else drawPop();
+    }
+    function popSubj(i) {
+        if (!pop || !canEdit()) return;
+        var n = subjectsOf(pop.stage, curTerm())[i]; if (!n) return;
+        var recs = popRecs(), r = pop.id && recs.find(function (x) { return x.id === pop.id; });
+        if (r) { r.subject = n; r.type = pop.type; saveDB(); render(); closePop(); toast('✅ ' + pop_stage_msg(n)); return; }
+        if (recs.some(function (x) { return x.subject === n; })) { toast('⚠️ ' + n + ' موجودة بالفعل في الخانة دي'); return; }
+        var rows = list(pop.stage, curTerm(), true), other = rows.find(function (x) { return x.subject === n && slotKey(x) !== pop.slot.key && x.date; });
+        if (other && !confirm(n + ' ل' + pop.stage + ' متسجّلة بالفعل يوم ' + fmtDate(other.date) + ' (' + (other.type || 'تحريري') + ').\nتضيفها هنا كمان؟')) return;
+        rows.push({ id: newId(), subject: n, type: pop.type, date: pop.slot.date || '', from: pop.slot.from || '', to: pop.slot.to || '', place: '', note: '' });
+        saveDB(); render(); closePop(); toast('✅ ' + pop_stage_msg(n));
+    }
+    function pop_stage_msg(n) { return 'تم: ' + n + ' — ' + (pop ? pop.stage : ''); }
+    function popDel() {
+        if (!pop || !pop.id || !canEdit()) return;
+        var rows = list(pop.stage, curTerm()), i = rows.findIndex(function (x) { return x.id === pop.id; }); if (i < 0) return;
+        if (!confirm('حذف «' + rows[i].subject + '» من ' + pop.stage + '؟')) return;
+        rows.splice(i, 1); pop.id = null; pop.type = 'تحريري';
+        saveDB(); render(); if (popRecs().length) drawPop(); else closePop(); toast('🗑️ تم الحذف');
+    }
+    function popMore() {
+        if (!pop) return;
+        var p = pop; closePop();
+        if (p.id) openForm(p.id); else openForm(null, { stage: p.stage, date: p.slot.date, from: p.slot.from, to: p.slot.to, type: p.type });
+    }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) closePop(); });
+    document.addEventListener('mousedown', function (e) {
+        if (!pop) return; var el = $('exs-pop');
+        if (el && !el.contains(e.target) && !(e.target.closest && e.target.closest('.exs-click'))) closePop();
+    }, true);
     function syncToolbar() {
         var g = view === 'grid';
         var a = $('exs-stage-fg'); if (a) a.style.display = g ? 'none' : '';
@@ -34421,7 +34537,7 @@ window.EXS = (function () {
         var d = $('exs-addslot-btn'); if (d) d.style.display = g ? '' : 'none';
         var v = $('exs-view-btn'); if (v) v.textContent = g ? '📋 عرض القائمة' : '🗓️ عرض الجدول';
     }
-    function toggleView() { view = view === 'grid' ? 'list' : 'grid'; closeForm(); render(); }
+    function toggleView() { view = view === 'grid' ? 'list' : 'grid'; closeForm(); closePop(); render(); }
 
     function render() {
         ensureStyle(); syncToolbar();
@@ -34438,7 +34554,7 @@ window.EXS = (function () {
                 return;
             }
             box.innerHTML = '<div class="exs-wrap">' + html + '</div>'
-                + (ed ? '<div style="font-size:11px;color:var(--muted);margin-top:8px">اضغط على أي خانة لإضافة امتحان أو تعديله أو حذفه — واضغط على التاريخ أو اليوم أو الفترة في أعلى الجدول لتعديل موعدها</div>' : '');
+                + (ed ? '<div style="font-size:11px;color:var(--muted);margin-top:8px">اضغط على أي خانة واختار المادة والنوع بضغطة — واضغط على التاريخ أو اليوم أو الفترة في أعلى الجدول لتعديل موعدها</div>' : '');
             return;
         }
         var stage = curStage();
@@ -34484,7 +34600,7 @@ window.EXS = (function () {
         fillSubjects();
         $('exs-form-title').textContent = (r ? '✏️ تعديل امتحان — ' : '➕ إضافة امتحان — ') + TN[term];
         $('exs-subject').value = r ? r.subject : '';
-        $('exs-type').value = r ? (r.type || 'تحريري') : 'تحريري';
+        $('exs-type').value = r ? (r.type || 'تحريري') : (pre.type || 'تحريري');
         $('exs-date').value = r ? (r.date || '') : (pre.date || '');
         $('exs-from').value = r ? (r.from || '') : (pre.from || '');
         $('exs-to').value = r ? (r.to || '') : (pre.to || '');
@@ -34662,6 +34778,7 @@ window.EXS = (function () {
         + '.pg .ex+.ex{border-top:1px dashed #b9a867;margin-top:3px;padding-top:3px}'
         + '.pg .ex b{display:block;font-size:15px;font-weight:900;color:#0d2645}'
         + '.pg .ex span{display:block;font-size:11.5px;font-weight:800;color:#c0392b}';
+    GRID_PRINT_CSS += LV_CSS('.pg') + '.pg tbody tr td{border-bottom-width:1.5px}';
     var FONT_LINK = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">';
     function printDoc(safe, css, body) {
         return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>' + h(safe) + '</title>' + FONT_LINK
@@ -34939,7 +35056,7 @@ window.EXS = (function () {
     } catch (e) { console.warn('EXS nav hook:', e); }
 
     return {
-        render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print, pdf: pdf,
+        render: render, openForm: openForm, closeForm: closeForm, save: save, remove: remove, addAllSubjects: addAllSubjects, print: print, pdf: pdf, closePop: closePop, popPick: popPick, popType: popType, popSubj: popSubj, popDel: popDel, popMore: popMore,
         toggleView: toggleView, cell: cell, stageChanged: stageChanged,
         deleteCur: deleteCur, newSlot: newSlot, editSlot: editSlot, editDay: editDay, saveSlot: saveSlot, deleteSlot: deleteSlot, closeSlot: closeSlot,
         openAI: openAI, aiBack: aiBack, aiProviderChange: aiProviderChange, aiAddFiles: aiAddFiles, aiRemoveImg: aiRemoveImg, aiAnalyze: aiAnalyze,
