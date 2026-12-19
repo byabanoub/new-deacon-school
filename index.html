@@ -28692,7 +28692,7 @@ ${allTablesHtml}
     td{padding:7px 8px;border:1px solid #d4c08a;text-align:center}
     td.nm{font-weight:700}
     td.mg{font-weight:700;vertical-align:middle;background:#fdf8ee;border-left:2px solid #0d2645;border-right:2px solid #0d2645}
-    tr.first td{border-top:2.5px solid #0d2645}
+    tr.first td{border-top:3px solid #0d2645}
     tr.last td{border-bottom:2.5px solid #0d2645}
     tr{page-break-inside:avoid}
     @media print{body{padding:8px}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}td.mg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
@@ -34353,7 +34353,7 @@ window.EXS = (function () {
             /* تمييز المراحل: لون لكل مرحلة دراسية + خط فاصل سميك بين المراحل الدراسية + تظليل متبادل */
             + LV_CSS('.exs-grid')
             + '.exs-grid tbody tr:hover td{box-shadow:inset 0 0 0 999px rgba(13,38,69,.05)}'
-            + '.exs-grid .ex span.o{color:#166534}.exs-grid .ex span.p{color:#5b21b6}.exs-grid .ex span.m{color:#92400e}'
+            + '.exs-grid .ex span{color:#8a7a52!important}'
             /* نافذة التعديل السريع */
             + '#exs-pop{position:fixed;z-index:9990;width:340px;max-width:calc(100vw - 16px);background:#fff;border:2px solid #0d2645;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-family:Cairo,sans-serif;direction:rtl;overflow:hidden}'
             + '#exs-pop .ph{background:#0d2645;color:#fff;padding:8px 12px;display:flex;align-items:center;gap:8px}'
@@ -34374,21 +34374,22 @@ window.EXS = (function () {
     }
     /* المرحلة الدراسية لكل مرحلة: حضانة / ابتدائي / إعدادي / ثانوي — لون مميز لكل واحدة */
     var LV = [
-        { bg: '#fdf2f8', band: '#db2777', head: '#fce7f3', txt: '#9d174d' },
-        { bg: '#eff6ff', band: '#2563eb', head: '#dbeafe', txt: '#1e3a8a' },
-        { bg: '#f0fdf4', band: '#16a34a', head: '#dcfce7', txt: '#14532d' },
-        { bg: '#f5f3ff', band: '#7c3aed', head: '#ede9fe', txt: '#4c1d95' },
-        { bg: '#fffbeb', band: '#d97706', head: '#fef3c7', txt: '#78350f' }
+        { band: '#c9a0ae' },
+        { band: '#8fa9c9' },
+        { band: '#93b5a0' },
+        { band: '#ab9fc9' },
+        { band: '#c9b27a' }
     ];
     function level(st) { st = String(st || ''); return /حضان/.test(st) ? 0 : /ابتدائ/.test(st) ? 1 : /إعداد|اعداد/.test(st) ? 2 : /ثانو/.test(st) ? 3 : 4; }
     function LV_CSS(sel) {
         return LV.map(function (c, i) {
-            return sel + ' tbody tr.lv' + i + ' th.stg{background:' + c.head + ';color:' + c.txt + ';border-right:7px solid ' + c.band + '}'
-                + sel + ' tbody tr.lv' + i + ' td{background:#fff}'
-                + sel + ' tbody tr.lv' + i + '.alt td{background:' + c.bg + '}';
+            return sel + ' tbody tr.lv' + i + ' th.stg{border-right:4px solid ' + c.band + '}';
         }).join('')
+            + sel + ' tbody th.stg{background:#f7f3e8;color:#0d2645}'
+            + sel + ' tbody tr td{background:#fff}'
+            + sel + ' tbody tr.alt td{background:#fbf9f4}'
             + sel + ' tbody th.stg{font-size:14px;font-weight:900;white-space:nowrap;text-align:right;padding-right:10px}'
-            + sel + ' tbody tr.lvs th,' + sel + ' tbody tr.lvs td{border-top:4px solid #0d2645}'
+            + sel + ' tbody tr.lvs th,' + sel + ' tbody tr.lvs td{border-top:3px solid #0d2645}'
             + sel + ' tbody tr td{border-bottom-width:2px}';
     }
     function tagCls(t) { return t === 'شفوي' ? ' o' : t === 'عملي' ? ' p' : /\+/.test(t || '') ? ' m' : ''; }
@@ -34777,7 +34778,7 @@ window.EXS = (function () {
         + '.pg td{height:15mm;min-width:24mm}'
         + '.pg .ex+.ex{border-top:1px dashed #b9a867;margin-top:3px;padding-top:3px}'
         + '.pg .ex b{display:block;font-size:15px;font-weight:900;color:#0d2645}'
-        + '.pg .ex span{display:block;font-size:11.5px;font-weight:800;color:#c0392b}';
+        + '.pg .ex span{display:block;font-size:11.5px;font-weight:800;color:#8a7a52}';
     GRID_PRINT_CSS += LV_CSS('.pg') + '.pg tbody tr td{border-bottom-width:1.5px}';
     var FONT_LINK = '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">';
     function printDoc(safe, css, body) {
